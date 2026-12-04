@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { FileText, Gift, ReceiptText, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronDown, FileText, Gift, ReceiptText, X } from "lucide-react";
 import {
   DOCUMENT_CATEGORIES,
   VAULT_TYPE_REGISTRY,
@@ -15,6 +15,18 @@ interface AddItemModalProps {
   onClose: () => void;
   onAdd: (item: VaultItem) => void;
 }
+
+/**
+ * Shared input styling tuned specifically for iOS Safari & RTL consistency:
+ * - `min-w-0 max-w-full appearance-none` stops iOS `<input type="date">` and `<select>`
+ *   from expanding past their container width or rendering misaligned native chrome.
+ * - `text-base sm:text-sm` keeps font size at 16px on mobile so iOS Safari never
+ *   auto-zooms the viewport when focusing an input.
+ */
+const FIELD_CLASS =
+  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none";
+
+const MONO_FIELD_CLASS = `${FIELD_CLASS} font-mono text-left`;
 
 export function AddItemModal({
   defaultType = "gift_card",
@@ -38,6 +50,15 @@ export function AddItemModal({
     useState<DocumentCategory>("ביטוח");
   const [ownerName, setOwnerName] = useState("משפחתי");
   const [referenceNumber, setReferenceNumber] = useState("");
+
+  // Lock background scroll while the sheet is open
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,36 +120,43 @@ export function AddItemModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-ink/40 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-item-title"
     >
       <div
-        className="animate-sheet-up pb-safe max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
+        className="animate-sheet-up pb-safe flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex justify-center pt-3 sm:hidden">
-          <div className="h-1.5 w-10 rounded-full bg-hairline" />
+        {/* Pinned Header */}
+        <div className="shrink-0">
+          <div className="flex justify-center pt-3 sm:hidden">
+            <div className="h-1.5 w-10 rounded-full bg-hairline" />
+          </div>
+
+          <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
+            <h2 id="add-item-title" className="text-lg font-bold text-ink">
+              הוספה לכספת
+            </h2>
+            <button
+              id="close-add-modal"
+              type="button"
+              onClick={onClose}
+              aria-label="סגור"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle text-ink-secondary hover:bg-hairline"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
-          <h2 id="add-item-title" className="text-lg font-bold text-ink">
-            הוספה לכספת
-          </h2>
-          <button
-            id="close-add-modal"
-            type="button"
-            onClick={onClose}
-            aria-label="סגור"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle text-ink-secondary hover:bg-hairline"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5">
+        {/* Vertically Scrollable Form (Horizontal Scroll Strictly Locked) */}
+        <form
+          onSubmit={handleSubmit}
+          className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-5 py-5"
+        >
           {/* Dynamic Item Type Picker */}
           <div className="grid grid-cols-3 gap-2">
             {(["gift_card", "store_credit", "document"] as VaultItemType[]).map(
@@ -141,7 +169,7 @@ export function AddItemModal({
                     id={`pick-type-${type}`}
                     type="button"
                     onClick={() => setItemType(type)}
-                    className={`flex flex-col items-center gap-1.5 rounded-2xl border p-3 text-xs font-semibold transition-all ${
+                    className={`flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border p-3 text-xs font-semibold transition-all ${
                       active
                         ? "border-brand bg-brand-soft text-brand shadow-xs"
                         : "border-hairline bg-canvas text-ink-secondary hover:border-border-strong"
@@ -152,7 +180,7 @@ export function AddItemModal({
                       <ReceiptText className="h-5 w-5" />
                     )}
                     {type === "document" && <FileText className="h-5 w-5" />}
-                    <span>{cfg.labelSingular}</span>
+                    <span className="truncate">{cfg.labelSingular}</span>
                   </button>
                 );
               }
@@ -160,11 +188,11 @@ export function AddItemModal({
           </div>
 
           {/* Common Fields */}
-          <div className="space-y-3">
-            <div>
+          <div className="space-y-3.5">
+            <div className="min-w-0">
               <label
                 htmlFor="input-title"
-                className="mb-1 block text-xs font-semibold text-ink-secondary"
+                className="mb-1.5 block text-xs font-semibold text-ink-secondary"
               >
                 כותרת *
               </label>
@@ -179,16 +207,18 @@ export function AddItemModal({
                     ? "למשל: פוליסת ביטוח רכב"
                     : "למשל: שובר מתנה BUYME"
                 }
-                className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+                className={FIELD_CLASS}
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label
                 htmlFor="input-merchant"
-                className="mb-1 block text-xs font-semibold text-ink-secondary"
+                className="mb-1.5 block text-xs font-semibold text-ink-secondary"
               >
-                {itemType === "document" ? "גורם מנפיק / חברה *" : "חנות / מותג *"}
+                {itemType === "document"
+                  ? "גורם מנפיק / חברה *"
+                  : "חנות / מותג *"}
               </label>
               <input
                 id="input-merchant"
@@ -201,18 +231,18 @@ export function AddItemModal({
                     ? "למשל: הפניקס / ביטוח ישיר"
                     : "למשל: FOX, ZARA, BUYME"
                 }
-                className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+                className={FIELD_CLASS}
               />
             </div>
 
             {/* Balance-specific fields */}
             {(itemType === "gift_card" || itemType === "store_credit") && (
               <>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:items-end">
+                  <div className="min-w-0">
                     <label
                       htmlFor="input-amount"
-                      className="mb-1 block text-xs font-semibold text-ink-secondary"
+                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
                     >
                       סכום (₪) *
                     </label>
@@ -226,13 +256,13 @@ export function AddItemModal({
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
                       placeholder="300"
-                      className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+                      className={FIELD_CLASS}
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label
                       htmlFor="input-expiry"
-                      className="mb-1 block text-xs font-semibold text-ink-secondary"
+                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
                     >
                       תאריך תפוגה
                     </label>
@@ -241,16 +271,16 @@ export function AddItemModal({
                       type="date"
                       value={expiresAt}
                       onChange={(e) => setExpiresAt(e.target.value)}
-                      className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3 text-sm text-ink focus:border-brand focus:bg-card focus:outline-none"
+                      className={FIELD_CLASS}
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:items-end">
+                  <div className="min-w-0">
                     <label
                       htmlFor="input-code"
-                      className="mb-1 block text-xs font-semibold text-ink-secondary"
+                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
                     >
                       קוד שובר / ברקוד
                     </label>
@@ -261,14 +291,14 @@ export function AddItemModal({
                       value={cardCode}
                       onChange={(e) => setCardCode(e.target.value)}
                       placeholder="XXXX-XXXX-XXXX"
-                      className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 font-mono text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+                      className={MONO_FIELD_CLASS}
                     />
                   </div>
                   {itemType === "gift_card" ? (
-                    <div>
+                    <div className="min-w-0">
                       <label
                         htmlFor="input-pin"
-                        className="mb-1 block text-xs font-semibold text-ink-secondary"
+                        className="mb-1.5 block text-xs font-semibold text-ink-secondary"
                       >
                         קוד PIN / CVV
                       </label>
@@ -279,14 +309,14 @@ export function AddItemModal({
                         value={pinCode}
                         onChange={(e) => setPinCode(e.target.value)}
                         placeholder="1234"
-                        className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 font-mono text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+                        className={MONO_FIELD_CLASS}
                       />
                     </div>
                   ) : (
-                    <div>
+                    <div className="min-w-0">
                       <label
                         htmlFor="input-branch"
-                        className="mb-1 block text-xs font-semibold text-ink-secondary"
+                        className="mb-1.5 block text-xs font-semibold text-ink-secondary"
                       >
                         סניף
                       </label>
@@ -296,7 +326,7 @@ export function AddItemModal({
                         value={branch}
                         onChange={(e) => setBranch(e.target.value)}
                         placeholder="עזריאלי ת״א"
-                        className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+                        className={FIELD_CLASS}
                       />
                     </div>
                   )}
@@ -307,33 +337,38 @@ export function AddItemModal({
             {/* Document-specific fields */}
             {itemType === "document" && (
               <>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:items-end">
+                  <div className="min-w-0">
                     <label
                       htmlFor="input-doc-category"
-                      className="mb-1 block text-xs font-semibold text-ink-secondary"
+                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
                     >
                       קטגוריה
                     </label>
-                    <select
-                      id="input-doc-category"
-                      value={documentCategory}
-                      onChange={(e) =>
-                        setDocumentCategory(e.target.value as DocumentCategory)
-                      }
-                      className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3 text-sm text-ink focus:border-brand focus:bg-card focus:outline-none"
-                    >
-                      {DOCUMENT_CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative">
+                      <select
+                        id="input-doc-category"
+                        value={documentCategory}
+                        onChange={(e) =>
+                          setDocumentCategory(
+                            e.target.value as DocumentCategory
+                          )
+                        }
+                        className={`${FIELD_CLASS} pl-9`}
+                      >
+                        {DOCUMENT_CATEGORIES.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+                    </div>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label
                       htmlFor="input-doc-expiry"
-                      className="mb-1 block text-xs font-semibold text-ink-secondary"
+                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
                     >
                       תוקף / חידוש
                     </label>
@@ -342,16 +377,16 @@ export function AddItemModal({
                       type="date"
                       value={expiresAt}
                       onChange={(e) => setExpiresAt(e.target.value)}
-                      className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3 text-sm text-ink focus:border-brand focus:bg-card focus:outline-none"
+                      className={FIELD_CLASS}
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:items-end">
+                  <div className="min-w-0">
                     <label
                       htmlFor="input-doc-owner"
-                      className="mb-1 block text-xs font-semibold text-ink-secondary"
+                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
                     >
                       משויך ל-
                     </label>
@@ -361,13 +396,13 @@ export function AddItemModal({
                       value={ownerName}
                       onChange={(e) => setOwnerName(e.target.value)}
                       placeholder="משפחתי / שם"
-                      className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink focus:border-brand focus:bg-card focus:outline-none"
+                      className={FIELD_CLASS}
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label
                       htmlFor="input-doc-ref"
-                      className="mb-1 block text-xs font-semibold text-ink-secondary"
+                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
                     >
                       מספר פוליסה / אסמכתא
                     </label>
@@ -378,17 +413,17 @@ export function AddItemModal({
                       value={referenceNumber}
                       onChange={(e) => setReferenceNumber(e.target.value)}
                       placeholder="POL-12345"
-                      className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 font-mono text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+                      className={MONO_FIELD_CLASS}
                     />
                   </div>
                 </div>
               </>
             )}
 
-            <div>
+            <div className="min-w-0">
               <label
                 htmlFor="input-notes"
-                className="mb-1 block text-xs font-semibold text-ink-secondary"
+                className="mb-1.5 block text-xs font-semibold text-ink-secondary"
               >
                 הערות
               </label>
@@ -398,7 +433,7 @@ export function AddItemModal({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="איפה מממשים, פרטים נוספים..."
-                className="w-full rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+                className="block w-full min-w-0 max-w-full rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none"
               />
             </div>
           </div>

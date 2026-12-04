@@ -59,6 +59,7 @@
 html {
   background-color: var(--surface-canvas);
   color: var(--ink-primary);
+  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -66,7 +67,21 @@ body {
   background-color: var(--surface-canvas);
   color: var(--ink-primary);
   font-family: var(--font-sans);
+  overflow-x: clip;
   text-rendering: optimizeLegibility;
+}
+
+/* Normalize iOS Safari date inputs so they match text/select inputs in width and alignment */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  text-align: right;
+}
+
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: right;
 }
 
 /* iPhone notch & home-bar safe area utilities for standalone PWA mode */
