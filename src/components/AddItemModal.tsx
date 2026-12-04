@@ -1,0 +1,417 @@
+"use client";
+
+import { useState } from "react";
+import { FileText, Gift, ReceiptText, X } from "lucide-react";
+import {
+  DOCUMENT_CATEGORIES,
+  VAULT_TYPE_REGISTRY,
+  type DocumentCategory,
+  type VaultItem,
+  type VaultItemType,
+} from "@/types/vault";
+
+interface AddItemModalProps {
+  defaultType?: VaultItemType;
+  onClose: () => void;
+  onAdd: (item: VaultItem) => void;
+}
+
+export function AddItemModal({
+  defaultType = "gift_card",
+  onClose,
+  onAdd,
+}: AddItemModalProps) {
+  const [itemType, setItemType] = useState<VaultItemType>(defaultType);
+  const [title, setTitle] = useState("");
+  const [merchantOrIssuer, setMerchantOrIssuer] = useState("");
+  const [expiresAt, setExpiresAt] = useState("");
+  const [notes, setNotes] = useState("");
+
+  // Voucher / Store Credit fields
+  const [amount, setAmount] = useState("");
+  const [cardCode, setCardCode] = useState("");
+  const [pinCode, setPinCode] = useState("");
+  const [branch, setBranch] = useState("");
+
+  // Document fields
+  const [documentCategory, setDocumentCategory] =
+    useState<DocumentCategory>("ביטוח");
+  const [ownerName, setOwnerName] = useState("משפחתי");
+  const [referenceNumber, setReferenceNumber] = useState("");
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !merchantOrIssuer.trim()) return;
+
+    const base = {
+      id: `local-${Date.now()}`,
+      title: title.trim(),
+      merchantOrIssuer: merchantOrIssuer.trim(),
+      status: "active" as const,
+      expiresAt: expiresAt || null,
+      tags: [],
+      notes: notes.trim() || undefined,
+      attachments: [],
+      createdByName: "מתן",
+      createdAt: new Date().toISOString(),
+    };
+
+    const parsedAmount = Math.max(0, Number(amount) || 0);
+
+    if (itemType === "gift_card") {
+      onAdd({
+        ...base,
+        itemType: "gift_card",
+        metadata: {
+          originalAmount: parsedAmount,
+          remainingBalance: parsedAmount,
+          currency: "ILS",
+          cardCode: cardCode.trim() || undefined,
+          pinCode: pinCode.trim() || undefined,
+        },
+      });
+    } else if (itemType === "store_credit") {
+      onAdd({
+        ...base,
+        itemType: "store_credit",
+        metadata: {
+          originalAmount: parsedAmount,
+          remainingBalance: parsedAmount,
+          currency: "ILS",
+          cardCode: cardCode.trim() || undefined,
+          branch: branch.trim() || undefined,
+        },
+      });
+    } else {
+      onAdd({
+        ...base,
+        itemType: "document",
+        metadata: {
+          documentCategory,
+          ownerName: ownerName.trim() || undefined,
+          referenceNumber: referenceNumber.trim() || undefined,
+        },
+      });
+    }
+
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-[2px] sm:items-center sm:p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="add-item-title"
+    >
+      <div
+        className="animate-sheet-up pb-safe max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex justify-center pt-3 sm:hidden">
+          <div className="h-1.5 w-10 rounded-full bg-hairline" />
+        </div>
+
+        <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
+          <h2 id="add-item-title" className="text-lg font-bold text-ink">
+            הוספה לכספת
+          </h2>
+          <button
+            id="close-add-modal"
+            type="button"
+            onClick={onClose}
+            aria-label="סגור"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle text-ink-secondary hover:bg-hairline"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5">
+          {/* Dynamic Item Type Picker */}
+          <div className="grid grid-cols-3 gap-2">
+            {(["gift_card", "store_credit", "document"] as VaultItemType[]).map(
+              (type) => {
+                const cfg = VAULT_TYPE_REGISTRY[type];
+                const active = itemType === type;
+                return (
+                  <button
+                    key={type}
+                    id={`pick-type-${type}`}
+                    type="button"
+                    onClick={() => setItemType(type)}
+                    className={`flex flex-col items-center gap-1.5 rounded-2xl border p-3 text-xs font-semibold transition-all ${
+                      active
+                        ? "border-brand bg-brand-soft text-brand shadow-xs"
+                        : "border-hairline bg-canvas text-ink-secondary hover:border-border-strong"
+                    }`}
+                  >
+                    {type === "gift_card" && <Gift className="h-5 w-5" />}
+                    {type === "store_credit" && (
+                      <ReceiptText className="h-5 w-5" />
+                    )}
+                    {type === "document" && <FileText className="h-5 w-5" />}
+                    <span>{cfg.labelSingular}</span>
+                  </button>
+                );
+              }
+            )}
+          </div>
+
+          {/* Common Fields */}
+          <div className="space-y-3">
+            <div>
+              <label
+                htmlFor="input-title"
+                className="mb-1 block text-xs font-semibold text-ink-secondary"
+              >
+                כותרת *
+              </label>
+              <input
+                id="input-title"
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={
+                  itemType === "document"
+                    ? "למשל: פוליסת ביטוח רכב"
+                    : "למשל: שובר מתנה BUYME"
+                }
+                className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="input-merchant"
+                className="mb-1 block text-xs font-semibold text-ink-secondary"
+              >
+                {itemType === "document" ? "גורם מנפיק / חברה *" : "חנות / מותג *"}
+              </label>
+              <input
+                id="input-merchant"
+                type="text"
+                required
+                value={merchantOrIssuer}
+                onChange={(e) => setMerchantOrIssuer(e.target.value)}
+                placeholder={
+                  itemType === "document"
+                    ? "למשל: הפניקס / ביטוח ישיר"
+                    : "למשל: FOX, ZARA, BUYME"
+                }
+                className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+              />
+            </div>
+
+            {/* Balance-specific fields */}
+            {(itemType === "gift_card" || itemType === "store_credit") && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="input-amount"
+                      className="mb-1 block text-xs font-semibold text-ink-secondary"
+                    >
+                      סכום (₪) *
+                    </label>
+                    <input
+                      id="input-amount"
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="0.01"
+                      required
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      placeholder="300"
+                      className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="input-expiry"
+                      className="mb-1 block text-xs font-semibold text-ink-secondary"
+                    >
+                      תאריך תפוגה
+                    </label>
+                    <input
+                      id="input-expiry"
+                      type="date"
+                      value={expiresAt}
+                      onChange={(e) => setExpiresAt(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3 text-sm text-ink focus:border-brand focus:bg-card focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="input-code"
+                      className="mb-1 block text-xs font-semibold text-ink-secondary"
+                    >
+                      קוד שובר / ברקוד
+                    </label>
+                    <input
+                      id="input-code"
+                      type="text"
+                      dir="ltr"
+                      value={cardCode}
+                      onChange={(e) => setCardCode(e.target.value)}
+                      placeholder="XXXX-XXXX-XXXX"
+                      className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 font-mono text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+                    />
+                  </div>
+                  {itemType === "gift_card" ? (
+                    <div>
+                      <label
+                        htmlFor="input-pin"
+                        className="mb-1 block text-xs font-semibold text-ink-secondary"
+                      >
+                        קוד PIN / CVV
+                      </label>
+                      <input
+                        id="input-pin"
+                        type="text"
+                        dir="ltr"
+                        value={pinCode}
+                        onChange={(e) => setPinCode(e.target.value)}
+                        placeholder="1234"
+                        className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 font-mono text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+                      />
+                    </div>
+                  ) : (
+                    <div>
+                      <label
+                        htmlFor="input-branch"
+                        className="mb-1 block text-xs font-semibold text-ink-secondary"
+                      >
+                        סניף
+                      </label>
+                      <input
+                        id="input-branch"
+                        type="text"
+                        value={branch}
+                        onChange={(e) => setBranch(e.target.value)}
+                        placeholder="עזריאלי ת״א"
+                        className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* Document-specific fields */}
+            {itemType === "document" && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="input-doc-category"
+                      className="mb-1 block text-xs font-semibold text-ink-secondary"
+                    >
+                      קטגוריה
+                    </label>
+                    <select
+                      id="input-doc-category"
+                      value={documentCategory}
+                      onChange={(e) =>
+                        setDocumentCategory(e.target.value as DocumentCategory)
+                      }
+                      className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3 text-sm text-ink focus:border-brand focus:bg-card focus:outline-none"
+                    >
+                      {DOCUMENT_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="input-doc-expiry"
+                      className="mb-1 block text-xs font-semibold text-ink-secondary"
+                    >
+                      תוקף / חידוש
+                    </label>
+                    <input
+                      id="input-doc-expiry"
+                      type="date"
+                      value={expiresAt}
+                      onChange={(e) => setExpiresAt(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3 text-sm text-ink focus:border-brand focus:bg-card focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="input-doc-owner"
+                      className="mb-1 block text-xs font-semibold text-ink-secondary"
+                    >
+                      משויך ל-
+                    </label>
+                    <input
+                      id="input-doc-owner"
+                      type="text"
+                      value={ownerName}
+                      onChange={(e) => setOwnerName(e.target.value)}
+                      placeholder="משפחתי / שם"
+                      className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 text-sm text-ink focus:border-brand focus:bg-card focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="input-doc-ref"
+                      className="mb-1 block text-xs font-semibold text-ink-secondary"
+                    >
+                      מספר פוליסה / אסמכתא
+                    </label>
+                    <input
+                      id="input-doc-ref"
+                      type="text"
+                      dir="ltr"
+                      value={referenceNumber}
+                      onChange={(e) => setReferenceNumber(e.target.value)}
+                      placeholder="POL-12345"
+                      className="h-11 w-full rounded-xl border border-hairline bg-canvas px-3.5 font-mono text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            <div>
+              <label
+                htmlFor="input-notes"
+                className="mb-1 block text-xs font-semibold text-ink-secondary"
+              >
+                הערות
+              </label>
+              <textarea
+                id="input-notes"
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="איפה מממשים, פרטים נוספים..."
+                className="w-full rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <button
+            id="submit-add-item"
+            type="submit"
+            className="h-12 w-full rounded-2xl bg-brand text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover"
+          >
+            שמור בכספת
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

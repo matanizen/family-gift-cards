@@ -1,0 +1,240 @@
+"use client";
+
+import {
+  Check,
+  Clock,
+  Copy,
+  FileText,
+  Gift,
+  Paperclip,
+  ReceiptText,
+} from "lucide-react";
+import {
+  VAULT_TYPE_REGISTRY,
+  formatHebrewDate,
+  formatMoney,
+  getDaysUntilExpiry,
+  isBalanceItem,
+  type VaultItem,
+} from "@/types/vault";
+
+interface VaultItemCardProps {
+  item: VaultItem;
+  todayIso: string | null;
+  copiedItemId: string | null;
+  onSelect: (item: VaultItem) => void;
+  onCopyCode: (itemId: string, code: string) => void;
+}
+
+export function VaultItemCard({
+  item,
+  todayIso,
+  copiedItemId,
+  onSelect,
+  onCopyCode,
+}: VaultItemCardProps) {
+  const typeConfig = VAULT_TYPE_REGISTRY[item.itemType];
+  const daysLeft = getDaysUntilExpiry(item.expiresAt, todayIso);
+  const isUsedOrArchived = item.status === "used" || item.status === "archived";
+
+  const isExpiringSoon =
+    !isUsedOrArchived && daysLeft !== null && daysLeft >= 0 && daysLeft <= 30;
+  const isExpired =
+    !isUsedOrArchived &&
+    (item.status === "expired" || (daysLeft !== null && daysLeft < 0));
+
+  const balanceItem = isBalanceItem(item);
+  const code = balanceItem ? item.metadata.cardCode : undefined;
+  const isCopied = copiedItemId === item.id;
+
+  const usagePercent =
+    balanceItem && item.metadata.originalAmount > 0
+      ? Math.min(
+          100,
+          Math.max(
+            0,
+            (item.metadata.remainingBalance / item.metadata.originalAmount) *
+              100
+          )
+        )
+      : 0;
+
+  return (
+    <article
+      id={`vault-card-${item.id}`}
+      className={`vault-card group relative rounded-2xl p-4 sm:p-5 ${
+        isUsedOrArchived ? "opacity-65" : ""
+      }`}
+    >
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => onSelect(item)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onSelect(item);
+          }
+        }}
+        className="cursor-pointer focus:outline-none"
+      >
+        {/* Top Row: Icon + Title + Value / Category */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <div
+              className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${typeConfig.accentClass}`}
+            >
+              {item.itemType === "gift_card" && <Gift className="h-5 w-5" />}
+              {item.itemType === "store_credit" && (
+                <ReceiptText className="h-5 w-5" />
+              )}
+              {item.itemType === "document" && <FileText className="h-5 w-5" />}
+            </div>
+
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-medium text-ink-muted">
+                  {item.merchantOrIssuer}
+                </span>
+                <span className="text-hairline">•</span>
+                <span className="text-xs text-ink-muted">
+                  {typeConfig.labelSingular}
+                </span>
+              </div>
+              <h3 className="mt-0.5 truncate text-base font-semibold text-ink group-hover:text-brand">
+                {item.title}
+              </h3>
+            </div>
+          </div>
+
+          {/* Right/End Summary Metric */}
+          {balanceItem ? (
+            <div className="shrink-0 text-left">
+              <div
+                className={`text-lg font-bold tracking-tight tabular-nums ${
+                  isUsedOrArchived ? "text-ink-muted line-through" : "text-ink"
+                }`}
+              >
+                {formatMoney(
+                  item.metadata.remainingBalance,
+                  item.metadata.currency
+                )}
+              </div>
+              {item.metadata.remainingBalance !==
+                item.metadata.originalAmount && (
+                <div className="text-[11px] text-ink-muted tabular-nums">
+                  מתוך{" "}
+                  {formatMoney(
+                    item.metadata.originalAmount,
+                    item.metadata.currency
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <span className="shrink-0 rounded-lg bg-subtle px-2.5 py-1 text-xs font-medium text-ink-secondary">
+              {item.metadata.documentCategory}
+            </span>
+          )}
+        </div>
+
+        {/* Remaining Balance Progress Bar for partially used vouchers */}
+        {balanceItem &&
+          !isUsedOrArchived &&
+          item.metadata.remainingBalance < item.metadata.originalAmount && (
+            <div className="mt-3">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-subtle">
+                <div
+                  className="h-full rounded-full bg-brand transition-all duration-300"
+                  style={{ width: `${usagePercent}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+        {/* Meta Footer Row: Expiry + Attachments + Tags */}
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            {isUsedOrArchived ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2.5 py-0.5 font-medium text-ink-muted">
+                נוצל
+              </span>
+            ) : isExpired ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-danger-soft px-2.5 py-0.5 font-medium text-danger">
+                <Clock className="h-3.5 w-3.5" />
+                פג תוקף
+              </span>
+            ) : isExpiringSoon && daysLeft !== null ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-0.5 font-medium text-warning">
+                <Clock className="h-3.5 w-3.5" />
+                {daysLeft === 0
+                  ? "פג תוקף היום"
+                  : `עוד ${daysLeft} ימים (${formatHebrewDate(item.expiresAt!)})`}
+              </span>
+            ) : item.expiresAt ? (
+              <span className="inline-flex items-center gap-1 text-ink-muted">
+                <Clock className="h-3.5 w-3.5" />
+                בתוקף עד {formatHebrewDate(item.expiresAt)}
+              </span>
+            ) : (
+              <span className="text-ink-muted">ללא תאריך תפוגה</span>
+            )}
+
+            {item.attachments.length > 0 && (
+              <span className="inline-flex items-center gap-1 text-ink-muted">
+                <Paperclip className="h-3.5 w-3.5" />
+                {item.attachments.length}
+              </span>
+            )}
+          </div>
+
+          {!balanceItem && item.metadata.referenceNumber && (
+            <span
+              dir="ltr"
+              className="font-mono text-[11px] text-ink-muted"
+            >
+              {item.metadata.referenceNumber}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Quick One-Tap Copy Code Bar for Vouchers & Credits */}
+      {code && !isUsedOrArchived && (
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-hairline pt-3">
+          <span
+            dir="ltr"
+            className="truncate font-mono text-xs font-medium tracking-wide text-ink-secondary"
+          >
+            {code}
+          </span>
+          <button
+            id={`copy-code-${item.id}`}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onCopyCode(item.id, code);
+            }}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+              isCopied
+                ? "bg-success-soft text-success"
+                : "bg-subtle text-ink-secondary hover:bg-brand-soft hover:text-brand"
+            }`}
+          >
+            {isCopied ? (
+              <>
+                <Check className="h-3.5 w-3.5" />
+                הועתק
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" />
+                העתק קוד
+              </>
+            )}
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}

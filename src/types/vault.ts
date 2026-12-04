@@ -1,0 +1,195 @@
+/**
+ * Core Domain Model — Hybrid Relational + JSONB Pattern
+ *
+ * Every item in our Family Vault shares a common base structure (id, itemType,
+ * title, merchantOrIssuer, status, expiresAt, tags, notes) that maps 1-to-1 to
+ * standard SQL columns in PostgreSQL.
+ *
+ * Type-specific fields live inside `metadata` (stored as JSONB in PostgreSQL).
+ * Using TypeScript Discriminated Unions gives us full compile-time safety while
+ * making it effortless to add new item types in the future (e.g., warranties,
+ * loyalty cards, travel bookings) without database schema migrations.
+ */
+
+export type VaultItemType = "gift_card" | "store_credit" | "document";
+
+export type VaultItemStatus = "active" | "used" | "expired" | "archived";
+
+export type CurrencyCode = "ILS" | "USD" | "EUR";
+
+export interface VaultAttachment {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+}
+
+export interface GiftCardMetadata {
+  originalAmount: number;
+  remainingBalance: number;
+  currency: CurrencyCode;
+  cardCode?: string;
+  pinCode?: string;
+  redeemUrl?: string;
+}
+
+export interface StoreCreditMetadata {
+  originalAmount: number;
+  remainingBalance: number;
+  currency: CurrencyCode;
+  receiptNumber?: string;
+  branch?: string;
+  cardCode?: string;
+}
+
+export type DocumentCategory =
+  | "ביטוח"
+  | "רכב"
+  | "בית"
+  | "בריאות"
+  | "נסיעות"
+  | "אחריות"
+  | "כללי";
+
+export interface DocumentMetadata {
+  documentCategory: DocumentCategory;
+  ownerName?: string;
+  referenceNumber?: string;
+}
+
+interface BaseVaultItem {
+  id: string;
+  title: string;
+  merchantOrIssuer: string;
+  status: VaultItemStatus;
+  /** ISO date string (YYYY-MM-DD) or null if item never expires */
+  expiresAt: string | null;
+  tags: string[];
+  notes?: string;
+  attachments: VaultAttachment[];
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface GiftCardItem extends BaseVaultItem {
+  itemType: "gift_card";
+  metadata: GiftCardMetadata;
+}
+
+export interface StoreCreditItem extends BaseVaultItem {
+  itemType: "store_credit";
+  metadata: StoreCreditMetadata;
+}
+
+export interface DocumentItem extends BaseVaultItem {
+  itemType: "document";
+  metadata: DocumentMetadata;
+}
+
+export type VaultItem = GiftCardItem | StoreCreditItem | DocumentItem;
+
+export type BalanceVaultItem = GiftCardItem | StoreCreditItem;
+
+export function isBalanceItem(item: VaultItem): item is BalanceVaultItem {
+  return item.itemType === "gift_card" || item.itemType === "store_credit";
+}
+
+/**
+ * Registry Pattern for Item Types:
+ * Centralizes labels and behavior for each vault category so UI components stay
+ * clean and future item types can be registered in one place.
+ */
+export interface VaultTypeConfig {
+  type: VaultItemType;
+  labelSingular: string;
+  labelPlural: string;
+  shortDescription: string;
+  accentClass: string;
+}
+
+export const VAULT_TYPE_REGISTRY: Record<VaultItemType, VaultTypeConfig> = {
+  gift_card: {
+    type: "gift_card",
+    labelSingular: "שובר מתנה",
+    labelPlural: "שוברי מתנה",
+    shortDescription: "גיפט קארד, BUYME, תווי קנייה",
+    accentClass: "bg-brand-soft text-brand",
+  },
+  store_credit: {
+    type: "store_credit",
+    labelSingular: "זיכוי",
+    labelPlural: "זיכויים",
+    shortDescription: "זיכוי מחנות או החזר כספי",
+    accentClass: "bg-gold-soft text-gold",
+  },
+  document: {
+    type: "document",
+    labelSingular: "מסמך חשוב",
+    labelPlural: "מסמכים חשובים",
+    shortDescription: "ביטוחים, חוזים, רכב, בריאות",
+    accentClass: "bg-subtle text-ink-secondary",
+  },
+};
+
+export const DOCUMENT_CATEGORIES: DocumentCategory[] = [
+  "ביטוח",
+  "רכב",
+  "בית",
+  "בריאות",
+  "נסיעות",
+  "אחריות",
+  "כללי",
+];
+
+export const CURRENCY_SYMBOLS: Record<CurrencyCode, string> = {
+  ILS: "₪",
+  USD: "$",
+  EUR: "€",
+};
+
+export function formatMoney(amount: number, currency: CurrencyCode = "ILS") {
+  const formatted = new Intl.NumberFormat("he-IL", {
+    maximumFractionDigits: 2,
+  }).format(amount);
+  return `${CURRENCY_SYMBOLS[currency]}\u2009${formatted}`;
+}
+
+/**
+ * Returns today's local calendar date as YYYY-MM-DD.
+ * Call this inside useEffect / event handlers (not during render) so Next.js 16
+ * prerendering stays deterministic and avoids hydration mismatches.
+ */
+export function getLocalTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Pure calendar-day difference between `expiresAt` and `todayIso` (YYYY-MM-DD).
+ * Because it takes `todayIso` explicitly, it is 100% deterministic for SSR/tests.
+ */
+export function getDaysUntilExpiry(
+  expiresAt: string | null,
+  todayIso: string | null
+): number | null {
+  if (!expiresAt || !todayIso) return null;
+  const [ey, em, ed] = expiresAt.split("-").map(Number);
+  const [ty, tm, td] = todayIso.split("-").map(Number);
+  if (!ey || !em || !ed || !ty || !tm || !td) return null;
+  const expiryUtc = Date.UTC(ey, em - 1, ed);
+  const todayUtc = Date.UTC(ty, tm - 1, td);
+  return Math.round((expiryUtc - todayUtc) / (1000 * 60 * 60 * 24));
+}
+
+export function formatHebrewDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  if (!year || !month || !day) return isoDate;
+  return new Intl.DateTimeFormat("he-IL", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(year, month - 1, day));
+}
