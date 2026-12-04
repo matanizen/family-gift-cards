@@ -223,6 +223,22 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
     showToast("נוסף לכספת המשפחתית");
   };
 
+  /**
+   * Because tab navigation happens via client state on the same route, the browser
+   * preserves scroll position automatically. Resetting scroll to top here mimics
+   * native iOS tab navigation (instant on tab switch, smooth on re-tapping active tab).
+   */
+  const handleNavigateTab = (id: NavTab) => {
+    const isSameTab = activeTab === id && !searchQuery;
+    setActiveTab(id);
+    setSearchQuery("");
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: isSameTab ? "smooth" : "instant",
+    });
+  };
+
   const defaultAddType: VaultItemType =
     activeTab === "documents" ? "document" : "gift_card";
 
@@ -271,10 +287,7 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
                   key={id}
                   id={`desktop-nav-${id}`}
                   type="button"
-                  onClick={() => {
-                    setActiveTab(id);
-                    setSearchQuery("");
-                  }}
+                  onClick={() => handleNavigateTab(id)}
                   className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
                     active
                       ? "bg-brand-soft text-brand font-semibold"
@@ -536,10 +549,7 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
                 key={id}
                 id={`mobile-nav-${id}`}
                 type="button"
-                onClick={() => {
-                  setActiveTab(id);
-                  setSearchQuery("");
-                }}
+                onClick={() => handleNavigateTab(id)}
                 className={`flex flex-col items-center justify-center gap-1 px-3 py-1.5 text-[11px] font-medium transition-colors ${
                   active ? "text-brand font-semibold" : "text-ink-muted"
                 }`}
