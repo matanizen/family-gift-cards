@@ -337,7 +337,7 @@ export function ItemDetailSheet({
             </div>
           )}
 
-          {/* Attachments Preview (Phase 2 wires to Supabase Signed URLs) */}
+          {/* Attachments Preview (Phase 2 wires persistent uploads to Supabase Signed URLs) */}
           {item.attachments.length > 0 && (
             <div>
               <div className="mb-2 flex items-center justify-between">
@@ -345,24 +345,36 @@ export function ItemDetailSheet({
                   קבצים מצורפים ({item.attachments.length})
                 </span>
                 <span className="text-[11px] text-ink-muted">
-                  אחסון מוצפן יחובר בשלב 2
+                  אחסון ענן מוצפן יחובר בשלב 2
                 </span>
               </div>
-              <ul className="space-y-2">
+              <ul className="space-y-2.5">
                 {item.attachments.map((att) => (
                   <li
                     key={att.id}
-                    className="flex items-center justify-between rounded-xl border border-hairline bg-card px-3.5 py-2.5 text-sm"
+                    className="overflow-hidden rounded-xl border border-hairline bg-card"
                   >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Paperclip className="h-4 w-4 shrink-0 text-brand" />
-                      <span dir="ltr" className="truncate font-mono text-xs">
-                        {att.fileName}
+                    {att.previewUrl && (
+                      <div className="border-b border-hairline bg-canvas p-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={att.previewUrl}
+                          alt={att.fileName}
+                          className="max-h-56 w-full rounded-lg object-contain"
+                        />
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between px-3.5 py-2.5 text-sm">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <Paperclip className="h-4 w-4 shrink-0 text-brand" />
+                        <span dir="ltr" className="truncate font-mono text-xs">
+                          {att.fileName}
+                        </span>
+                      </div>
+                      <span className="shrink-0 text-xs text-ink-muted tabular-nums">
+                        {(att.fileSizeBytes / 1024).toFixed(0)} KB
                       </span>
                     </div>
-                    <span className="shrink-0 text-xs text-ink-muted tabular-nums">
-                      {(att.fileSizeBytes / 1024).toFixed(0)} KB
-                    </span>
                   </li>
                 ))}
               </ul>
