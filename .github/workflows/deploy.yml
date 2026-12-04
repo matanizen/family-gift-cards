@@ -14,8 +14,13 @@ jobs:
   deploy-production:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      # This repository uses Git's SHA-256 object format (64-char commit hashes).
+      # actions/checkout@v4 runs `git init` in SHA-1 mode before fetching, which
+      # fails on SHA-256 repos. `git clone` negotiates SHA-256 automatically.
+      - name: Checkout repository (SHA-256 compatible)
+        run: |
+          git clone --depth=1 --branch "${GITHUB_REF_NAME}" \
+            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
