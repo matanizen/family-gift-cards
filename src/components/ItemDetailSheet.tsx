@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   CheckCircle2,
@@ -55,6 +55,14 @@ export function ItemDetailSheet({
   const daysLeft = getDaysUntilExpiry(item.expiresAt, todayIso);
   const isUsed = item.status === "used";
 
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
   const handleDeductSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = Number(spendInput);
@@ -65,14 +73,14 @@ export function ItemDetailSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-ink/40 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="detail-sheet-title"
     >
       <div
-        className="animate-sheet-up pb-safe max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
+        className="animate-sheet-up pb-safe max-h-[90dvh] w-full max-w-lg overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drag handle (mobile visual affordance) */}
@@ -82,7 +90,7 @@ export function ItemDetailSheet({
 
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
-          <div className="flex items-start gap-3">
+          <div className="flex min-w-0 items-start gap-3">
             <div
               className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${typeConfig.accentClass}`}
             >
@@ -92,7 +100,7 @@ export function ItemDetailSheet({
               )}
               {item.itemType === "document" && <FileText className="h-5 w-5" />}
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-medium text-ink-muted">
                 {item.merchantOrIssuer} · {typeConfig.labelSingular}
               </p>
@@ -119,7 +127,7 @@ export function ItemDetailSheet({
         <div className="space-y-5 px-5 py-5">
           {/* Balance Panel + Partial Deduction */}
           {balanceItem && (
-            <div className="rounded-2xl bg-canvas p-4 border border-hairline">
+            <div className="rounded-2xl border border-hairline bg-canvas p-4">
               <div className="flex items-baseline justify-between">
                 <span className="text-xs font-medium text-ink-secondary">
                   יתרה זמינה
@@ -154,7 +162,7 @@ export function ItemDetailSheet({
                     value={spendInput}
                     onChange={(e) => setSpendInput(e.target.value)}
                     placeholder="כמה ניצלת? (₪)"
-                    className="h-10 min-w-0 flex-1 rounded-xl border border-hairline bg-card px-3 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+                    className="h-10 min-w-0 flex-1 rounded-xl border border-hairline bg-card px-3 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
                   />
                   <button
                     id="deduct-balance-submit"
