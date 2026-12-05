@@ -13,6 +13,13 @@ const ALLOWED_MIME_TYPES = new Set([
 ]);
 
 /**
+ * Current Google AI Studio Free-Tier multimodal Flash models.
+ * `gemini-2.5-flash` was deprecated in favor of `gemini-3.5-flash-lite` (optimized
+ * for document parsing & extraction) with `gemini-3.8-flash` as fallback.
+ */
+const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"] as const;
+
+/**
  * Lightweight in-memory sliding-window rate limiter per IP.
  * Protects Gemini API quota during Phase 1 before Phase 2 adds Google OAuth
  * family allowlist protection on every API route.
@@ -35,6 +42,11 @@ function isRateLimited(ip: string): boolean {
   return false;
 }
 
+/**
+ * Keep the Gemini response schema flat and avoid combining `enum` + `nullable`,
+ * which strict OpenAPI schema validators in newer Gemini models can reject with
+ * HTTP 400 INVALID_ARGUMENT. Optional properties are simply omitted from `required`.
+ */
 const GEMINI_RESPONSE_SCHEMA: Schema = {
   type: Type.OBJECT,
   properties: {
@@ -56,65 +68,54 @@ const GEMINI_RESPONSE_SCHEMA: Schema = {
     },
     expiresAt: {
       type: Type.STRING,
-      nullable: true,
       description:
-        "Expiration or renewal date formatted strictly as YYYY-MM-DD (convert Israeli DD/MM/YYYY dates carefully). Null if none is shown.",
+        "Expiration or renewal date formatted strictly as YYYY-MM-DD (convert Israeli DD/MM/YYYY dates carefully). Omit if none is shown.",
     },
     amount: {
       type: Type.NUMBER,
-      nullable: true,
       description:
-        "Monetary amount / balance for gift cards or store credits as a number. Null for documents or if not shown.",
+        "Monetary amount / balance for gift cards or store credits as a number. Omit for documents or if not shown.",
     },
     currency: {
       type: Type.STRING,
       enum: ["ILS", "USD", "EUR"],
-      nullable: true,
       description: "Currency code (default ILS for ₪ / NIS).",
     },
     cardCode: {
       type: Type.STRING,
-      nullable: true,
       description:
         "Voucher code, barcode number, or gift card number if visible.",
     },
     pinCode: {
       type: Type.STRING,
-      nullable: true,
       description: "PIN, CVV, or security code if visible on a gift card.",
     },
     branch: {
       type: Type.STRING,
-      nullable: true,
       description: "Store branch name if shown on a store credit receipt.",
     },
     receiptNumber: {
       type: Type.STRING,
-      nullable: true,
       description: "Receipt or credit slip number if shown.",
     },
     documentCategory: {
       type: Type.STRING,
       enum: [...DOCUMENT_CATEGORIES],
-      nullable: true,
       description:
         "Best matching Hebrew category for documents: ביטוח, רכב, בית, בריאות, נסיעות, אחריות, or כללי.",
     },
     ownerName: {
       type: Type.STRING,
-      nullable: true,
       description:
         "Person or family label the document belongs to (default 'משפחתי' if unclear).",
     },
     referenceNumber: {
       type: Type.STRING,
-      nullable: true,
       description:
         "Policy number, invoice number, license plate, or official reference number.",
     },
     notes: {
       type: Type.STRING,
-      nullable: true,
       description:
         "Brief useful summary in Hebrew (1-2 short sentences: key coverage details, redemption rules, phone numbers, etc.).",
     },
@@ -135,11 +136,85 @@ Analyze the provided image (which may be in Hebrew, English, or mixed) and extra
   2. "store_credit": store credit slips, return/exchange vouchers (זיכוי / פתק החלפה עם יתרה).
   3. "document": insurance policies (פוליסת ביטוח), vehicle licenses/tests, warranties (תעודת אחריות), receipts/invoices worth keeping, medical/travel/home documents.
 - Convert Israeli dates (DD/MM/YYYY or DD.MM.YY) carefully into ISO YYYY-MM-DD format.
-- Never invent codes, PINs, amounts, or policy numbers that are not clearly visible — return null for missing fields.
+- Never invent codes, PINs, amounts, or policy numbers that are not clearly visible — simply omit missing optional fields.
 - Keep title and notes concise, helpful, and written in natural Hebrew.`;
 
+function parseModelJson(rawText: string): unknown {
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  return JSON.parse(cleaned);
+}
+
+function classifyGeminiError(error: unknown): {
+  status: number;
+  message: string;
+  code: string;
+} {
+  const errObj = error as { status?: number; message?: string } | null;
+  const httpStatus = typeof errObj?.status === "number" ? errObj.status : 0;
+  const rawMessage = String(errObj?.message ?? error ?? "");
+  const lower = rawMessage.toLowerCase();
+
+  if (
+    httpStatus === 401 ||
+    httpStatus === 403 ||
+    lower.includes("api key") ||
+    lower.includes("api_key_invalid") ||
+    lower.includes("permission_denied")
+  ) {
+    return {
+      status: 502,
+      code: "GEMINI_AUTH_ERROR",
+      message:
+        "מפתח ה-GEMINI_API_KEY אינו תקין או ללא הרשאה. בדוק שהמפתח הועתק נכון ב-Vercel Environment Variables.",
+    };
+  }
+
+  if (
+    httpStatus === 429 ||
+    lower.includes("quota") ||
+    lower.includes("resource_exhausted") ||
+    lower.includes("rate limit")
+  ) {
+    return {
+      status: 429,
+      code: "GEMINI_QUOTA_EXCEEDED",
+      message:
+        "חרגנו ממכסת הבקשות החינמית של Gemini כרגע. נסה שוב בעוד דקה או בדוק את המכסה ב-Google AI Studio.",
+    };
+  }
+
+  if (httpStatus === 404 || lower.includes("not found")) {
+    return {
+      status: 502,
+      code: "GEMINI_MODEL_NOT_FOUND",
+      message:
+        "מודל ה-Gemini שהוגדר אינו זמין כרגע. נסה להגדיר GEMINI_MODEL ב-Vercel או לעדכן גרסה.",
+    };
+  }
+
+  if (httpStatus === 400 || lower.includes("invalid_argument")) {
+    return {
+      status: 400,
+      code: "GEMINI_INVALID_REQUEST",
+      message:
+        "Gemini לא הצליח לעבד את הקובץ שנשלח. נסה לצלם שוב בפורמט JPG או PNG.",
+    };
+  }
+
+  return {
+    status: 500,
+    code: httpStatus ? `GEMINI_${httpStatus}` : "GEMINI_UNKNOWN_ERROR",
+    message:
+      "אירעה שגיאה בעת ניתוח התמונה. בדוק שהתמונה ברורה או נסה שוב בעוד רגע.",
+  };
+}
+
 export async function POST(request: NextRequest) {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return NextResponse.json(
       {
@@ -193,63 +268,89 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  try {
-    const arrayBuffer = await uploaded.arrayBuffer();
-    const base64Data = Buffer.from(arrayBuffer).toString("base64");
+  const arrayBuffer = await uploaded.arrayBuffer();
+  const base64Data = Buffer.from(arrayBuffer).toString("base64");
 
-    const ai = new GoogleGenAI({ apiKey });
-    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const ai = new GoogleGenAI({ apiKey });
+  const configuredModel = process.env.GEMINI_MODEL?.trim();
+  const modelsToTry = configuredModel
+    ? [configuredModel]
+    : [...DEFAULT_MODELS];
 
-    const response = await ai.models.generateContent({
-      model,
-      contents: [
-        {
-          role: "user",
-          parts: [
-            { text: EXTRACTION_PROMPT },
-            {
-              inlineData: {
-                mimeType,
-                data: base64Data,
+  let lastError: unknown = null;
+
+  for (const model of modelsToTry) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: EXTRACTION_PROMPT },
+              {
+                inlineData: {
+                  mimeType,
+                  data: base64Data,
+                },
               },
-            },
-          ],
+            ],
+          },
+        ],
+        config: {
+          temperature: 0.1,
+          responseMimeType: "application/json",
+          responseSchema: GEMINI_RESPONSE_SCHEMA,
         },
-      ],
-      config: {
-        temperature: 0.1,
-        responseMimeType: "application/json",
-        responseSchema: GEMINI_RESPONSE_SCHEMA,
-      },
-    });
+      });
 
-    const rawText = response.text;
-    if (!rawText) {
-      return NextResponse.json(
-        { error: "ה-AI לא הצליח לחלץ טקסט מהתמונה. נסה צילום חד יותר." },
-        { status: 422 }
-      );
+      const rawText = response.text;
+      if (!rawText) {
+        return NextResponse.json(
+          { error: "ה-AI לא הצליח לחלץ טקסט מהתמונה. נסה צילום חד יותר." },
+          { status: 422 }
+        );
+      }
+
+      const rawJson = parseModelJson(rawText);
+      const validated = scannedVaultItemSchema.safeParse(rawJson);
+
+      if (!validated.success) {
+        console.error(
+          "[/api/scan] Zod validation failed:",
+          validated.error.flatten()
+        );
+        return NextResponse.json(
+          { error: "לא הצלחנו לזהות פרטים ברורים מהתמונה. ניתן למלא ידנית." },
+          { status: 422 }
+        );
+      }
+
+      return NextResponse.json({ item: validated.data, model });
+    } catch (error) {
+      lastError = error;
+      const errObj = error as { status?: number; message?: string } | null;
+      const isModelNotFound =
+        errObj?.status === 404 ||
+        String(errObj?.message ?? "")
+          .toLowerCase()
+          .includes("not found");
+
+      console.error(`[/api/scan] Model "${model}" failed:`, error);
+
+      // Only fall back to the next model if this specific model ID wasn't found
+      if (!isModelNotFound) {
+        break;
+      }
     }
-
-    const rawJson = JSON.parse(rawText);
-    const validated = scannedVaultItemSchema.safeParse(rawJson);
-
-    if (!validated.success) {
-      return NextResponse.json(
-        { error: "לא הצלחנו לזהות פרטים ברורים מהתמונה. ניתן למלא ידנית." },
-        { status: 422 }
-      );
-    }
-
-    return NextResponse.json({ item: validated.data });
-  } catch (error) {
-    console.error("[/api/scan] Gemini extraction failed:", error);
-    return NextResponse.json(
-      {
-        error:
-          "אירעה שגיאה בעת ניתוח התמונה. בדוק שהתמונה ברורה או נסה שוב בעוד רגע.",
-      },
-      { status: 500 }
-    );
   }
+
+  const classified = classifyGeminiError(lastError);
+  return NextResponse.json(
+    {
+      error: `${classified.message} (${classified.code})`,
+      code: classified.code,
+    },
+    { status: classified.status }
+  );
 }
