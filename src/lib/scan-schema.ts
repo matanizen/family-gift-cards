@@ -3,17 +3,34 @@ import { DOCUMENT_CATEGORIES } from "@/types/vault";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+const optionalCleanString = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((val) => (val ? val : null));
+
 /**
  * Runtime validation schema for AI-extracted vault item data.
  *
  * Security & reliability best practice: never trust raw LLM JSON directly.
- * Validating with Zod guarantees malformed dates, negative amounts, or unknown
- * enums are safely normalized before reaching the UI or database.
+ * Validating with Zod guarantees malformed dates, stringified numbers, or
+ * unknown enums are safely normalized before reaching the UI or database.
  */
 export const scannedVaultItemSchema = z.object({
-  itemType: z.enum(["gift_card", "store_credit", "document"]),
+  itemType: z
+    .enum(["gift_card", "store_credit", "document"])
+    .catch("document"),
   title: z.string().trim().min(1).max(160),
-  merchantOrIssuer: z.string().trim().min(1).max(120),
+  merchantOrIssuer: z
+    .string()
+    .trim()
+    .max(120)
+    .nullable()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : "לא צוין")),
   expiresAt: z
     .string()
     .trim()
@@ -21,71 +38,37 @@ export const scannedVaultItemSchema = z.object({
     .optional()
     .transform((val) => (val && ISO_DATE_RE.test(val) ? val : null)),
   amount: z
-    .number()
-    .nonnegative()
+    .union([z.number(), z.string()])
     .nullable()
     .optional()
-    .transform((val) => (typeof val === "number" && Number.isFinite(val) ? val : null)),
+    .transform((val) => {
+      if (val === null || val === undefined || val === "") return null;
+      const num =
+        typeof val === "number"
+          ? val
+          : Number(String(val).replace(/[^\d.-]/g, ""));
+      return Number.isFinite(num) && num >= 0 ? num : null;
+    }),
   currency: z
     .enum(["ILS", "USD", "EUR"])
     .nullable()
     .optional()
+    .catch("ILS")
     .transform((val) => val ?? "ILS"),
-  cardCode: z
-    .string()
-    .trim()
-    .max(120)
-    .nullable()
-    .optional()
-    .transform((val) => (val ? val : null)),
-  pinCode: z
-    .string()
-    .trim()
-    .max(40)
-    .nullable()
-    .optional()
-    .transform((val) => (val ? val : null)),
-  branch: z
-    .string()
-    .trim()
-    .max(120)
-    .nullable()
-    .optional()
-    .transform((val) => (val ? val : null)),
-  receiptNumber: z
-    .string()
-    .trim()
-    .max(80)
-    .nullable()
-    .optional()
-    .transform((val) => (val ? val : null)),
+  cardCode: optionalCleanString(120),
+  pinCode: optionalCleanString(40),
+  branch: optionalCleanString(120),
+  receiptNumber: optionalCleanString(80),
   documentCategory: z
     .enum(DOCUMENT_CATEGORIES as [string, ...string[]])
     .nullable()
     .optional()
+    .catch("כללי")
     .transform((val) => val ?? "כללי"),
-  ownerName: z
-    .string()
-    .trim()
-    .max(80)
-    .nullable()
-    .optional()
-    .transform((val) => (val ? val : null)),
-  referenceNumber: z
-    .string()
-    .trim()
-    .max(100)
-    .nullable()
-    .optional()
-    .transform((val) => (val ? val : null)),
-  notes: z
-    .string()
-    .trim()
-    .max(500)
-    .nullable()
-    .optional()
-    .transform((val) => (val ? val : null)),
-  confidence: z.enum(["high", "medium", "low"]).default("medium"),
+  ownerName: optionalCleanString(80),
+  referenceNumber: optionalCleanString(100),
+  notes: optionalCleanString(500),
+  confidence: z.enum(["high", "medium", "low"]).catch("medium"),
 });
 
 export type ScannedVaultItem = z.infer<typeof scannedVaultItemSchema>;
