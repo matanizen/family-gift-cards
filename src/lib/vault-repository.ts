@@ -1,0 +1,195 @@
+import type { FamilyMember } from "@/lib/auth";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type {
+  DocumentMetadata,
+  GiftCardMetadata,
+  StoreCreditMetadata,
+  VaultAttachment,
+  VaultItem,
+  VaultItemStatus,
+} from "@/types/vault";
+
+export const VAULT_STORAGE_BUCKET = "vault-files";
+const SIGNED_URL_TTL_SECONDS = 60 * 30; // 30 minutes
+
+export interface AttachmentDbRow {
+  id: string;
+  item_id: string;
+  storage_path: string;
+  file_name: string;
+  mime_type: string;
+  file_size_bytes: number;
+}
+
+export interface VaultItemDbRow {
+  id: string;
+  item_type: "gift_card" | "store_credit" | "document";
+  title: string;
+  merchant_or_issuer: string;
+  status: VaultItemStatus;
+  expires_at: string | null;
+  notes: string | null;
+  tags: string[] | null;
+  metadata: Record<string, unknown> | null;
+  created_by_name: string;
+  created_at: string;
+  item_attachments?: AttachmentDbRow[];
+}
+
+export function mapDbRowToVaultItem(
+  row: VaultItemDbRow,
+  signedUrlByPath: Map<string, string>
+): VaultItem {
+  const attachments: VaultAttachment[] = (row.item_attachments ?? []).map(
+    (att) => ({
+      id: att.id,
+      fileName: att.file_name,
+      mimeType: att.mime_type,
+      fileSizeBytes: Number(att.file_size_bytes) || 0,
+      previewUrl: signedUrlByPath.get(att.storage_path),
+    })
+  );
+
+  const base = {
+    id: row.id,
+    title: row.title,
+    merchantOrIssuer: row.merchant_or_issuer,
+    status: row.status,
+    expiresAt: row.expires_at,
+    tags: row.tags ?? [],
+    notes: row.notes ?? undefined,
+    attachments,
+    createdByName: row.created_by_name,
+    createdAt: row.created_at,
+  };
+
+  const meta = (row.metadata ?? {}) as Record<string, unknown>;
+
+  if (row.item_type === "gift_card") {
+    const giftMeta: GiftCardMetadata = {
+      originalAmount: Number(meta.originalAmount) || 0,
+      remainingBalance: Number(meta.remainingBalance) || 0,
+      currency:
+        meta.currency === "USD" || meta.currency === "EUR"
+          ? meta.currency
+          : "ILS",
+      cardCode: typeof meta.cardCode === "string" ? meta.cardCode : undefined,
+      pinCode: typeof meta.pinCode === "string" ? meta.pinCode : undefined,
+      redeemUrl:
+        typeof meta.redeemUrl === "string" ? meta.redeemUrl : undefined,
+    };
+    return { ...base, itemType: "gift_card", metadata: giftMeta };
+  }
+
+  if (row.item_type === "store_credit") {
+    const creditMeta: StoreCreditMetadata = {
+      originalAmount: Number(meta.originalAmount) || 0,
+      remainingBalance: Number(meta.remainingBalance) || 0,
+      currency:
+        meta.currency === "USD" || meta.currency === "EUR"
+          ? meta.currency
+          : "ILS",
+      cardCode: typeof meta.cardCode === "string" ? meta.cardCode : undefined,
+      branch: typeof meta.branch === "string" ? meta.branch : undefined,
+      receiptNumber:
+        typeof meta.receiptNumber === "string" ? meta.receiptNumber : undefined,
+    };
+    return { ...base, itemType: "store_credit", metadata: creditMeta };
+  }
+
+  const docMeta: DocumentMetadata = {
+    documentCategory:
+      typeof meta.documentCategory === "string"
+        ? (meta.documentCategory as DocumentMetadata["documentCategory"])
+        : "כללי",
+    ownerName: typeof meta.ownerName === "string" ? meta.ownerName : undefined,
+    referenceNumber:
+      typeof meta.referenceNumber === "string"
+        ? meta.referenceNumber
+        : undefined,
+  };
+  return { ...base, itemType: "document", metadata: docMeta };
+}
+
+/**
+ * Loads all family vault items from PostgreSQL (automatically scoped by RLS)
+ * and generates short-lived Signed URLs for every attached file in Private Storage.
+ */
+export async function listVaultItems(): Promise<VaultItem[]> {
+  const supabase = await createSupabaseServerClient();
+
+  const { data, error } = await supabase
+    .from("vault_items")
+    .select(
+      `
+      id,
+      item_type,
+      title,
+      merchant_or_issuer,
+      status,
+      expires_at,
+      notes,
+      tags,
+      metadata,
+      created_by_name,
+      created_at,
+      item_attachments (
+        id,
+        item_id,
+        storage_path,
+        file_name,
+        mime_type,
+        file_size_bytes
+      )
+    `
+    )
+    .order("created_at", { ascending: false });
+
+  if (error || !data) {
+    console.error("[vault-repository] Failed to load vault_items:", error);
+    return [];
+  }
+
+  const rows = data as unknown as VaultItemDbRow[];
+  const allPaths = rows.flatMap((row) =>
+    (row.item_attachments ?? []).map((att) => att.storage_path)
+  );
+
+  const signedUrlByPath = new Map<string, string>();
+  if (allPaths.length > 0) {
+    const { data: signedData } = await supabase.storage
+      .from(VAULT_STORAGE_BUCKET)
+      .createSignedUrls(allPaths, SIGNED_URL_TTL_SECONDS);
+
+    for (const entry of signedData ?? []) {
+      if (entry.path && entry.signedUrl) {
+        signedUrlByPath.set(entry.path, entry.signedUrl);
+      }
+    }
+  }
+
+  return rows.map((row) => mapDbRowToVaultItem(row, signedUrlByPath));
+}
+
+export async function listFamilyMembers(): Promise<FamilyMember[]> {
+  const supabase = await createSupabaseServerClient();
+
+  const { data, error } = await supabase
+    .from("family_members")
+    .select("id, email, display_name, role, created_at")
+    .order("role", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (error || !data) {
+    console.error("[vault-repository] Failed to load family_members:", error);
+    return [];
+  }
+
+  return data.map((row) => ({
+    id: row.id,
+    email: row.email,
+    displayName: row.display_name,
+    role: row.role === "admin" ? "admin" : "member",
+    createdAt: row.created_at,
+  }));
+}
