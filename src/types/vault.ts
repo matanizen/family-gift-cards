@@ -22,6 +22,8 @@ export interface VaultAttachment {
   fileName: string;
   mimeType: string;
   fileSizeBytes: number;
+  /** Local preview data URL (Phase 1) or short-lived Signed URL (Phase 2/3) */
+  previewUrl?: string;
 }
 
 export interface GiftCardMetadata {

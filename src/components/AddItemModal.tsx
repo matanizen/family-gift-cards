@@ -1,11 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronDown, FileText, Gift, ReceiptText, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  AlertCircle,
+  Camera,
+  CheckCircle2,
+  ChevronDown,
+  FileText,
+  Gift,
+  Loader2,
+  ReceiptText,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
+import { prepareImageForScan } from "@/lib/image-resize";
+import type { ScannedVaultItem } from "@/lib/scan-schema";
 import {
   DOCUMENT_CATEGORIES,
   VAULT_TYPE_REGISTRY,
+  type CurrencyCode,
   type DocumentCategory,
+  type VaultAttachment,
   type VaultItem,
   type VaultItemType,
 } from "@/types/vault";
@@ -33,6 +49,8 @@ export function AddItemModal({
   onClose,
   onAdd,
 }: AddItemModalProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [itemType, setItemType] = useState<VaultItemType>(defaultType);
   const [title, setTitle] = useState("");
   const [merchantOrIssuer, setMerchantOrIssuer] = useState("");
@@ -41,15 +59,26 @@ export function AddItemModal({
 
   // Voucher / Store Credit fields
   const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState<CurrencyCode>("ILS");
   const [cardCode, setCardCode] = useState("");
   const [pinCode, setPinCode] = useState("");
   const [branch, setBranch] = useState("");
+  const [receiptNumber, setReceiptNumber] = useState("");
 
   // Document fields
   const [documentCategory, setDocumentCategory] =
     useState<DocumentCategory>("ביטוח");
   const [ownerName, setOwnerName] = useState("משפחתי");
   const [referenceNumber, setReferenceNumber] = useState("");
+
+  // Smart Image Scan state
+  const [scanStatus, setScanStatus] = useState<
+    "idle" | "scanning" | "success" | "error"
+  >("idle");
+  const [scanMessage, setScanMessage] = useState<string | null>(null);
+  const [attachedImage, setAttachedImage] = useState<VaultAttachment | null>(
+    null
+  );
 
   // Lock background scroll while the sheet is open
   useEffect(() => {
@@ -59,6 +88,94 @@ export function AddItemModal({
       document.body.style.overflow = previousOverflow;
     };
   }, []);
+
+  const applyScannedItem = (scanned: ScannedVaultItem) => {
+    setItemType(scanned.itemType);
+    setTitle(scanned.title);
+    setMerchantOrIssuer(scanned.merchantOrIssuer);
+    setExpiresAt(scanned.expiresAt ?? "");
+    setNotes(scanned.notes ?? "");
+
+    if (scanned.itemType === "gift_card" || scanned.itemType === "store_credit") {
+      setAmount(scanned.amount !== null ? String(scanned.amount) : "");
+      setCurrency(scanned.currency);
+      setCardCode(scanned.cardCode ?? "");
+      setPinCode(scanned.pinCode ?? "");
+      setBranch(scanned.branch ?? "");
+      setReceiptNumber(scanned.receiptNumber ?? "");
+    } else {
+      const matchedCategory = DOCUMENT_CATEGORIES.includes(
+        scanned.documentCategory as DocumentCategory
+      )
+        ? (scanned.documentCategory as DocumentCategory)
+        : "כללי";
+      setDocumentCategory(matchedCategory);
+      setOwnerName(scanned.ownerName ?? "משפחתי");
+      setReferenceNumber(scanned.referenceNumber ?? "");
+    }
+  };
+
+  const handleImageSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const selectedFile = e.target.files?.[0];
+    // Reset file input value so re-selecting the same photo still triggers onChange
+    e.target.value = "";
+    if (!selectedFile) return;
+
+    setScanStatus("scanning");
+    setScanMessage("מכווץ ושולח את התמונה לניתוח חכם...");
+
+    try {
+      const { file, previewUrl } = await prepareImageForScan(selectedFile);
+      setAttachedImage({
+        id: `att-local-${Date.now()}`,
+        fileName: file.name,
+        mimeType: file.type || "image/jpeg",
+        fileSizeBytes: file.size,
+        previewUrl,
+      });
+
+      const body = new FormData();
+      body.append("image", file);
+
+      const response = await fetch("/api/scan", {
+        method: "POST",
+        body,
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as {
+        item?: ScannedVaultItem;
+        error?: string;
+      };
+
+      if (!response.ok || !payload.item) {
+        setScanStatus("error");
+        setScanMessage(
+          payload.error ||
+            "לא הצלחנו לקרוא את התמונה. התמונה צורפה — ניתן למלא את הפרטים ידנית."
+        );
+        return;
+      }
+
+      applyScannedItem(payload.item);
+      setScanStatus("success");
+      setScanMessage(
+        `זיהינו ${VAULT_TYPE_REGISTRY[payload.item.itemType].labelSingular} ומילאנו את השדות — בדוק ושמור.`
+      );
+    } catch {
+      setScanStatus("error");
+      setScanMessage(
+        "אירעה שגיאת תקשורת בזמן הסריקה. ניתן למלא את הפרטים ידנית."
+      );
+    }
+  };
+
+  const handleClearImage = () => {
+    setAttachedImage(null);
+    setScanStatus("idle");
+    setScanMessage(null);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,7 +189,7 @@ export function AddItemModal({
       expiresAt: expiresAt || null,
       tags: [],
       notes: notes.trim() || undefined,
-      attachments: [],
+      attachments: attachedImage ? [attachedImage] : [],
       createdByName: "מתן",
       createdAt: new Date().toISOString(),
     };
@@ -86,7 +203,7 @@ export function AddItemModal({
         metadata: {
           originalAmount: parsedAmount,
           remainingBalance: parsedAmount,
-          currency: "ILS",
+          currency,
           cardCode: cardCode.trim() || undefined,
           pinCode: pinCode.trim() || undefined,
         },
@@ -98,9 +215,10 @@ export function AddItemModal({
         metadata: {
           originalAmount: parsedAmount,
           remainingBalance: parsedAmount,
-          currency: "ILS",
+          currency,
           cardCode: cardCode.trim() || undefined,
           branch: branch.trim() || undefined,
+          receiptNumber: receiptNumber.trim() || undefined,
         },
       });
     } else {
@@ -157,6 +275,110 @@ export function AddItemModal({
           onSubmit={handleSubmit}
           className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-5 py-5"
         >
+          {/* Smart Scan from Photo / Screenshot */}
+          <div className="min-w-0 rounded-2xl border border-dashed border-brand/35 bg-brand-soft/45 p-3.5">
+            <input
+              ref={fileInputRef}
+              id="smart-scan-file-input"
+              type="file"
+              accept="image/*"
+              onChange={handleImageSelected}
+              className="hidden"
+            />
+
+            {!attachedImage ? (
+              <button
+                id="smart-scan-trigger"
+                type="button"
+                disabled={scanStatus === "scanning"}
+                onClick={() => fileInputRef.current?.click()}
+                className="flex w-full items-center gap-3 text-right transition-opacity disabled:opacity-60"
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-xs">
+                  {scanStatus === "scanning" ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <Camera className="h-5 w-5" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 text-sm font-semibold text-brand">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    <span>סריקה חכמה מתמונה או צילום מסך</span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-ink-secondary">
+                    העלה תמונה של שובר, זיכוי או מסמך — והפרטים ימולאו אוטומטית
+                  </p>
+                </div>
+              </button>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-3">
+                  {attachedImage.previewUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={attachedImage.previewUrl}
+                      alt="תצוגה מקדימה של התמונה שנסרקה"
+                      className="h-12 w-12 shrink-0 rounded-xl border border-hairline object-cover"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div
+                      dir="ltr"
+                      className="truncate text-right font-mono text-xs font-medium text-ink"
+                    >
+                      {attachedImage.fileName}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
+                      {(attachedImage.fileSizeBytes / 1024).toFixed(0)} KB ·
+                      יצורף לפריט
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={scanStatus === "scanning"}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="rounded-lg bg-card px-2.5 py-1.5 text-xs font-medium text-brand border border-hairline hover:bg-brand-soft disabled:opacity-50"
+                    >
+                      החלף
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="הסר תמונה"
+                      disabled={scanStatus === "scanning"}
+                      onClick={handleClearImage}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-card text-ink-muted border border-hairline hover:text-danger disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {scanStatus === "scanning" && (
+                  <div className="flex items-center gap-2 rounded-xl bg-card px-3 py-2 text-xs font-medium text-brand">
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                    <span>{scanMessage}</span>
+                  </div>
+                )}
+
+                {scanStatus === "success" && scanMessage && (
+                  <div className="flex items-start gap-2 rounded-xl bg-success-soft px-3 py-2 text-xs font-medium text-success">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{scanMessage}</span>
+                  </div>
+                )}
+
+                {scanStatus === "error" && scanMessage && (
+                  <div className="flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{scanMessage}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Dynamic Item Type Picker */}
           <div className="grid grid-cols-3 gap-2">
             {(["gift_card", "store_credit", "document"] as VaultItemType[]).map(
@@ -441,7 +663,8 @@ export function AddItemModal({
           <button
             id="submit-add-item"
             type="submit"
-            className="h-12 w-full rounded-2xl bg-brand text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover"
+            disabled={scanStatus === "scanning"}
+            className="h-12 w-full rounded-2xl bg-brand text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover disabled:opacity-60"
           >
             שמור בכספת
           </button>
