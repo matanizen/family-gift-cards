@@ -10,11 +10,21 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Users,
   X,
 } from "lucide-react";
+import {
+  createVaultItemAction,
+  deductBalanceAction,
+  deleteVaultItemAction,
+  toggleUsedAction,
+} from "@/app/actions/vault";
 import { AddItemModal } from "@/components/AddItemModal";
+import { FamilyMembersModal } from "@/components/FamilyMembersModal";
 import { ItemDetailSheet } from "@/components/ItemDetailSheet";
+import { SignOutButton } from "@/components/SignOutButton";
 import { VaultItemCard } from "@/components/VaultItemCard";
+import type { FamilyMember } from "@/lib/auth";
 import {
   DOCUMENT_CATEGORIES,
   formatMoney,
@@ -31,13 +41,24 @@ type VoucherFilter = "all" | "gift_card" | "store_credit" | "used";
 
 interface VaultWorkspaceProps {
   initialItems: VaultItem[];
+  isLiveMode?: boolean;
+  currentMember?: FamilyMember | null;
+  initialFamilyMembers?: FamilyMember[];
 }
 
 const subscribeNoop = () => () => {};
 const getServerTodaySnapshot = () => null;
 
-export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
+export function VaultWorkspace({
+  initialItems,
+  isLiveMode = false,
+  currentMember = null,
+  initialFamilyMembers = [],
+}: VaultWorkspaceProps) {
   const [items, setItems] = useState<VaultItem[]>(initialItems);
+  const [familyMembers, setFamilyMembers] =
+    useState<FamilyMember[]>(initialFamilyMembers);
+
   // React 19 + Next.js 16 pattern: return null during static prerender, then
   // seamlessly read the user's real local calendar date on the client.
   const todayIso = useSyncExternalStore(
@@ -45,6 +66,7 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
     getLocalTodayIso,
     getServerTodaySnapshot
   );
+
   const [activeTab, setActiveTab] = useState<NavTab>("home");
   const [searchQuery, setSearchQuery] = useState("");
   const [voucherFilter, setVoucherFilter] = useState<VoucherFilter>("all");
@@ -54,6 +76,7 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isMembersOpen, setIsMembersOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -66,7 +89,7 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
     setToastMessage(message);
     window.setTimeout(() => {
       setToastMessage((prev) => (prev === message ? null : prev));
-    }, 2400);
+    }, 2600);
   };
 
   // Aggregate summary metrics for the Family Wallet Hero
@@ -111,7 +134,6 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
     const query = searchQuery.trim().toLowerCase();
 
     return items.filter((item) => {
-      // Tab filtering (skipped when searching so global search always finds anything)
       if (!query) {
         if (activeTab === "home") {
           if (item.status !== "active") return false;
@@ -169,7 +191,31 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
     }
   };
 
-  const handleDeductBalance = (id: string, amountSpent: number) => {
+  const handleDeductBalance = async (id: string, amountSpent: number) => {
+    if (isLiveMode) {
+      const res = await deductBalanceAction(id, amountSpent);
+      if (res.error) {
+        showToast(res.error);
+        return;
+      }
+      setItems((prev) =>
+        prev.map((item) => {
+          if (item.id !== id || !isBalanceItem(item)) return item;
+          return {
+            ...item,
+            status: res.status ?? item.status,
+            metadata: {
+              ...item.metadata,
+              remainingBalance:
+                res.remainingBalance ?? item.metadata.remainingBalance,
+            },
+          };
+        })
+      );
+      showToast("היתרה עודכנה ונשמרה בענן");
+      return;
+    }
+
     setItems((prev) =>
       prev.map((item) => {
         if (item.id !== id || !isBalanceItem(item)) return item;
@@ -190,7 +236,31 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
     showToast("היתרה עודכנה");
   };
 
-  const handleToggleUsed = (id: string) => {
+  const handleToggleUsed = async (id: string) => {
+    if (isLiveMode) {
+      const res = await toggleUsedAction(id);
+      if (res.error) {
+        showToast(res.error);
+        return;
+      }
+      setItems((prev) =>
+        prev.map((item) => {
+          if (item.id !== id || !isBalanceItem(item)) return item;
+          return {
+            ...item,
+            status: res.status ?? item.status,
+            metadata: {
+              ...item.metadata,
+              remainingBalance:
+                res.remainingBalance ?? item.metadata.remainingBalance,
+            },
+          };
+        })
+      );
+      showToast("הסטטוס עודכן ונשמר בענן");
+      return;
+    }
+
     setItems((prev) =>
       prev.map((item) => {
         if (item.id !== id || !isBalanceItem(item)) return item;
@@ -212,15 +282,79 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
     showToast("הסטטוס עודכן");
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
+    if (isLiveMode) {
+      const res = await deleteVaultItemAction(id);
+      if (res.error) {
+        showToast(res.error);
+        return;
+      }
+    }
+
     setItems((prev) => prev.filter((item) => item.id !== id));
     setSelectedItemId(null);
-    showToast("הפריט הוסר");
+    showToast(isLiveMode ? "הפריט נמחק מהכספת" : "הפריט הוסר");
   };
 
-  const handleAddItem = (newItem: VaultItem) => {
-    setItems((prev) => [newItem, ...prev]);
-    showToast("נוסף לכספת המשפחתית");
+  const handleAddItem = async (
+    newItem: VaultItem,
+    attachedFile?: File | null
+  ): Promise<{ error?: string } | void> => {
+    if (!isLiveMode) {
+      setItems((prev) => [newItem, ...prev]);
+      showToast("נוסף לכספת (תצוגת דמו)");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.set("itemType", newItem.itemType);
+    formData.set("title", newItem.title);
+    formData.set("merchantOrIssuer", newItem.merchantOrIssuer);
+    if (newItem.expiresAt) formData.set("expiresAt", newItem.expiresAt);
+    if (newItem.notes) formData.set("notes", newItem.notes);
+
+    if (newItem.itemType === "gift_card") {
+      formData.set("amount", String(newItem.metadata.originalAmount));
+      formData.set("currency", newItem.metadata.currency);
+      if (newItem.metadata.cardCode) {
+        formData.set("cardCode", newItem.metadata.cardCode);
+      }
+      if (newItem.metadata.pinCode) {
+        formData.set("pinCode", newItem.metadata.pinCode);
+      }
+    } else if (newItem.itemType === "store_credit") {
+      formData.set("amount", String(newItem.metadata.originalAmount));
+      formData.set("currency", newItem.metadata.currency);
+      if (newItem.metadata.cardCode) {
+        formData.set("cardCode", newItem.metadata.cardCode);
+      }
+      if (newItem.metadata.branch) {
+        formData.set("branch", newItem.metadata.branch);
+      }
+      if (newItem.metadata.receiptNumber) {
+        formData.set("receiptNumber", newItem.metadata.receiptNumber);
+      }
+    } else {
+      formData.set("documentCategory", newItem.metadata.documentCategory);
+      if (newItem.metadata.ownerName) {
+        formData.set("ownerName", newItem.metadata.ownerName);
+      }
+      if (newItem.metadata.referenceNumber) {
+        formData.set("referenceNumber", newItem.metadata.referenceNumber);
+      }
+    }
+
+    if (attachedFile) {
+      formData.set("attachment", attachedFile);
+    }
+
+    const res = await createVaultItemAction(formData);
+    if (res.error || !res.item) {
+      return { error: res.error ?? "שמירת הפריט נכשלה." };
+    }
+
+    setItems((prev) => [res.item!, ...prev]);
+    showToast("נשמר בכספת המשפחתית בענן");
   };
 
   /**
@@ -248,6 +382,8 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
     { id: "documents", label: "מסמכים", icon: FileText },
   ];
 
+  const isAdmin = currentMember?.role === "admin";
+
   return (
     <div className="min-h-dvh bg-canvas text-ink lg:flex">
       {/* Desktop Right-Side Navigation Rail (RTL) */}
@@ -265,7 +401,9 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
               <div className="text-base font-bold tracking-tight text-ink">
                 הכספת המשפחתית
               </div>
-              <div className="text-xs text-ink-muted">שוברים ומסמכים במקום אחד</div>
+              <div className="text-xs text-ink-muted">
+                שוברים ומסמכים במקום אחד
+              </div>
             </div>
           </div>
 
@@ -290,7 +428,7 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
                   onClick={() => handleNavigateTab(id)}
                   className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
                     active
-                      ? "bg-brand-soft text-brand font-semibold"
+                      ? "bg-brand-soft font-semibold text-brand"
                       : "text-ink-secondary hover:bg-subtle hover:text-ink"
                   }`}
                 >
@@ -299,39 +437,74 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
                 </button>
               );
             })}
+
+            {isLiveMode && isAdmin && (
+              <button
+                id="desktop-family-members-button"
+                type="button"
+                onClick={() => setIsMembersOpen(true)}
+                className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+              >
+                <Users className="h-4.5 w-4.5" />
+                <span>ניהול משפחה</span>
+              </button>
+            )}
           </nav>
         </div>
 
-        {/* Phase 1 Status Card */}
-        <div className="rounded-2xl border border-hairline bg-canvas p-3.5 text-xs">
-          <div className="flex items-center gap-2 font-semibold text-brand">
-            <ShieldCheck className="h-4 w-4" />
-            שלב 1 — תצוגת דמו מקומית
+        {/* Account / Security Status Footer */}
+        {isLiveMode && currentMember ? (
+          <div className="rounded-2xl border border-hairline bg-canvas p-3.5 text-xs">
+            <div className="flex items-center gap-2 font-semibold text-brand">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              <span className="truncate">שלום, {currentMember.displayName}</span>
+            </div>
+            <div
+              dir="ltr"
+              className="mt-1 truncate text-right font-mono text-[11px] text-ink-muted"
+            >
+              {currentMember.email}
+            </div>
+            <div className="mt-2.5 border-t border-hairline pt-2">
+              <SignOutButton label="התנתק מהחשבון" className="w-full justify-start px-1.5 py-1" />
+            </div>
           </div>
-          <p className="mt-1.5 leading-relaxed text-ink-secondary">
-            בשלב הבא נחבר התחברות Google ואחסון מוצפן ב-Supabase למשפחה בלבד.
-          </p>
-        </div>
+        ) : (
+          <div className="rounded-2xl border border-hairline bg-canvas p-3.5 text-xs">
+            <div className="flex items-center gap-2 font-semibold text-brand">
+              <ShieldCheck className="h-4 w-4" />
+              מצב תצוגת דמו מקומית
+            </div>
+            <p className="mt-1.5 leading-relaxed text-ink-secondary">
+              הוסף משתני Supabase ב-Vercel כדי להפעיל התחברות Google ושמירה
+              בענן.
+            </p>
+          </div>
+        )}
       </aside>
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile Sticky Frosted Header */}
+        {/* Sticky Frosted Header */}
         <header className="glass-bar pt-safe sticky top-0 z-30 border-b border-hairline px-4 py-3 lg:px-8 lg:py-4">
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 lg:hidden">
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
               <Image
                 src="/icons/icon-192.png"
                 alt="הכספת המשפחתית"
                 width={34}
                 height={34}
-                className="rounded-xl shadow-xs"
+                className="shrink-0 rounded-xl shadow-xs"
               />
-              <div>
-                <h1 className="text-base font-bold leading-tight text-ink">
+              <div className="min-w-0">
+                <h1 className="truncate text-base font-bold leading-tight text-ink">
                   הכספת המשפחתית
                 </h1>
-                <p className="text-[11px] text-ink-muted">תצוגת שלב 1</p>
+                <p className="truncate text-[11px] text-ink-muted">
+                  {isLiveMode && currentMember
+                    ? `מחובר: ${currentMember.displayName}`
+                    : "תצוגת דמו"}
+                </p>
               </div>
             </div>
 
@@ -347,26 +520,50 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
               </h1>
             </div>
 
-            {/* Global Search Bar */}
-            <div className="relative flex-1 max-w-xs sm:max-w-sm">
-              <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-              <input
-                id="global-search-input"
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="חיפוש בכספת..."
-                className="h-10 w-full rounded-xl border border-hairline bg-subtle/70 pr-9 pl-8 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none"
-              />
-              {searchQuery && (
+            <div className="flex flex-1 items-center justify-end gap-1.5 sm:gap-2">
+              {/* Global Search Bar */}
+              <div className="relative flex-1 max-w-48 sm:max-w-xs">
+                <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+                <input
+                  id="global-search-input"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="חיפוש בכספת..."
+                  className="h-10 w-full rounded-xl border border-hairline bg-subtle/70 pr-9 pl-8 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="נקה חיפוש"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              {/* Mobile Admin & Sign-out compact actions */}
+              {isLiveMode && isAdmin && (
                 <button
+                  id="mobile-family-members-button"
                   type="button"
-                  aria-label="נקה חיפוש"
-                  onClick={() => setSearchQuery("")}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+                  onClick={() => setIsMembersOpen(true)}
+                  aria-label="ניהול חברי משפחה"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink-secondary hover:text-brand lg:hidden"
                 >
-                  <X className="h-4 w-4" />
+                  <Users className="h-4.5 w-4.5" />
                 </button>
+              )}
+
+              {isLiveMode && (
+                <div className="lg:hidden">
+                  <SignOutButton
+                    label=""
+                    className="h-10 w-10 justify-center rounded-xl border border-hairline bg-card px-0"
+                  />
+                </div>
               )}
             </div>
           </div>
@@ -415,7 +612,7 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
                   onClick={() => setSelectedItemId(summary.expiringSoon[0].id)}
                   className="mt-5 flex w-full items-center justify-between gap-3 rounded-2xl bg-white/12 px-4 py-3 text-right text-xs transition-colors hover:bg-white/18"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <AlertTriangle className="h-4 w-4 shrink-0 text-[#F3C87D]" />
                     <span className="truncate font-medium">
                       {summary.expiringSoon.length === 1
@@ -518,10 +715,14 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
           ) : (
             <div className="rounded-3xl border border-dashed border-border-strong bg-card/70 px-6 py-12 text-center">
               <p className="text-sm font-semibold text-ink">
-                לא נמצאו פריטים להצגה
+                {items.length === 0
+                  ? "הכספת המשפחתית עדיין ריקה"
+                  : "לא נמצאו פריטים להצגה"}
               </p>
               <p className="mt-1 text-xs text-ink-muted">
-                נסה לשנות את הסינון או הוסף פריט חדש לכספת המשפחתית.
+                {items.length === 0
+                  ? "הוסף את השובר, הזיכוי או המסמך הראשון — אפשר גם לסרוק ישירות מתמונה!"
+                  : "נסה לשנות את הסינון או הוסף פריט חדש לכספת המשפחתית."}
               </p>
               <button
                 type="button"
@@ -551,7 +752,7 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
                 type="button"
                 onClick={() => handleNavigateTab(id)}
                 className={`flex flex-col items-center justify-center gap-1 px-3 py-1.5 text-[11px] font-medium transition-colors ${
-                  active ? "text-brand font-semibold" : "text-ink-muted"
+                  active ? "font-semibold text-brand" : "text-ink-muted"
                 }`}
               >
                 <Icon className="h-5 w-5" />
@@ -589,8 +790,19 @@ export function VaultWorkspace({ initialItems }: VaultWorkspaceProps) {
       {isAddOpen && (
         <AddItemModal
           defaultType={defaultAddType}
+          createdByName={currentMember?.displayName ?? "מתן"}
           onClose={() => setIsAddOpen(false)}
           onAdd={handleAddItem}
+        />
+      )}
+
+      {isMembersOpen && currentMember && (
+        <FamilyMembersModal
+          currentMember={currentMember}
+          members={familyMembers}
+          onClose={() => setIsMembersOpen(false)}
+          onMembersChange={setFamilyMembers}
+          onNotify={showToast}
         />
       )}
 

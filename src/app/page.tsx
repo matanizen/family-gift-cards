@@ -1,6 +1,63 @@
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { VaultWorkspace } from "@/components/VaultWorkspace";
 import { DEMO_VAULT_ITEMS } from "@/data/demo-items";
+import { getAuthorizedFamilyMember } from "@/lib/auth";
+import { listFamilyMembers, listVaultItems } from "@/lib/vault-repository";
+
+/**
+ * Authenticated server loader wrapped in <Suspense> per Next.js 16 Cache Components:
+ * reading cookies/session happens dynamically per request while the shell streams immediately.
+ */
+async function AuthenticatedVaultLoader() {
+  const auth = await getAuthorizedFamilyMember();
+
+  if (auth.status === "unconfigured") {
+    return <VaultWorkspace initialItems={DEMO_VAULT_ITEMS} isLiveMode={false} />;
+  }
+
+  if (auth.status === "unauthenticated") {
+    redirect("/login");
+  }
+
+  if (auth.status === "unauthorized") {
+    redirect("/unauthorized");
+  }
+
+  const [items, familyMembers] = await Promise.all([
+    listVaultItems(),
+    auth.member.role === "admin" ? listFamilyMembers() : Promise.resolve([]),
+  ]);
+
+  return (
+    <VaultWorkspace
+      initialItems={items}
+      isLiveMode={true}
+      currentMember={auth.member}
+      initialFamilyMembers={familyMembers}
+    />
+  );
+}
+
+function VaultLoadingSkeleton() {
+  return (
+    <div className="min-h-dvh bg-canvas px-4 py-8">
+      <div className="mx-auto max-w-4xl space-y-5">
+        <div className="h-12 w-48 animate-pulse rounded-2xl bg-subtle" />
+        <div className="h-40 w-full animate-pulse rounded-3xl bg-brand/20" />
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div className="h-36 animate-pulse rounded-2xl bg-card" />
+          <div className="h-36 animate-pulse rounded-2xl bg-card" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function HomePage() {
-  return <VaultWorkspace initialItems={DEMO_VAULT_ITEMS} />;
+  return (
+    <Suspense fallback={<VaultLoadingSkeleton />}>
+      <AuthenticatedVaultLoader />
+    </Suspense>
+  );
 }

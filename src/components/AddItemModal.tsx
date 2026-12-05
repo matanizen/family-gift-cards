@@ -28,8 +28,12 @@ import {
 
 interface AddItemModalProps {
   defaultType?: VaultItemType;
+  createdByName?: string;
   onClose: () => void;
-  onAdd: (item: VaultItem) => void;
+  onAdd: (
+    item: VaultItem,
+    attachedFile?: File | null
+  ) => Promise<{ error?: string } | void> | void;
 }
 
 /**
@@ -46,6 +50,7 @@ const MONO_FIELD_CLASS = `${FIELD_CLASS} font-mono text-left`;
 
 export function AddItemModal({
   defaultType = "gift_card",
+  createdByName = "מתן",
   onClose,
   onAdd,
 }: AddItemModalProps) {
@@ -79,6 +84,9 @@ export function AddItemModal({
   const [attachedImage, setAttachedImage] = useState<VaultAttachment | null>(
     null
   );
+  const [attachedFile, setAttachedFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Lock background scroll while the sheet is open
   useEffect(() => {
@@ -128,6 +136,7 @@ export function AddItemModal({
 
     try {
       const { file, previewUrl } = await prepareImageForScan(selectedFile);
+      setAttachedFile(file);
       setAttachedImage({
         id: `att-local-${Date.now()}`,
         fileName: file.name,
@@ -173,13 +182,17 @@ export function AddItemModal({
 
   const handleClearImage = () => {
     setAttachedImage(null);
+    setAttachedFile(null);
     setScanStatus("idle");
     setScanMessage(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !merchantOrIssuer.trim()) return;
+    if (!title.trim() || !merchantOrIssuer.trim() || saving) return;
+
+    setSaving(true);
+    setSaveError(null);
 
     const base = {
       id: `local-${Date.now()}`,
@@ -190,50 +203,60 @@ export function AddItemModal({
       tags: [],
       notes: notes.trim() || undefined,
       attachments: attachedImage ? [attachedImage] : [],
-      createdByName: "מתן",
+      createdByName,
       createdAt: new Date().toISOString(),
     };
 
     const parsedAmount = Math.max(0, Number(amount) || 0);
 
-    if (itemType === "gift_card") {
-      onAdd({
-        ...base,
-        itemType: "gift_card",
-        metadata: {
-          originalAmount: parsedAmount,
-          remainingBalance: parsedAmount,
-          currency,
-          cardCode: cardCode.trim() || undefined,
-          pinCode: pinCode.trim() || undefined,
-        },
-      });
-    } else if (itemType === "store_credit") {
-      onAdd({
-        ...base,
-        itemType: "store_credit",
-        metadata: {
-          originalAmount: parsedAmount,
-          remainingBalance: parsedAmount,
-          currency,
-          cardCode: cardCode.trim() || undefined,
-          branch: branch.trim() || undefined,
-          receiptNumber: receiptNumber.trim() || undefined,
-        },
-      });
-    } else {
-      onAdd({
-        ...base,
-        itemType: "document",
-        metadata: {
-          documentCategory,
-          ownerName: ownerName.trim() || undefined,
-          referenceNumber: referenceNumber.trim() || undefined,
-        },
-      });
-    }
+    const draftItem: VaultItem =
+      itemType === "gift_card"
+        ? {
+            ...base,
+            itemType: "gift_card",
+            metadata: {
+              originalAmount: parsedAmount,
+              remainingBalance: parsedAmount,
+              currency,
+              cardCode: cardCode.trim() || undefined,
+              pinCode: pinCode.trim() || undefined,
+            },
+          }
+        : itemType === "store_credit"
+          ? {
+              ...base,
+              itemType: "store_credit",
+              metadata: {
+                originalAmount: parsedAmount,
+                remainingBalance: parsedAmount,
+                currency,
+                cardCode: cardCode.trim() || undefined,
+                branch: branch.trim() || undefined,
+                receiptNumber: receiptNumber.trim() || undefined,
+              },
+            }
+          : {
+              ...base,
+              itemType: "document",
+              metadata: {
+                documentCategory,
+                ownerName: ownerName.trim() || undefined,
+                referenceNumber: referenceNumber.trim() || undefined,
+              },
+            };
 
-    onClose();
+    try {
+      const result = await onAdd(draftItem, attachedFile);
+      if (result && result.error) {
+        setSaveError(result.error);
+        setSaving(false);
+        return;
+      }
+      onClose();
+    } catch {
+      setSaveError("שמירת הפריט נכשלה. נסה שוב.");
+      setSaving(false);
+    }
   };
 
   return (
@@ -660,13 +683,21 @@ export function AddItemModal({
             </div>
           </div>
 
+          {saveError && (
+            <div className="flex items-start gap-2 rounded-xl bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{saveError}</span>
+            </div>
+          )}
+
           <button
             id="submit-add-item"
             type="submit"
-            disabled={scanStatus === "scanning"}
-            className="h-12 w-full rounded-2xl bg-brand text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover disabled:opacity-60"
+            disabled={scanStatus === "scanning" || saving}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover disabled:opacity-60"
           >
-            שמור בכספת
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            <span>{saving ? "שומר בכספת..." : "שמור בכספת"}</span>
           </button>
         </form>
       </div>

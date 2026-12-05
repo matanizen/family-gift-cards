@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type, type Schema } from "@google/genai";
 import { NextResponse, type NextRequest } from "next/server";
+import { getAuthorizedFamilyMember } from "@/lib/auth";
 import { scannedVaultItemSchema } from "@/lib/scan-schema";
 import { DOCUMENT_CATEGORIES } from "@/types/vault";
 
@@ -214,6 +215,20 @@ function classifyGeminiError(error: unknown): {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await getAuthorizedFamilyMember();
+  if (auth.status === "unauthenticated") {
+    return NextResponse.json(
+      { error: "יש להתחבר לפני ביצוע סריקה." },
+      { status: 401 }
+    );
+  }
+  if (auth.status === "unauthorized") {
+    return NextResponse.json(
+      { error: "לחשבון זה אין הרשאה לבצע סריקות בכספת." },
+      { status: 403 }
+    );
+  }
+
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return NextResponse.json(

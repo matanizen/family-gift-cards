@@ -345,7 +345,7 @@ export function ItemDetailSheet({
                   קבצים מצורפים ({item.attachments.length})
                 </span>
                 <span className="text-[11px] text-ink-muted">
-                  אחסון ענן מוצפן יחובר בשלב 2
+                  קובץ פרטי מאובטח
                 </span>
               </div>
               <ul className="space-y-2.5">
