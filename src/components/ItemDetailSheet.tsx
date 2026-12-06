@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertCircle,
   Check,
   CheckCircle2,
   Clock,
@@ -12,7 +11,6 @@ import {
   FileText,
   Gift,
   Loader2,
-  Minus,
   Paperclip,
   Pencil,
   Plus,
@@ -26,12 +24,11 @@ import {
   AttachmentViewerModal,
   type ViewableAttachment,
 } from "@/components/AttachmentViewerModal";
+import { SmartBalancePanel } from "@/components/SmartBalancePanel";
 import { prepareImageForScan } from "@/lib/image-resize";
 import {
-  CURRENCY_SYMBOLS,
   VAULT_TYPE_REGISTRY,
   formatHebrewDate,
-  formatMoney,
   getDaysUntilExpiry,
   isBalanceItem,
   isSafeHttpUrl,
@@ -48,7 +45,13 @@ interface ItemDetailSheetProps {
   onCopyCode: (id: string, value: string) => void;
   onDeductBalance: (
     id: string,
-    amountSpent: number
+    amountSpent: number,
+    note?: string
+  ) => Promise<{ error?: string } | void>;
+  onSetBalance: (
+    id: string,
+    newBalance: number,
+    options?: { note?: string; source?: "set" | "ai_sync" }
   ) => Promise<{ error?: string } | void>;
   onToggleUsed: (id: string) => Promise<{ error?: string } | void>;
   onDelete: (id: string) => Promise<{ error?: string } | void>;
@@ -60,6 +63,7 @@ interface ItemDetailSheetProps {
     itemId: string,
     attachmentId: string
   ) => Promise<{ error?: string } | void>;
+  onNotify: (message: string) => void;
 }
 
 export function ItemDetailSheet({
@@ -71,16 +75,16 @@ export function ItemDetailSheet({
   onEdit,
   onCopyCode,
   onDeductBalance,
+  onSetBalance,
   onToggleUsed,
   onDelete,
   onAddAttachments,
   onDeleteAttachment,
+  onNotify,
 }: ItemDetailSheetProps) {
   const quickFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [spendInput, setSpendInput] = useState("");
-  const [deductError, setDeductError] = useState<string | null>(null);
-  const [isDeducting, setIsDeducting] = useState(false);
+  const [balanceBusy, setBalanceBusy] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -119,7 +123,7 @@ export function ItemDetailSheet({
   const loadingUrls = needsSigning && urlsFetchedForId !== item.id;
 
   const isBusy =
-    isDeducting || isToggling || isDeleting || uploadingFiles || deletingAttId !== null;
+    balanceBusy || isToggling || isDeleting || uploadingFiles || deletingAttId !== null;
 
   const viewableAttachments = useMemo<ViewableAttachment[]>(() => {
     const list: ViewableAttachment[] = [];
@@ -216,40 +220,8 @@ export function ItemDetailSheet({
     setDeletingAttId(null);
   };
 
-  const handleDeductSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!balanceItem || isDeducting) return;
-    setDeductError(null);
-
-    const parsed = Number(spendInput);
-    if (!spendInput.trim() || !Number.isFinite(parsed) || parsed <= 0) {
-      setDeductError("יש להזין סכום חיובי לעדכון.");
-      return;
-    }
-
-    if (parsed > item.metadata.remainingBalance + 0.001) {
-      setDeductError(
-        `הסכום גבוה מהיתרה הזמינה (${formatMoney(item.metadata.remainingBalance, item.metadata.currency)}).`
-      );
-      return;
-    }
-
-    setIsDeducting(true);
-    const result = await onDeductBalance(item.id, parsed);
-    setIsDeducting(false);
-
-    if (result && result.error) {
-      setDeductError(result.error);
-      return;
-    }
-
-    setSpendInput("");
-  };
-
   const handleToggleUsedClick = async () => {
     if (isToggling) return;
-    setDeductError(null);
-    setSpendInput("");
     setConfirmDelete(false);
     setIsToggling(true);
     await onToggleUsed(item.id);
@@ -343,79 +315,18 @@ export function ItemDetailSheet({
 
           {/* Vertically Scrollable Body */}
           <div className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-5 py-5">
-            {/* Balance Panel + Partial Deduction */}
+            {/* Smart Balance Suite (One-Tap Brand Check + Deduct / Set / AI Sync + History) */}
             {balanceItem && (
-              <div className="rounded-2xl border border-hairline bg-canvas p-4">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-xs font-medium text-ink-secondary">
-                    יתרה זמינה
-                  </span>
-                  <span className="text-xs text-ink-muted tabular-nums">
-                    סכום מקורי:{" "}
-                    {formatMoney(
-                      item.metadata.originalAmount,
-                      item.metadata.currency
-                    )}
-                  </span>
-                </div>
-                <div className="mt-1 text-3xl font-bold tracking-tight text-brand tabular-nums">
-                  {formatMoney(
-                    item.metadata.remainingBalance,
-                    item.metadata.currency
-                  )}
-                </div>
-
-                {!isUsed && item.metadata.remainingBalance > 0 && (
-                  <form
-                    onSubmit={handleDeductSubmit}
-                    noValidate
-                    className="mt-4 space-y-2"
-                  >
-                    <div className="flex items-center gap-2">
-                      <input
-                        id="deduct-balance-input"
-                        type="number"
-                        inputMode="decimal"
-                        min="0.01"
-                        max={item.metadata.remainingBalance}
-                        step="0.01"
-                        disabled={isDeducting}
-                        value={spendInput}
-                        onChange={(e) => {
-                          setSpendInput(e.target.value);
-                          if (deductError) setDeductError(null);
-                        }}
-                        placeholder={`כמה ניצלת? (${CURRENCY_SYMBOLS[item.metadata.currency] ?? item.metadata.currency})`}
-                        className="h-10 min-w-0 flex-1 rounded-xl border border-hairline bg-card px-3 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none disabled:opacity-60"
-                      />
-                      <button
-                        id="deduct-balance-submit"
-                        type="submit"
-                        disabled={isDeducting}
-                        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
-                      >
-                        {isDeducting ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Minus className="h-4 w-4" />
-                        )}
-                        עדכן יתרה
-                      </button>
-                    </div>
-
-                    {deductError && (
-                      <p
-                        id="deduct-balance-error"
-                        role="alert"
-                        className="flex items-center gap-1.5 text-xs font-medium text-danger"
-                      >
-                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                        <span>{deductError}</span>
-                      </p>
-                    )}
-                  </form>
-                )}
-              </div>
+              <SmartBalancePanel
+                key={`${item.id}-${item.status}`}
+                item={item}
+                isUsed={isUsed}
+                isBusy={isBusy}
+                onBusyChange={setBalanceBusy}
+                onDeductBalance={onDeductBalance}
+                onSetBalance={onSetBalance}
+                onNotify={onNotify}
+              />
             )}
 
             {/* Code & PIN Boxes (Vouchers & Credits) */}

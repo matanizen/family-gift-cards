@@ -1,6 +1,8 @@
 import type { FamilyMember } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type {
+  BalanceHistoryActionType,
+  BalanceHistoryEntry,
   DocumentMetadata,
   GiftCardMetadata,
   StoreCreditMetadata,
@@ -11,6 +13,47 @@ import type {
 
 export const VAULT_STORAGE_BUCKET = "vault-files";
 export const SIGNED_URL_TTL_SECONDS = 60 * 30; // 30 minutes
+
+const VALID_HISTORY_TYPES = new Set<BalanceHistoryActionType>([
+  "deduct",
+  "set",
+  "mark_used",
+  "reactivate",
+  "ai_sync",
+]);
+
+function parseBalanceHistory(
+  raw: unknown
+): BalanceHistoryEntry[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const entries: BalanceHistoryEntry[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    const type = obj.type as BalanceHistoryActionType;
+    if (
+      typeof obj.id !== "string" ||
+      typeof obj.timestamp !== "string" ||
+      !VALID_HISTORY_TYPES.has(type) ||
+      typeof obj.previousBalance !== "number" ||
+      typeof obj.newBalance !== "number" ||
+      typeof obj.delta !== "number"
+    ) {
+      continue;
+    }
+    entries.push({
+      id: obj.id,
+      timestamp: obj.timestamp,
+      type,
+      previousBalance: obj.previousBalance,
+      newBalance: obj.newBalance,
+      delta: obj.delta,
+      note: typeof obj.note === "string" ? obj.note : undefined,
+      actorName: typeof obj.actorName === "string" ? obj.actorName : undefined,
+    });
+  }
+  return entries.length > 0 ? entries : undefined;
+}
 
 export interface AttachmentDbRow {
   id: string;
@@ -70,6 +113,11 @@ export function mapDbRowToVaultItem(
     Number.isFinite(meta.previousBalance)
       ? meta.previousBalance
       : undefined;
+  const lastBalanceCheckAt =
+    typeof meta.lastBalanceCheckAt === "string"
+      ? meta.lastBalanceCheckAt
+      : undefined;
+  const balanceHistory = parseBalanceHistory(meta.balanceHistory);
 
   if (row.item_type === "gift_card") {
     const giftMeta: GiftCardMetadata = {
@@ -84,6 +132,12 @@ export function mapDbRowToVaultItem(
       pinCode: typeof meta.pinCode === "string" ? meta.pinCode : undefined,
       redeemUrl:
         typeof meta.redeemUrl === "string" ? meta.redeemUrl : undefined,
+      balanceCheckUrl:
+        typeof meta.balanceCheckUrl === "string"
+          ? meta.balanceCheckUrl
+          : undefined,
+      lastBalanceCheckAt,
+      balanceHistory,
     };
     return { ...base, itemType: "gift_card", metadata: giftMeta };
   }
@@ -101,6 +155,8 @@ export function mapDbRowToVaultItem(
       branch: typeof meta.branch === "string" ? meta.branch : undefined,
       receiptNumber:
         typeof meta.receiptNumber === "string" ? meta.receiptNumber : undefined,
+      lastBalanceCheckAt,
+      balanceHistory,
     };
     return { ...base, itemType: "store_credit", metadata: creditMeta };
   }

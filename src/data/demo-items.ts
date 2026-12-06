@@ -34,6 +34,19 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
       cardCode: "BM-4829-9104-7721",
       pinCode: "4918",
       redeemUrl: "https://buyme.co.il",
+      lastBalanceCheckAt: "2026-11-29T18:30:00Z",
+      balanceHistory: [
+        {
+          id: "bh-demo-1",
+          timestamp: "2026-11-29T18:30:00Z",
+          type: "deduct",
+          previousBalance: 500,
+          newBalance: 320,
+          delta: -180,
+          note: "ארוחת ערב משפחתית",
+          actorName: "מתן",
+        },
+      ],
     },
   },
   {

@@ -17,12 +17,14 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { matchBrandPreset } from "@/lib/brand-presets";
 import { prepareImageForScan } from "@/lib/image-resize";
 import type { ScannedVaultItem } from "@/lib/scan-schema";
 import {
   CURRENCY_SYMBOLS,
   DOCUMENT_CATEGORIES,
   VAULT_TYPE_REGISTRY,
+  appendBalanceHistory,
   isBalanceItem,
   type CurrencyCode,
   type DocumentCategory,
@@ -409,6 +411,29 @@ export function AddItemModal({
       createdAt: editingItem?.createdAt ?? new Date().toISOString(),
     };
 
+    const existingHistory = initialBalance?.balanceHistory;
+    const prevRemaining = initialBalance?.remainingBalance ?? safeRemaining;
+    const nowIso = new Date().toISOString();
+    const editBalanceChanged =
+      isEdit &&
+      (itemType === "gift_card" || itemType === "store_credit") &&
+      Math.abs(safeRemaining - prevRemaining) > 0.001;
+    const nextHistory = editBalanceChanged
+      ? appendBalanceHistory(existingHistory, {
+          id: `bh-local-${Date.now()}`,
+          timestamp: nowIso,
+          type: "set",
+          previousBalance: prevRemaining,
+          newBalance: safeRemaining,
+          delta: Number((safeRemaining - prevRemaining).toFixed(2)),
+          note: "עדכון בעריכת הפריט",
+          actorName: createdByName,
+        })
+      : existingHistory;
+    const nextLastCheck = editBalanceChanged
+      ? nowIso
+      : initialBalance?.lastBalanceCheckAt;
+
     const draftItem: VaultItem =
       itemType === "gift_card"
         ? {
@@ -421,6 +446,12 @@ export function AddItemModal({
               cardCode: cardCode.trim() || undefined,
               pinCode: pinCode.trim() || undefined,
               redeemUrl: normalizedRedeemUrl,
+              balanceCheckUrl:
+                editingItem?.itemType === "gift_card"
+                  ? editingItem.metadata.balanceCheckUrl
+                  : undefined,
+              lastBalanceCheckAt: nextLastCheck,
+              balanceHistory: nextHistory,
             },
           }
         : itemType === "store_credit"
@@ -434,6 +465,8 @@ export function AddItemModal({
                 cardCode: cardCode.trim() || undefined,
                 branch: branch.trim() || undefined,
                 receiptNumber: receiptNumber.trim() || undefined,
+                lastBalanceCheckAt: nextLastCheck,
+                balanceHistory: nextHistory,
               },
             }
           : {
@@ -816,6 +849,20 @@ export function AddItemModal({
                 }
                 className={FIELD_CLASS}
               />
+              {itemType !== "document" &&
+                (() => {
+                  const matched = matchBrandPreset(merchantOrIssuer, title);
+                  if (!matched) return null;
+                  return (
+                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-brand">
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        זוהה מותג: {matched.displayName} — כפתור בדיקת יתרה
+                        מהירה יופעל אוטומטית
+                      </span>
+                    </p>
+                  );
+                })()}
             </div>
 
             {/* Balance-specific fields */}
