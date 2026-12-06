@@ -20,12 +20,18 @@ import {
   X,
 } from "lucide-react";
 import {
+  addAttachmentsAction,
   createVaultItemAction,
   deductBalanceAction,
+  deleteAttachmentAction,
   deleteVaultItemAction,
   toggleUsedAction,
+  updateVaultItemAction,
 } from "@/app/actions/vault";
-import { AddItemModal } from "@/components/AddItemModal";
+import {
+  AddItemModal,
+  type SaveVaultItemPayload,
+} from "@/components/AddItemModal";
 import { FamilyMembersModal } from "@/components/FamilyMembersModal";
 import { ItemDetailSheet } from "@/components/ItemDetailSheet";
 import { SignOutButton } from "@/components/SignOutButton";
@@ -39,6 +45,7 @@ import {
   isBalanceItem,
   type CurrencyCode,
   type DocumentCategory,
+  type VaultAttachment,
   type VaultItem,
   type VaultItemType,
 } from "@/types/vault";
@@ -113,6 +120,7 @@ export function VaultWorkspace({
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<VaultItem | null>(null);
   const [isMembersOpen, setIsMembersOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -434,59 +442,118 @@ export function VaultWorkspace({
     showToast("הפריט נמחק מהכספת");
   };
 
-  const handleAddItem = async (
-    newItem: VaultItem,
-    attachedFile?: File | null
+  const handleSaveItem = async (
+    payload: SaveVaultItemPayload
   ): Promise<{ error?: string } | void> => {
+    const { item: draftItem, newFiles, removedAttachmentIds, isEdit } = payload;
+
     if (!isLiveMode) {
-      setItems((prev) => [newItem, ...prev]);
-      showToast("נוסף לכספת (תצוגת דמו)");
+      if (isEdit) {
+        setItems((prev) =>
+          prev.map((existing) =>
+            existing.id === draftItem.id ? draftItem : existing
+          )
+        );
+        showToast("השינויים נשמרו (תצוגת דמו)");
+      } else {
+        setItems((prev) => [draftItem, ...prev]);
+        showToast("נוסף לכספת (תצוגת דמו)");
+      }
       return;
     }
 
     const formData = new FormData();
-    formData.set("itemType", newItem.itemType);
-    formData.set("title", newItem.title);
-    formData.set("merchantOrIssuer", newItem.merchantOrIssuer);
-    if (newItem.expiresAt) formData.set("expiresAt", newItem.expiresAt);
-    if (newItem.notes) formData.set("notes", newItem.notes);
+    formData.set("itemType", draftItem.itemType);
+    formData.set("title", draftItem.title);
+    formData.set("merchantOrIssuer", draftItem.merchantOrIssuer);
+    if (draftItem.expiresAt) formData.set("expiresAt", draftItem.expiresAt);
+    if (draftItem.notes) formData.set("notes", draftItem.notes);
 
-    if (newItem.itemType === "gift_card") {
-      formData.set("amount", String(newItem.metadata.originalAmount));
-      formData.set("currency", newItem.metadata.currency);
-      if (newItem.metadata.cardCode) {
-        formData.set("cardCode", newItem.metadata.cardCode);
+    if (draftItem.itemType === "gift_card") {
+      formData.set("amount", String(draftItem.metadata.originalAmount));
+      formData.set("currency", draftItem.metadata.currency);
+      if (isEdit) {
+        formData.set(
+          "remainingBalance",
+          String(draftItem.metadata.remainingBalance)
+        );
       }
-      if (newItem.metadata.pinCode) {
-        formData.set("pinCode", newItem.metadata.pinCode);
+      if (draftItem.metadata.cardCode) {
+        formData.set("cardCode", draftItem.metadata.cardCode);
       }
-      if (newItem.metadata.redeemUrl) {
-        formData.set("redeemUrl", newItem.metadata.redeemUrl);
+      if (draftItem.metadata.pinCode) {
+        formData.set("pinCode", draftItem.metadata.pinCode);
       }
-    } else if (newItem.itemType === "store_credit") {
-      formData.set("amount", String(newItem.metadata.originalAmount));
-      formData.set("currency", newItem.metadata.currency);
-      if (newItem.metadata.cardCode) {
-        formData.set("cardCode", newItem.metadata.cardCode);
+      if (draftItem.metadata.redeemUrl) {
+        formData.set("redeemUrl", draftItem.metadata.redeemUrl);
       }
-      if (newItem.metadata.branch) {
-        formData.set("branch", newItem.metadata.branch);
+    } else if (draftItem.itemType === "store_credit") {
+      formData.set("amount", String(draftItem.metadata.originalAmount));
+      formData.set("currency", draftItem.metadata.currency);
+      if (isEdit) {
+        formData.set(
+          "remainingBalance",
+          String(draftItem.metadata.remainingBalance)
+        );
       }
-      if (newItem.metadata.receiptNumber) {
-        formData.set("receiptNumber", newItem.metadata.receiptNumber);
+      if (draftItem.metadata.cardCode) {
+        formData.set("cardCode", draftItem.metadata.cardCode);
+      }
+      if (draftItem.metadata.branch) {
+        formData.set("branch", draftItem.metadata.branch);
+      }
+      if (draftItem.metadata.receiptNumber) {
+        formData.set("receiptNumber", draftItem.metadata.receiptNumber);
       }
     } else {
-      formData.set("documentCategory", newItem.metadata.documentCategory);
-      if (newItem.metadata.ownerName) {
-        formData.set("ownerName", newItem.metadata.ownerName);
+      formData.set("documentCategory", draftItem.metadata.documentCategory);
+      if (draftItem.metadata.ownerName) {
+        formData.set("ownerName", draftItem.metadata.ownerName);
       }
-      if (newItem.metadata.referenceNumber) {
-        formData.set("referenceNumber", newItem.metadata.referenceNumber);
+      if (draftItem.metadata.referenceNumber) {
+        formData.set("referenceNumber", draftItem.metadata.referenceNumber);
       }
     }
 
-    if (attachedFile) {
-      formData.set("attachment", attachedFile);
+    for (const file of newFiles) {
+      formData.append("attachments", file);
+    }
+
+    if (isEdit) {
+      formData.set("id", draftItem.id);
+      if (removedAttachmentIds.length > 0) {
+        formData.set(
+          "removedAttachmentIds",
+          JSON.stringify(removedAttachmentIds)
+        );
+      }
+
+      const res = await updateVaultItemAction(formData);
+      if (res.error || !res.item) {
+        return { error: res.error ?? "עדכון הפריט נכשל." };
+      }
+
+      const updatedFromServer = res.item;
+      setItems((prev) =>
+        prev.map((existing) => {
+          if (existing.id !== updatedFromServer.id) return existing;
+          // Preserve already-signed preview URLs on untouched attachments
+          const cachedUrlById = new Map(
+            existing.attachments
+              .filter((att) => att.previewUrl)
+              .map((att) => [att.id, att.previewUrl!])
+          );
+          return {
+            ...updatedFromServer,
+            attachments: updatedFromServer.attachments.map((att) => ({
+              ...att,
+              previewUrl: att.previewUrl ?? cachedUrlById.get(att.id),
+            })),
+          };
+        })
+      );
+      showToast(res.warning ?? "השינויים נשמרו בכספת בענן");
+      return;
     }
 
     const res = await createVaultItemAction(formData);
@@ -496,6 +563,95 @@ export function VaultWorkspace({
 
     setItems((prev) => [res.item!, ...prev]);
     showToast(res.warning ?? "נשמר בכספת המשפחתית בענן");
+  };
+
+  const handleAddAttachments = async (
+    itemId: string,
+    files: File[]
+  ): Promise<{ error?: string } | void> => {
+    if (files.length === 0) return;
+
+    if (!isLiveMode) {
+      const localAttachments: VaultAttachment[] = files.map((file, idx) => ({
+        id: `att-local-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        fileName: file.name,
+        mimeType: file.type || "image/jpeg",
+        fileSizeBytes: file.size,
+        previewUrl: URL.createObjectURL(file),
+      }));
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === itemId
+            ? { ...item, attachments: [...item.attachments, ...localAttachments] }
+            : item
+        )
+      );
+      showToast(
+        localAttachments.length === 1
+          ? "הקובץ צורף לפריט"
+          : `${localAttachments.length} קבצים צורפו לפריט`
+      );
+      return;
+    }
+
+    const formData = new FormData();
+    for (const file of files) {
+      formData.append("attachments", file);
+    }
+
+    const res = await addAttachmentsAction(itemId, formData);
+    if (res.error || !res.attachments) {
+      showToast(res.error ?? "העלאת הקבצים נכשלה.");
+      return { error: res.error };
+    }
+
+    const added = res.attachments;
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === itemId
+          ? { ...item, attachments: [...item.attachments, ...added] }
+          : item
+      )
+    );
+    showToast(
+      res.warning ??
+        (added.length === 1
+          ? "הקובץ צורף ונשמר בענן"
+          : `${added.length} קבצים צורפו ונשמרו בענן`)
+    );
+  };
+
+  const handleDeleteAttachment = async (
+    itemId: string,
+    attachmentId: string
+  ): Promise<{ error?: string } | void> => {
+    const previousItems = items;
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === itemId
+          ? {
+              ...item,
+              attachments: item.attachments.filter(
+                (att) => att.id !== attachmentId
+              ),
+            }
+          : item
+      )
+    );
+
+    if (!isLiveMode) {
+      showToast("הקובץ הוסר");
+      return;
+    }
+
+    const res = await deleteAttachmentAction(itemId, attachmentId);
+    if (res.error) {
+      setItems(previousItems);
+      showToast(res.error);
+      return { error: res.error };
+    }
+
+    showToast("הקובץ נמחק מהכספת");
   };
 
   /**
@@ -946,26 +1102,34 @@ export function VaultWorkspace({
       </nav>
 
       {/* Modals & Sheets */}
-      {selectedItem && (
+      {selectedItem && !editingItem && (
         <ItemDetailSheet
           item={selectedItem}
           todayIso={todayIso}
           isLiveMode={isLiveMode}
           copiedItemId={copiedId}
           onClose={() => setSelectedItemId(null)}
+          onEdit={(item) => setEditingItem(item)}
           onCopyCode={handleCopyCode}
           onDeductBalance={handleDeductBalance}
           onToggleUsed={handleToggleUsed}
           onDelete={handleDelete}
+          onAddAttachments={handleAddAttachments}
+          onDeleteAttachment={handleDeleteAttachment}
         />
       )}
 
-      {isAddOpen && (
+      {(isAddOpen || editingItem) && (
         <AddItemModal
+          key={editingItem?.id ?? "new-item"}
           defaultType={defaultAddType}
+          editingItem={editingItem}
           createdByName={currentMember?.displayName ?? "מתן"}
-          onClose={() => setIsAddOpen(false)}
-          onAdd={handleAddItem}
+          onClose={() => {
+            setIsAddOpen(false);
+            setEditingItem(null);
+          }}
+          onSave={handleSaveItem}
         />
       )}
 

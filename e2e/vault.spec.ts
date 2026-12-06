@@ -160,6 +160,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
 
     // Verify top header isn't clipped at y=0 and search bar has ample width
+    await expect(page.locator("header h1")).toBeVisible();
     const titleBox = await page.locator("header h1").boundingBox();
     const searchBox = await page.locator("#global-search-input").boundingBox();
     expect(titleBox).not.toBeNull();
@@ -183,5 +184,102 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
       });
       expect(overflow).toBeLessThanOrEqual(1);
     }
+  });
+
+  test("Phase 3A: edit existing gift card & document updates detail sheet, card, and category filter", async ({
+    page,
+  }) => {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+
+    // 1. Edit existing Gift Card (BUYME: 320 -> 400)
+    await page.locator("#vault-card-demo-buyme-1").click();
+    await page.locator("#edit-item-button").click();
+
+    await expect(page.locator("#input-title")).toHaveValue(
+      "BUYME ALL — מתנת חג"
+    );
+    await expect(page.locator("#input-remaining-balance")).toHaveValue("320");
+
+    await page.locator("#input-title").fill("שובר BUYME מעודכן");
+    await page.locator("#input-remaining-balance").fill("400");
+    await page.locator("#submit-add-item").click();
+
+    // Returns directly to ItemDetailSheet with updated title & balance
+    await expect(page.getByRole("dialog")).toContainText("שובר BUYME מעודכן");
+    await expect(page.getByRole("dialog")).toContainText("400");
+    await page.keyboard.press("Escape");
+
+    await expect(page.locator("#vault-card-demo-buyme-1")).toContainText(
+      "שובר BUYME מעודכן"
+    );
+
+    // 2. Edit existing Document (change category & reference number)
+    await page.locator("#desktop-nav-documents").click();
+    await page.locator("#vault-card-demo-doc-car-5").click();
+    await page.locator("#edit-item-button").click();
+
+    await page.locator("#input-doc-category").selectOption("אחריות");
+    await page.locator("#input-doc-ref").fill("WRN-99001");
+    await page.locator("#submit-add-item").click();
+
+    await expect(page.getByRole("dialog")).toContainText("WRN-99001");
+    await expect(page.locator("#sheet-copy-ref")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Verify updated category filter placement
+    await page.locator("#doc-filter-אחריות").click();
+    await expect(page.locator("#vault-card-demo-doc-car-5")).toBeVisible();
+  });
+
+  test("Phase 3A: multi-file image & PDF attach, zoomable Lightbox, Escape layering, and attachment removal", async ({
+    page,
+  }) => {
+    // Valid 1x1 transparent PNG + minimal PDF payload
+    const tinyPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
+      "base64"
+    );
+    const tinyPdf = Buffer.from(
+      "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n",
+      "utf-8"
+    );
+
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.locator("#vault-card-demo-buyme-1").click();
+
+    // demo-buyme-1 starts with 1 attachment; attach both an image and a PDF -> 3 total
+    await page.locator("#quick-attach-input").setInputFiles([
+      { name: "voucher-front.png", mimeType: "image/png", buffer: tinyPng },
+      { name: "receipt.pdf", mimeType: "application/pdf", buffer: tinyPdf },
+    ]);
+
+    const sheet = page.getByRole("dialog");
+    await expect(sheet).toContainText("קבצים מצורפים (3)");
+    await expect(sheet).toContainText("receipt.pdf");
+
+    // Click image preview to open Full-Screen Lightbox
+    await page.locator('button[aria-label^="הגדל תמונה"]').first().click();
+    const lightbox = page.locator("#attachment-lightbox");
+    await expect(lightbox).toBeVisible();
+    await expect(page.locator("#lightbox-image")).toBeVisible();
+
+    // Zoom in: 100% -> 150%
+    await expect(page.locator("#lightbox-zoom-reset")).toContainText("100%");
+    await page.locator("#lightbox-zoom-in").click();
+    await expect(page.locator("#lightbox-zoom-reset")).toContainText("150%");
+
+    // Navigate to next attachment (PDF)
+    await page.locator("#lightbox-next").click();
+    await expect(lightbox).toContainText("receipt.pdf");
+    await expect(lightbox).toContainText("2 מתוך 2");
+
+    // Escape closes ONLY the Lightbox — ItemDetailSheet remains open!
+    await page.keyboard.press("Escape");
+    await expect(lightbox).toHaveCount(0);
+    await expect(page.locator("#edit-item-button")).toBeVisible();
+
+    // Delete PDF attachment -> count drops from (3) to (2)
+    await page.locator('button[aria-label="הסר קובץ receipt.pdf"]').click();
+    await expect(page.getByRole("dialog")).toContainText("קבצים מצורפים (2)");
   });
 });

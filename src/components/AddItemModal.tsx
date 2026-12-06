@@ -10,7 +10,9 @@ import {
   Gift,
   Loader2,
   Paperclip,
+  Plus,
   ReceiptText,
+  RotateCcw,
   Sparkles,
   Trash2,
   X,
@@ -21,6 +23,7 @@ import {
   CURRENCY_SYMBOLS,
   DOCUMENT_CATEGORIES,
   VAULT_TYPE_REGISTRY,
+  isBalanceItem,
   type CurrencyCode,
   type DocumentCategory,
   type VaultAttachment,
@@ -28,23 +31,30 @@ import {
   type VaultItemType,
 } from "@/types/vault";
 
+export interface QueuedAttachment {
+  attachment: VaultAttachment;
+  file: File;
+}
+
+export interface SaveVaultItemPayload {
+  item: VaultItem;
+  newFiles: File[];
+  removedAttachmentIds: string[];
+  isEdit: boolean;
+}
+
 interface AddItemModalProps {
   defaultType?: VaultItemType;
+  editingItem?: VaultItem | null;
   createdByName?: string;
   onClose: () => void;
-  onAdd: (
-    item: VaultItem,
-    attachedFile?: File | null
+  onSave: (
+    payload: SaveVaultItemPayload
   ) => Promise<{ error?: string } | void> | void;
 }
 
-/**
- * Shared input styling tuned specifically for iOS Safari & RTL consistency:
- * - `min-w-0 max-w-full appearance-none` stops iOS `<input type="date">` and `<select>`
- *   from expanding past their container width or rendering misaligned native chrome.
- * - `text-base sm:text-sm` keeps font size at 16px on mobile so iOS Safari never
- *   auto-zooms the viewport when focusing an input.
- */
+const MAX_FILES_PER_SAVE = 6;
+
 const FIELD_CLASS =
   "block h-11 w-full min-w-0 max-w-full appearance-none rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none";
 
@@ -52,48 +62,92 @@ const MONO_FIELD_CLASS = `${FIELD_CLASS} font-mono text-left`;
 
 export function AddItemModal({
   defaultType = "gift_card",
+  editingItem = null,
   createdByName = "מתן",
   onClose,
-  onAdd,
+  onSave,
 }: AddItemModalProps) {
+  const isEdit = Boolean(editingItem);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const scanAbortRef = useRef<AbortController | null>(null);
-  const previewUrlRef = useRef<string | null>(null);
+  const blobUrlsRef = useRef<string[]>([]);
 
-  const [itemType, setItemType] = useState<VaultItemType>(defaultType);
-  const [title, setTitle] = useState("");
-  const [merchantOrIssuer, setMerchantOrIssuer] = useState("");
-  const [expiresAt, setExpiresAt] = useState("");
-  const [notes, setNotes] = useState("");
+  const initialBalance =
+    editingItem && isBalanceItem(editingItem) ? editingItem.metadata : null;
+  const initialDoc =
+    editingItem && editingItem.itemType === "document"
+      ? editingItem.metadata
+      : null;
+
+  const [itemType, setItemType] = useState<VaultItemType>(
+    editingItem?.itemType ?? defaultType
+  );
+  const [title, setTitle] = useState(editingItem?.title ?? "");
+  const [merchantOrIssuer, setMerchantOrIssuer] = useState(
+    editingItem?.merchantOrIssuer ?? ""
+  );
+  const [expiresAt, setExpiresAt] = useState(editingItem?.expiresAt ?? "");
+  const [notes, setNotes] = useState(editingItem?.notes ?? "");
 
   // Voucher / Store Credit fields
-  const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState<CurrencyCode>("ILS");
-  const [cardCode, setCardCode] = useState("");
-  const [pinCode, setPinCode] = useState("");
-  const [redeemUrl, setRedeemUrl] = useState("");
-  const [branch, setBranch] = useState("");
-  const [receiptNumber, setReceiptNumber] = useState("");
+  const [amount, setAmount] = useState(
+    initialBalance ? String(initialBalance.originalAmount) : ""
+  );
+  const [remainingBalance, setRemainingBalance] = useState(
+    initialBalance ? String(initialBalance.remainingBalance) : ""
+  );
+  const [currency, setCurrency] = useState<CurrencyCode>(
+    initialBalance?.currency ?? "ILS"
+  );
+  const [cardCode, setCardCode] = useState(initialBalance?.cardCode ?? "");
+  const [pinCode, setPinCode] = useState(
+    editingItem?.itemType === "gift_card"
+      ? (editingItem.metadata.pinCode ?? "")
+      : ""
+  );
+  const [redeemUrl, setRedeemUrl] = useState(
+    editingItem?.itemType === "gift_card"
+      ? (editingItem.metadata.redeemUrl ?? "")
+      : ""
+  );
+  const [branch, setBranch] = useState(
+    editingItem?.itemType === "store_credit"
+      ? (editingItem.metadata.branch ?? "")
+      : ""
+  );
+  const [receiptNumber, setReceiptNumber] = useState(
+    editingItem?.itemType === "store_credit"
+      ? (editingItem.metadata.receiptNumber ?? "")
+      : ""
+  );
 
   // Document fields
-  const [documentCategory, setDocumentCategory] =
-    useState<DocumentCategory>("ביטוח");
-  const [ownerName, setOwnerName] = useState("משפחתי");
-  const [referenceNumber, setReferenceNumber] = useState("");
+  const [documentCategory, setDocumentCategory] = useState<DocumentCategory>(
+    initialDoc?.documentCategory ?? "ביטוח"
+  );
+  const [ownerName, setOwnerName] = useState(
+    initialDoc?.ownerName ?? "משפחתי"
+  );
+  const [referenceNumber, setReferenceNumber] = useState(
+    initialDoc?.referenceNumber ?? ""
+  );
 
-  // Smart Image Scan / File Attachment state
+  // Multi-file attachments + Smart Scan state
+  const [removedAttachmentIds, setRemovedAttachmentIds] = useState<string[]>(
+    []
+  );
+  const [queuedAttachments, setQueuedAttachments] = useState<
+    QueuedAttachment[]
+  >([]);
   const [scanStatus, setScanStatus] = useState<
     "idle" | "scanning" | "success" | "error"
   >("idle");
   const [scanMessage, setScanMessage] = useState<string | null>(null);
-  const [attachedImage, setAttachedImage] = useState<VaultAttachment | null>(
-    null
-  );
-  const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Lock background scroll, support Escape key, and abort in-flight scan on unmount
+  const existingAttachments = editingItem?.attachments ?? [];
+
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -112,24 +166,20 @@ export function AddItemModal({
     };
   }, [onClose, saving]);
 
-  const revokePreviewIfBlob = (url: string | null) => {
-    if (url && url.startsWith("blob:")) {
-      URL.revokeObjectURL(url);
-    }
-  };
-
   const applyScannedItem = (scanned: ScannedVaultItem) => {
-    setItemType(scanned.itemType);
+    if (!isEdit) {
+      setItemType(scanned.itemType);
+    }
     setTitle(scanned.title);
     setMerchantOrIssuer(scanned.merchantOrIssuer);
     setExpiresAt(scanned.expiresAt ?? "");
     setNotes(scanned.notes ?? "");
 
-    if (
-      scanned.itemType === "gift_card" ||
-      scanned.itemType === "store_credit"
-    ) {
-      setAmount(scanned.amount !== null ? String(scanned.amount) : "");
+    const targetType = isEdit ? itemType : scanned.itemType;
+    if (targetType === "gift_card" || targetType === "store_credit") {
+      const amountStr = scanned.amount !== null ? String(scanned.amount) : "";
+      setAmount(amountStr);
+      if (isEdit) setRemainingBalance(amountStr);
       setCurrency(scanned.currency);
       setCardCode(scanned.cardCode ?? "");
       setPinCode(scanned.pinCode ?? "");
@@ -147,60 +197,84 @@ export function AddItemModal({
     }
   };
 
-  const handleFileSelected = async (
+  const handleFilesSelected = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const selectedFile = e.target.files?.[0];
+    const selectedFiles = Array.from(e.target.files ?? []);
     e.target.value = "";
-    if (!selectedFile) return;
+    if (selectedFiles.length === 0) return;
 
-    scanAbortRef.current?.abort();
-    revokePreviewIfBlob(previewUrlRef.current);
-    previewUrlRef.current = null;
-
-    // PDF attachment: attach directly without sending to image-only Gemini scan
-    if (selectedFile.type === "application/pdf") {
-      const pdfUrl = URL.createObjectURL(selectedFile);
-      previewUrlRef.current = pdfUrl;
-      setAttachedFile(selectedFile);
-      setAttachedImage({
-        id: `att-local-${Date.now()}`,
-        fileName: selectedFile.name,
-        mimeType: "application/pdf",
-        fileSizeBytes: selectedFile.size,
-        previewUrl: pdfUrl,
-      });
-      setItemType("document");
-      setScanStatus("success");
-      setScanMessage("קובץ ה-PDF צורף בהצלחה — מלא את הפרטים ושמור.");
+    const remainingSlots = MAX_FILES_PER_SAVE - queuedAttachments.length;
+    if (remainingSlots <= 0) {
+      setScanStatus("error");
+      setScanMessage(`ניתן לצרף עד ${MAX_FILES_PER_SAVE} קבצים בפעולה אחת.`);
       return;
     }
 
+    const filesToProcess = selectedFiles.slice(0, remainingSlots);
+    const shouldAutoScanFirstImage =
+      !isEdit && !title.trim() && queuedAttachments.length === 0;
+
+    let firstImageForScan: File | null = null;
+    const newlyQueued: QueuedAttachment[] = [];
+
+    for (const rawFile of filesToProcess) {
+      if (rawFile.type === "application/pdf") {
+        const pdfUrl = URL.createObjectURL(rawFile);
+        blobUrlsRef.current.push(pdfUrl);
+        newlyQueued.push({
+          file: rawFile,
+          attachment: {
+            id: `att-local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            fileName: rawFile.name,
+            mimeType: "application/pdf",
+            fileSizeBytes: rawFile.size,
+            previewUrl: pdfUrl,
+          },
+        });
+        if (!isEdit && queuedAttachments.length === 0 && !title.trim()) {
+          setItemType("document");
+        }
+      } else {
+        const { file, previewUrl } = await prepareImageForScan(rawFile);
+        blobUrlsRef.current.push(previewUrl);
+        if (!firstImageForScan) firstImageForScan = file;
+        newlyQueued.push({
+          file,
+          attachment: {
+            id: `att-local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            fileName: file.name,
+            mimeType: file.type || "image/jpeg",
+            fileSizeBytes: file.size,
+            previewUrl,
+          },
+        });
+      }
+    }
+
+    setQueuedAttachments((prev) => [...prev, ...newlyQueued]);
+
+    if (!shouldAutoScanFirstImage || !firstImageForScan) {
+      setScanStatus("success");
+      setScanMessage(
+        newlyQueued.length === 1
+          ? "הקובץ צורף ויישמר עם הפריט."
+          : `${newlyQueued.length} קבצים צורפו ויישמרו עם הפריט.`
+      );
+      return;
+    }
+
+    // Auto-run Gemini Smart Scan on the first uploaded photo in Create mode
+    scanAbortRef.current?.abort();
     const controller = new AbortController();
     scanAbortRef.current = controller;
 
     setScanStatus("scanning");
-    setScanMessage("מכווץ ושולח את התמונה לניתוח חכם...");
+    setScanMessage("מנתח את התמונה עם AI למילוי אוטומטי...");
 
     try {
-      const { file, previewUrl } = await prepareImageForScan(selectedFile);
-      if (controller.signal.aborted) {
-        revokePreviewIfBlob(previewUrl);
-        return;
-      }
-
-      previewUrlRef.current = previewUrl;
-      setAttachedFile(file);
-      setAttachedImage({
-        id: `att-local-${Date.now()}`,
-        fileName: file.name,
-        mimeType: file.type || "image/jpeg",
-        fileSizeBytes: file.size,
-        previewUrl,
-      });
-
       const body = new FormData();
-      body.append("image", file);
+      body.append("image", firstImageForScan);
 
       const response = await fetch("/api/scan", {
         method: "POST",
@@ -217,7 +291,7 @@ export function AddItemModal({
         setScanStatus("error");
         setScanMessage(
           payload.error ||
-            "לא הצלחנו לקרוא את התמונה. התמונה צורפה — ניתן למלא את הפרטים ידנית."
+            "לא הצלחנו לקרוא את התמונה. הקובץ צורף — ניתן למלא את הפרטים ידנית."
         );
         return;
       }
@@ -231,19 +305,30 @@ export function AddItemModal({
       if ((err as Error)?.name === "AbortError") return;
       setScanStatus("error");
       setScanMessage(
-        "אירעה שגיאת תקשורת בזמן הסריקה. ניתן למלא את הפרטים ידנית."
+        "אירעה שגיאת תקשורת בזמן הסריקה. הקובץ צורף — ניתן למלא ידנית."
       );
     }
   };
 
-  const handleClearAttachment = () => {
-    scanAbortRef.current?.abort();
-    revokePreviewIfBlob(previewUrlRef.current);
-    previewUrlRef.current = null;
-    setAttachedImage(null);
-    setAttachedFile(null);
-    setScanStatus("idle");
-    setScanMessage(null);
+  const handleRemoveQueued = (attId: string) => {
+    setQueuedAttachments((prev) => {
+      const target = prev.find((q) => q.attachment.id === attId);
+      if (target?.attachment.previewUrl?.startsWith("blob:")) {
+        URL.revokeObjectURL(target.attachment.previewUrl);
+      }
+      const next = prev.filter((q) => q.attachment.id !== attId);
+      if (next.length === 0) {
+        setScanStatus("idle");
+        setScanMessage(null);
+      }
+      return next;
+    });
+  };
+
+  const toggleRemoveExisting = (attId: string) => {
+    setRemovedAttachmentIds((prev) =>
+      prev.includes(attId) ? prev.filter((id) => id !== attId) : [...prev, attId]
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -255,21 +340,39 @@ export function AddItemModal({
       return;
     }
 
-    const parsedAmount = Number(amount);
-    if (
-      (itemType === "gift_card" || itemType === "store_credit") &&
-      (!amount.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0)
-    ) {
-      setSaveError("יש להזין סכום חיובי עבור שובר או זיכוי.");
-      return;
+    const parsedOriginal = Number(amount);
+    const parsedRemaining = isEdit ? Number(remainingBalance) : parsedOriginal;
+
+    if (itemType === "gift_card" || itemType === "store_credit") {
+      if (
+        !amount.trim() ||
+        !Number.isFinite(parsedOriginal) ||
+        parsedOriginal <= 0
+      ) {
+        setSaveError("יש להזין סכום מקורי חיובי עבור שובר או זיכוי.");
+        return;
+      }
+      if (
+        isEdit &&
+        (!remainingBalance.trim() ||
+          !Number.isFinite(parsedRemaining) ||
+          parsedRemaining < 0)
+      ) {
+        setSaveError("יש להזין יתרה תקינה (0 ומעלה).");
+        return;
+      }
     }
 
     setSaving(true);
     setSaveError(null);
 
-    const safeAmount =
+    const safeRemaining =
       itemType === "gift_card" || itemType === "store_credit"
-        ? Number(parsedAmount.toFixed(2))
+        ? Number(Math.max(0, parsedRemaining).toFixed(2))
+        : 0;
+    const safeOriginal =
+      itemType === "gift_card" || itemType === "store_credit"
+        ? Number(Math.max(parsedOriginal, safeRemaining).toFixed(2))
         : 0;
 
     const normalizedRedeemUrl = redeemUrl.trim()
@@ -278,17 +381,32 @@ export function AddItemModal({
         : `https://${redeemUrl.trim()}`
       : undefined;
 
+    const keptExistingAttachments = existingAttachments.filter(
+      (att) => !removedAttachmentIds.includes(att.id)
+    );
+    const mergedAttachments = [
+      ...keptExistingAttachments,
+      ...queuedAttachments.map((q) => q.attachment),
+    ];
+
+    const nextStatus =
+      itemType === "document"
+        ? (editingItem?.status ?? "active")
+        : safeRemaining === 0
+          ? "used"
+          : "active";
+
     const base = {
-      id: `local-${Date.now()}`,
+      id: editingItem?.id ?? `local-${Date.now()}`,
       title: title.trim(),
       merchantOrIssuer: merchantOrIssuer.trim(),
-      status: "active" as const,
+      status: nextStatus as VaultItem["status"],
       expiresAt: expiresAt || null,
-      tags: [],
+      tags: editingItem?.tags ?? [],
       notes: notes.trim() || undefined,
-      attachments: attachedImage ? [attachedImage] : [],
-      createdByName,
-      createdAt: new Date().toISOString(),
+      attachments: mergedAttachments,
+      createdByName: editingItem?.createdByName ?? createdByName,
+      createdAt: editingItem?.createdAt ?? new Date().toISOString(),
     };
 
     const draftItem: VaultItem =
@@ -297,8 +415,8 @@ export function AddItemModal({
             ...base,
             itemType: "gift_card",
             metadata: {
-              originalAmount: safeAmount,
-              remainingBalance: safeAmount,
+              originalAmount: safeOriginal,
+              remainingBalance: safeRemaining,
               currency,
               cardCode: cardCode.trim() || undefined,
               pinCode: pinCode.trim() || undefined,
@@ -310,8 +428,8 @@ export function AddItemModal({
               ...base,
               itemType: "store_credit",
               metadata: {
-                originalAmount: safeAmount,
-                remainingBalance: safeAmount,
+                originalAmount: safeOriginal,
+                remainingBalance: safeRemaining,
                 currency,
                 cardCode: cardCode.trim() || undefined,
                 branch: branch.trim() || undefined,
@@ -329,7 +447,12 @@ export function AddItemModal({
             };
 
     try {
-      const result = await onAdd(draftItem, attachedFile);
+      const result = await onSave({
+        item: draftItem,
+        newFiles: queuedAttachments.map((q) => q.file),
+        removedAttachmentIds,
+        isEdit,
+      });
       if (result && result.error) {
         setSaveError(result.error);
         setSaving(false);
@@ -349,7 +472,7 @@ export function AddItemModal({
         ? "למשל: זיכוי החלפת בגדים"
         : "למשל: שובר מתנה BUYME";
 
-  const isAttachedPdf = attachedImage?.mimeType === "application/pdf";
+  const typeCfg = VAULT_TYPE_REGISTRY[itemType];
 
   return (
     <div
@@ -372,9 +495,18 @@ export function AddItemModal({
           </div>
 
           <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
-            <h2 id="add-item-title" className="text-lg font-bold text-ink">
-              הוספה לכספת
-            </h2>
+            <div className="flex items-center gap-2.5">
+              <h2 id="add-item-title" className="text-lg font-bold text-ink">
+                {isEdit ? "עריכת פריט" : "הוספה לכספת"}
+              </h2>
+              {isEdit && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${typeCfg.accentClass}`}
+                >
+                  {typeCfg.labelSingular}
+                </span>
+              )}
+            </div>
             <button
               id="close-add-modal"
               type="button"
@@ -394,18 +526,19 @@ export function AddItemModal({
           noValidate
           className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-5 py-5"
         >
-          {/* Smart Scan from Photo / Screenshot / PDF Attach */}
-          <div className="min-w-0 rounded-2xl border border-dashed border-brand/35 bg-brand-soft/45 p-3.5">
+          {/* Multi-File Upload & Smart Scan Section */}
+          <div className="min-w-0 space-y-2.5 rounded-2xl border border-dashed border-brand/35 bg-brand-soft/45 p-3.5">
             <input
               ref={fileInputRef}
               id="smart-scan-file-input"
               type="file"
               accept="image/*,application/pdf"
-              onChange={handleFileSelected}
+              multiple
+              onChange={handleFilesSelected}
               className="hidden"
             />
 
-            {!attachedImage ? (
+            {queuedAttachments.length === 0 && existingAttachments.length === 0 ? (
               <button
                 id="smart-scan-trigger"
                 type="button"
@@ -423,97 +556,189 @@ export function AddItemModal({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 text-sm font-semibold text-brand">
                     <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                    <span>סריקה חכמה מתמונה או צירוף PDF</span>
+                    <span>
+                      {isEdit
+                        ? "צרף תמונות או קבצי PDF"
+                        : "סריקה חכמה מתמונה או צירוף PDF"}
+                    </span>
                   </div>
                   <p className="mt-0.5 text-xs text-ink-secondary">
-                    העלה תמונה של שובר/מסמך למילוי אוטומטי, או צרף קובץ PDF
+                    {isEdit
+                      ? "ניתן לצרף מספר תמונות או מסמכי PDF (עד 10MB לקובץ)"
+                      : "העלה תמונה למילוי אוטומטי, או בחר מספר תמונות ו-PDF"}
                   </p>
                 </div>
               </button>
             ) : (
-              <div className="space-y-2.5">
-                <div className="flex items-center gap-3">
-                  {isAttachedPdf ? (
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-brand">
-                      <Paperclip className="h-5 w-5" />
-                    </div>
-                  ) : (
-                    attachedImage.previewUrl && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={attachedImage.previewUrl}
-                        alt="תצוגה מקדימה של הקובץ שצורף"
-                        className="h-12 w-12 shrink-0 rounded-xl border border-hairline object-cover"
-                      />
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-brand">
+                    קבצים מצורפים (
+                    {existingAttachments.length -
+                      removedAttachmentIds.length +
+                      queuedAttachments.length}
                     )
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div
-                      dir="ltr"
-                      className="truncate text-right font-mono text-xs font-medium text-ink"
-                    >
-                      {attachedImage.fileName}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
-                      <span dir="ltr">
-                        {Math.max(
-                          1,
-                          Math.round(attachedImage.fileSizeBytes / 1024)
-                        )}{" "}
-                        KB
-                      </span>{" "}
-                      · יצורף לפריט
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  </span>
+                  {queuedAttachments.length < MAX_FILES_PER_SAVE && (
                     <button
+                      id="add-more-files-button"
                       type="button"
                       disabled={scanStatus === "scanning" || saving}
                       onClick={() => fileInputRef.current?.click()}
-                      className="rounded-lg border border-hairline bg-card px-2.5 py-1.5 text-xs font-medium text-brand hover:bg-brand-soft disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-card px-2.5 py-1 text-xs font-semibold text-brand hover:bg-brand-soft disabled:opacity-50"
                     >
-                      החלף
+                      <Plus className="h-3.5 w-3.5" />
+                      הוסף קובץ
                     </button>
-                    <button
-                      type="button"
-                      aria-label="הסר קובץ"
-                      disabled={scanStatus === "scanning" || saving}
-                      onClick={handleClearAttachment}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-card text-ink-muted hover:text-danger disabled:opacity-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                  )}
                 </div>
 
-                {scanStatus === "scanning" && (
-                  <div className="flex items-center gap-2 rounded-xl bg-card px-3 py-2 text-xs font-medium text-brand">
-                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-                    <span>{scanMessage}</span>
-                  </div>
-                )}
+                {/* Existing attachments (Edit mode) */}
+                {existingAttachments.map((att) => {
+                  const markedForRemoval = removedAttachmentIds.includes(
+                    att.id
+                  );
+                  return (
+                    <div
+                      key={att.id}
+                      className={`flex items-center justify-between gap-2.5 rounded-xl border border-hairline bg-card px-3 py-2 ${
+                        markedForRemoval ? "opacity-55" : ""
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <Paperclip className="h-4 w-4 shrink-0 text-brand" />
+                        <div className="min-w-0">
+                          <div
+                            dir="ltr"
+                            className={`truncate text-right font-mono text-xs font-medium text-ink ${
+                              markedForRemoval ? "line-through" : ""
+                            }`}
+                          >
+                            {att.fileName}
+                          </div>
+                          <div className="text-[11px] text-ink-muted">
+                            <span dir="ltr">
+                              {Math.max(
+                                1,
+                                Math.round(att.fileSizeBytes / 1024)
+                              )}{" "}
+                              KB
+                            </span>
+                            {markedForRemoval ? " · יוסר בשמירה" : " · שמור"}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => toggleRemoveExisting(att.id)}
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium ${
+                          markedForRemoval
+                            ? "bg-subtle text-ink hover:bg-hairline"
+                            : "text-danger hover:bg-danger-soft"
+                        }`}
+                      >
+                        {markedForRemoval ? (
+                          <>
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            בטל
+                          </>
+                        ) : (
+                          <>
+                            <Trash2 className="h-3.5 w-3.5" />
+                            הסר
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
 
-                {scanStatus === "success" && scanMessage && (
-                  <div className="flex items-start gap-2 rounded-xl bg-success-soft px-3 py-2 text-xs font-medium text-success">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{scanMessage}</span>
-                  </div>
-                )}
+                {/* Newly queued attachments */}
+                {queuedAttachments.map(({ attachment }) => {
+                  const isPdf = attachment.mimeType === "application/pdf";
+                  return (
+                    <div
+                      key={attachment.id}
+                      className="flex items-center justify-between gap-2.5 rounded-xl border border-brand/25 bg-card px-3 py-2"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {isPdf ? (
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                            <FileText className="h-4 w-4" />
+                          </div>
+                        ) : (
+                          attachment.previewUrl && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={attachment.previewUrl}
+                              alt={attachment.fileName}
+                              className="h-9 w-9 shrink-0 rounded-lg border border-hairline object-cover"
+                            />
+                          )
+                        )}
+                        <div className="min-w-0">
+                          <div
+                            dir="ltr"
+                            className="truncate text-right font-mono text-xs font-medium text-ink"
+                          >
+                            {attachment.fileName}
+                          </div>
+                          <div className="text-[11px] text-brand">
+                            <span dir="ltr">
+                              {Math.max(
+                                1,
+                                Math.round(attachment.fileSizeBytes / 1024)
+                              )}{" "}
+                              KB
+                            </span>{" "}
+                            · חדש
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`הסר ${attachment.fileName}`}
+                        disabled={scanStatus === "scanning" || saving}
+                        onClick={() => handleRemoveQueued(attachment.id)}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
-                {scanStatus === "error" && scanMessage && (
-                  <div className="flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{scanMessage}</span>
-                  </div>
-                )}
+            {scanStatus === "scanning" && (
+              <div className="flex items-center gap-2 rounded-xl bg-card px-3 py-2 text-xs font-medium text-brand">
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                <span>{scanMessage}</span>
+              </div>
+            )}
+
+            {scanStatus === "success" && scanMessage && (
+              <div className="flex items-start gap-2 rounded-xl bg-success-soft px-3 py-2 text-xs font-medium text-success">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{scanMessage}</span>
+              </div>
+            )}
+
+            {scanStatus === "error" && scanMessage && (
+              <div className="flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{scanMessage}</span>
               </div>
             )}
           </div>
 
-          {/* Dynamic Item Type Picker */}
-          <div className="grid grid-cols-3 gap-2">
-            {(["gift_card", "store_credit", "document"] as VaultItemType[]).map(
-              (type) => {
+          {/* Dynamic Item Type Picker (Create Mode only) */}
+          {!isEdit && (
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                ["gift_card", "store_credit", "document"] as VaultItemType[]
+              ).map((type) => {
                 const cfg = VAULT_TYPE_REGISTRY[type];
                 const active = itemType === type;
                 return (
@@ -539,9 +764,9 @@ export function AddItemModal({
                     <span className="truncate">{cfg.labelSingular}</span>
                   </button>
                 );
-              }
-            )}
-          </div>
+              })}
+            </div>
+          )}
 
           {/* Common Fields */}
           <div className="space-y-3.5">
@@ -602,7 +827,9 @@ export function AddItemModal({
                       htmlFor="input-amount"
                       className="mb-1.5 block text-xs font-semibold text-ink-secondary"
                     >
-                      סכום ({CURRENCY_SYMBOLS[currency]}) *
+                      {isEdit
+                        ? `סכום מקורי (${CURRENCY_SYMBOLS[currency]}) *`
+                        : `סכום (${CURRENCY_SYMBOLS[currency]}) *`}
                     </label>
                     <div className="flex gap-2">
                       <input
@@ -638,6 +865,50 @@ export function AddItemModal({
                       </div>
                     </div>
                   </div>
+
+                  {isEdit ? (
+                    <div className="min-w-0">
+                      <label
+                        htmlFor="input-remaining-balance"
+                        className="mb-1.5 block text-xs font-semibold text-ink-secondary"
+                      >
+                        יתרה נוכחית ({CURRENCY_SYMBOLS[currency]}) *
+                      </label>
+                      <input
+                        id="input-remaining-balance"
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="0.01"
+                        required
+                        value={remainingBalance}
+                        onChange={(e) => {
+                          setRemainingBalance(e.target.value);
+                          if (saveError) setSaveError(null);
+                        }}
+                        className={FIELD_CLASS}
+                      />
+                    </div>
+                  ) : (
+                    <div className="min-w-0">
+                      <label
+                        htmlFor="input-expiry"
+                        className="mb-1.5 block text-xs font-semibold text-ink-secondary"
+                      >
+                        תאריך תפוגה
+                      </label>
+                      <input
+                        id="input-expiry"
+                        type="date"
+                        value={expiresAt}
+                        onChange={(e) => setExpiresAt(e.target.value)}
+                        className={FIELD_CLASS}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {isEdit && (
                   <div className="min-w-0">
                     <label
                       htmlFor="input-expiry"
@@ -653,7 +924,7 @@ export function AddItemModal({
                       className={FIELD_CLASS}
                     />
                   </div>
-                </div>
+                )}
 
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:items-end">
                   <div className="min-w-0">
@@ -872,7 +1143,15 @@ export function AddItemModal({
             className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover disabled:opacity-60"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            <span>{saving ? "שומר בכספת..." : "שמור בכספת"}</span>
+            <span>
+              {saving
+                ? isEdit
+                  ? "שומר שינויים..."
+                  : "שומר בכספת..."
+                : isEdit
+                  ? "שמור שינויים"
+                  : "שמור בכספת"}
+            </span>
           </button>
         </form>
       </div>
