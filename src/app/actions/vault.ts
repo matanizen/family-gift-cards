@@ -13,10 +13,12 @@ import {
 import {
   DOCUMENT_CATEGORIES,
   isSafeHttpUrl,
+  type VaultAttachment,
   type VaultItem,
 } from "@/types/vault";
 
-const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MB per file
+const MAX_FILES_PER_UPLOAD = 6;
 const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -28,8 +30,7 @@ const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
 
 const uuidSchema = z.string().uuid("מזהה פריט לא תקין.");
 
-const createItemInputSchema = z.object({
-  itemType: z.enum(["gift_card", "store_credit", "document"]),
+const baseItemFieldsSchema = z.object({
   title: z.string().trim().min(1, "יש להזין כותרת").max(160),
   merchantOrIssuer: z
     .string()
@@ -48,6 +49,7 @@ const createItemInputSchema = z.object({
     .optional()
     .transform((v) => (v ? v : null)),
   amount: z.coerce.number().nonnegative().optional().default(0),
+  remainingBalance: z.coerce.number().nonnegative().optional(),
   currency: z.enum(["ILS", "USD", "EUR"]).optional().default("ILS"),
   cardCode: z.string().trim().max(120).optional(),
   pinCode: z.string().trim().max(40).optional(),
@@ -71,6 +73,14 @@ const createItemInputSchema = z.object({
   referenceNumber: z.string().trim().max(100).optional(),
 });
 
+const createItemInputSchema = baseItemFieldsSchema.extend({
+  itemType: z.enum(["gift_card", "store_credit", "document"]),
+});
+
+const updateItemInputSchema = baseItemFieldsSchema.extend({
+  id: uuidSchema,
+});
+
 const addMemberSchema = z.object({
   email: z.string().trim().toLowerCase().email("כתובת מייל לא תקינה"),
   displayName: z.string().trim().min(1, "יש להזין שם").max(60),
@@ -88,6 +98,95 @@ function sanitizeFileExt(fileName: string, mimeType: string): string {
   if (mimeType === "image/webp") return "webp";
   if (mimeType === "application/pdf") return "pdf";
   return "jpg";
+}
+
+function extractUploadedFiles(formData: FormData): File[] {
+  const multi = formData.getAll("attachments");
+  const single = formData.get("attachment");
+  const raw = multi.length > 0 ? multi : single ? [single] : [];
+  return raw.filter((entry): entry is File => entry instanceof File && entry.size > 0);
+}
+
+function validateUploadedFiles(files: File[]): string | null {
+  if (files.length > MAX_FILES_PER_UPLOAD) {
+    return `ניתן לצרף עד ${MAX_FILES_PER_UPLOAD} קבצים בפעולה אחת.`;
+  }
+  for (const file of files) {
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      return `הקובץ "${file.name}" גדול מ-10MB.`;
+    }
+    const mimeType = file.type || "image/jpeg";
+    if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(mimeType)) {
+      return `פורמט הקובץ "${file.name}" לא נתמך. ניתן לצרף JPG, PNG, WebP, HEIC או PDF.`;
+    }
+  }
+  return null;
+}
+
+async function uploadFilesForItem(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  itemId: string,
+  files: File[]
+): Promise<{
+  attachments: AttachmentDbRow[];
+  signedUrlByPath: Map<string, string>;
+  failedCount: number;
+}> {
+  const attachments: AttachmentDbRow[] = [];
+  const signedUrlByPath = new Map<string, string>();
+  let failedCount = 0;
+
+  await Promise.all(
+    files.map(async (file) => {
+      const mimeType = file.type || "image/jpeg";
+      const ext = sanitizeFileExt(file.name, mimeType);
+      const storagePath = `${itemId}/${crypto.randomUUID()}.${ext}`;
+      const fileBuffer = Buffer.from(await file.arrayBuffer());
+
+      const { error: uploadError } = await supabase.storage
+        .from(VAULT_STORAGE_BUCKET)
+        .upload(storagePath, fileBuffer, {
+          contentType: mimeType,
+          upsert: false,
+        });
+
+      if (uploadError) {
+        console.error("[uploadFilesForItem] Storage upload failed:", uploadError);
+        failedCount += 1;
+        return;
+      }
+
+      const [attResult, signedResult] = await Promise.all([
+        supabase
+          .from("item_attachments")
+          .insert({
+            item_id: itemId,
+            storage_path: storagePath,
+            file_name: file.name || `attachment.${ext}`,
+            mime_type: mimeType,
+            file_size_bytes: file.size,
+          })
+          .select(
+            "id, item_id, storage_path, file_name, mime_type, file_size_bytes"
+          )
+          .single(),
+        supabase.storage
+          .from(VAULT_STORAGE_BUCKET)
+          .createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS),
+      ]);
+
+      if (attResult.data) {
+        attachments.push(attResult.data as AttachmentDbRow);
+      } else {
+        failedCount += 1;
+      }
+      if (signedResult.data?.signedUrl) {
+        signedUrlByPath.set(storagePath, signedResult.data.signedUrl);
+      }
+    })
+  );
+
+  return { attachments, signedUrlByPath, failedCount };
 }
 
 export async function createVaultItemAction(
@@ -122,22 +221,13 @@ export async function createVaultItemAction(
     };
   }
 
-  const input = parsed.data;
-  const uploaded = formData.get("attachment");
-
-  // Validate attachment BEFORE creating DB row so invalid files fail cleanly
-  if (uploaded instanceof File && uploaded.size > 0) {
-    if (uploaded.size > MAX_ATTACHMENT_BYTES) {
-      return { error: "גודל הקובץ המצורף חייב להיות עד 10MB." };
-    }
-    const mimeType = uploaded.type || "image/jpeg";
-    if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(mimeType)) {
-      return {
-        error: "פורמט קובץ לא נתמך. ניתן לצרף JPG, PNG, WebP, HEIC או PDF.",
-      };
-    }
+  const files = extractUploadedFiles(formData);
+  const fileError = validateUploadedFiles(files);
+  if (fileError) {
+    return { error: fileError };
   }
 
+  const input = parsed.data;
   const metadata =
     input.itemType === "gift_card"
       ? {
@@ -193,52 +283,19 @@ export async function createVaultItemAction(
     return { error: "שמירת הפריט נכשלה. נסה שוב." };
   }
 
-  const attachments: AttachmentDbRow[] = [];
-  const signedUrlByPath = new Map<string, string>();
+  let attachments: AttachmentDbRow[] = [];
+  let signedUrlByPath = new Map<string, string>();
   let warning: string | undefined;
 
-  if (uploaded instanceof File && uploaded.size > 0) {
-    const mimeType = uploaded.type || "image/jpeg";
-    const ext = sanitizeFileExt(uploaded.name, mimeType);
-    const storagePath = `${insertedItem.id}/${crypto.randomUUID()}.${ext}`;
-    const fileBuffer = Buffer.from(await uploaded.arrayBuffer());
-
-    const { error: uploadError } = await supabase.storage
-      .from(VAULT_STORAGE_BUCKET)
-      .upload(storagePath, fileBuffer, {
-        contentType: mimeType,
-        upsert: false,
-      });
-
-    if (uploadError) {
-      console.error("[createVaultItemAction] File upload failed:", uploadError);
-      warning = "הפריט נשמר, אך העלאת הקובץ המצורף נכשלה.";
-    } else {
-      const [attResult, signedResult] = await Promise.all([
-        supabase
-          .from("item_attachments")
-          .insert({
-            item_id: insertedItem.id,
-            storage_path: storagePath,
-            file_name: uploaded.name || `attachment.${ext}`,
-            mime_type: mimeType,
-            file_size_bytes: uploaded.size,
-          })
-          .select(
-            "id, item_id, storage_path, file_name, mime_type, file_size_bytes"
-          )
-          .single(),
-        supabase.storage
-          .from(VAULT_STORAGE_BUCKET)
-          .createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS),
-      ]);
-
-      if (attResult.data) {
-        attachments.push(attResult.data as AttachmentDbRow);
-      }
-      if (signedResult.data?.signedUrl) {
-        signedUrlByPath.set(storagePath, signedResult.data.signedUrl);
-      }
+  if (files.length > 0) {
+    const uploaded = await uploadFilesForItem(supabase, insertedItem.id, files);
+    attachments = uploaded.attachments;
+    signedUrlByPath = uploaded.signedUrlByPath;
+    if (uploaded.failedCount > 0) {
+      warning =
+        uploaded.failedCount === files.length
+          ? "הפריט נשמר, אך העלאת הקבצים המצורפים נכשלה."
+          : `הפריט נשמר, אך ${uploaded.failedCount} קבצים לא הועלו.`;
     }
   }
 
@@ -251,6 +308,283 @@ export async function createVaultItemAction(
   );
 
   return { item, warning };
+}
+
+export async function updateVaultItemAction(
+  formData: FormData
+): Promise<{ item?: VaultItem; warning?: string; error?: string }> {
+  const auth = await getAuthorizedFamilyMember();
+  if (auth.status !== "authorized") {
+    return { error: "אין הרשאה לבצע פעולה זו." };
+  }
+
+  const rawRemaining = formData.get("remainingBalance");
+  const parsed = updateItemInputSchema.safeParse({
+    id: formData.get("id"),
+    title: formData.get("title"),
+    merchantOrIssuer: formData.get("merchantOrIssuer"),
+    expiresAt: formData.get("expiresAt") || undefined,
+    notes: formData.get("notes") || undefined,
+    amount: formData.get("amount") || 0,
+    remainingBalance:
+      rawRemaining !== null && String(rawRemaining).trim() !== ""
+        ? rawRemaining
+        : undefined,
+    currency: formData.get("currency") || "ILS",
+    cardCode: formData.get("cardCode") || undefined,
+    pinCode: formData.get("pinCode") || undefined,
+    redeemUrl: formData.get("redeemUrl") || undefined,
+    branch: formData.get("branch") || undefined,
+    receiptNumber: formData.get("receiptNumber") || undefined,
+    documentCategory: formData.get("documentCategory") || "כללי",
+    ownerName: formData.get("ownerName") || undefined,
+    referenceNumber: formData.get("referenceNumber") || undefined,
+  });
+
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues[0]?.message ?? "הפרטים שהוזנו אינם תקינים.",
+    };
+  }
+
+  const newFiles = extractUploadedFiles(formData);
+  const fileError = validateUploadedFiles(newFiles);
+  if (fileError) {
+    return { error: fileError };
+  }
+
+  let removedAttachmentIds: string[] = [];
+  const rawRemoved = formData.get("removedAttachmentIds");
+  if (typeof rawRemoved === "string" && rawRemoved.trim()) {
+    try {
+      const parsedIds = z.array(uuidSchema).safeParse(JSON.parse(rawRemoved));
+      if (parsedIds.success) removedAttachmentIds = parsedIds.data;
+    } catch {
+      // Ignore malformed removal payload
+    }
+  }
+
+  const input = parsed.data;
+  const supabase = await createSupabaseServerClient();
+
+  const { data: existing, error: fetchError } = await supabase
+    .from("vault_items")
+    .select(
+      "id, item_type, status, metadata, created_by_name, created_at, item_attachments(id, item_id, storage_path, file_name, mime_type, file_size_bytes)"
+    )
+    .eq("id", input.id)
+    .single();
+
+  if (fetchError || !existing) {
+    return { error: "הפריט לא נמצא." };
+  }
+
+  const itemType = existing.item_type as "gift_card" | "store_credit" | "document";
+  const effectiveRemaining =
+    input.remainingBalance !== undefined ? input.remainingBalance : input.amount;
+  const effectiveOriginal = Math.max(input.amount, effectiveRemaining);
+
+  const nextStatus =
+    itemType === "document"
+      ? existing.status
+      : effectiveRemaining === 0
+        ? "used"
+        : "active";
+
+  const metadata =
+    itemType === "gift_card"
+      ? {
+          originalAmount: effectiveOriginal,
+          remainingBalance: effectiveRemaining,
+          currency: input.currency,
+          ...(input.cardCode ? { cardCode: input.cardCode } : {}),
+          ...(input.pinCode ? { pinCode: input.pinCode } : {}),
+          ...(input.redeemUrl ? { redeemUrl: input.redeemUrl } : {}),
+        }
+      : itemType === "store_credit"
+        ? {
+            originalAmount: effectiveOriginal,
+            remainingBalance: effectiveRemaining,
+            currency: input.currency,
+            ...(input.cardCode ? { cardCode: input.cardCode } : {}),
+            ...(input.branch ? { branch: input.branch } : {}),
+            ...(input.receiptNumber
+              ? { receiptNumber: input.receiptNumber }
+              : {}),
+          }
+        : {
+            documentCategory: input.documentCategory,
+            ...(input.ownerName ? { ownerName: input.ownerName } : {}),
+            ...(input.referenceNumber
+              ? { referenceNumber: input.referenceNumber }
+              : {}),
+          };
+
+  const { data: updatedRow, error: updateError } = await supabase
+    .from("vault_items")
+    .update({
+      title: input.title,
+      merchant_or_issuer: input.merchantOrIssuer,
+      status: nextStatus,
+      expires_at: input.expiresAt,
+      notes: input.notes,
+      metadata,
+    })
+    .eq("id", input.id)
+    .select(
+      "id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at"
+    )
+    .single();
+
+  if (updateError || !updatedRow) {
+    console.error("[updateVaultItemAction] Update failed:", updateError);
+    return { error: "עדכון הפריט נכשל. נסה שוב." };
+  }
+
+  const existingAttachments = (existing.item_attachments ?? []) as AttachmentDbRow[];
+  const removedSet = new Set(removedAttachmentIds);
+
+  // Remove selected attachments (DB rows first, then Storage objects)
+  let keptAttachments = existingAttachments;
+  if (removedSet.size > 0) {
+    const toRemove = existingAttachments.filter((att) => removedSet.has(att.id));
+    if (toRemove.length > 0) {
+      const idsToDelete = toRemove.map((a) => a.id);
+      const pathsToDelete = toRemove.map((a) => a.storage_path);
+      const { error: delAttError } = await supabase
+        .from("item_attachments")
+        .delete()
+        .in("id", idsToDelete)
+        .eq("item_id", input.id);
+
+      if (!delAttError) {
+        keptAttachments = existingAttachments.filter(
+          (att) => !removedSet.has(att.id)
+        );
+        await supabase.storage.from(VAULT_STORAGE_BUCKET).remove(pathsToDelete);
+      }
+    }
+  }
+
+  let newAttachments: AttachmentDbRow[] = [];
+  let signedUrlByPath = new Map<string, string>();
+  let warning: string | undefined;
+
+  if (newFiles.length > 0) {
+    const uploaded = await uploadFilesForItem(supabase, input.id, newFiles);
+    newAttachments = uploaded.attachments;
+    signedUrlByPath = uploaded.signedUrlByPath;
+    if (uploaded.failedCount > 0) {
+      warning = `השינויים נשמרו, אך ${uploaded.failedCount} קבצים לא הועלו.`;
+    }
+  }
+
+  const item = mapDbRowToVaultItem(
+    {
+      ...(updatedRow as unknown as VaultItemDbRow),
+      item_attachments: [...keptAttachments, ...newAttachments],
+    },
+    signedUrlByPath
+  );
+
+  return { item, warning };
+}
+
+export async function addAttachmentsAction(
+  itemId: string,
+  formData: FormData
+): Promise<{
+  attachments?: VaultAttachment[];
+  warning?: string;
+  error?: string;
+}> {
+  const auth = await getAuthorizedFamilyMember();
+  if (auth.status !== "authorized") {
+    return { error: "אין הרשאה לצרף קבצים." };
+  }
+
+  if (!uuidSchema.safeParse(itemId).success) {
+    return { error: "מזהה פריט לא תקין." };
+  }
+
+  const files = extractUploadedFiles(formData);
+  if (files.length === 0) {
+    return { error: "לא נבחרו קבצים להעלאה." };
+  }
+  const fileError = validateUploadedFiles(files);
+  if (fileError) {
+    return { error: fileError };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const uploaded = await uploadFilesForItem(supabase, itemId, files);
+
+  if (uploaded.attachments.length === 0) {
+    return { error: "העלאת הקבצים נכשלה. נסה שוב." };
+  }
+
+  const mapped: VaultAttachment[] = uploaded.attachments.map((att) => ({
+    id: att.id,
+    fileName: att.file_name,
+    mimeType: att.mime_type,
+    fileSizeBytes: Number(att.file_size_bytes) || 0,
+    storagePath: att.storage_path,
+    previewUrl: uploaded.signedUrlByPath.get(att.storage_path),
+  }));
+
+  return {
+    attachments: mapped,
+    warning:
+      uploaded.failedCount > 0
+        ? `${uploaded.failedCount} קבצים לא הועלו.`
+        : undefined,
+  };
+}
+
+export async function deleteAttachmentAction(
+  itemId: string,
+  attachmentId: string
+): Promise<{ ok?: boolean; error?: string }> {
+  const auth = await getAuthorizedFamilyMember();
+  if (auth.status !== "authorized") {
+    return { error: "אין הרשאה להסיר קובץ." };
+  }
+
+  if (
+    !uuidSchema.safeParse(itemId).success ||
+    !uuidSchema.safeParse(attachmentId).success
+  ) {
+    return { error: "מזהה קובץ לא תקין." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: row } = await supabase
+    .from("item_attachments")
+    .select("id, storage_path")
+    .eq("id", attachmentId)
+    .eq("item_id", itemId)
+    .maybeSingle();
+
+  if (!row) {
+    return { error: "הקובץ לא נמצא." };
+  }
+
+  const { error: delError } = await supabase
+    .from("item_attachments")
+    .delete()
+    .eq("id", attachmentId)
+    .eq("item_id", itemId);
+
+  if (delError) {
+    console.error("[deleteAttachmentAction] Delete failed:", delError);
+    return { error: "הסרת הקובץ נכשלה." };
+  }
+
+  if (row.storage_path) {
+    await supabase.storage.from(VAULT_STORAGE_BUCKET).remove([row.storage_path]);
+  }
+
+  return { ok: true };
 }
 
 /**
@@ -354,7 +688,6 @@ export async function deductBalanceAction(
   );
   const nextStatus: "active" | "used" = nextBalance === 0 ? "used" : "active";
 
-  // Optimistic concurrency check on `updated_at` prevents concurrent lost updates
   const { data: updatedRows, error: updateError } = await supabase
     .from("vault_items")
     .update({
@@ -491,7 +824,6 @@ export async function deleteVaultItemAction(
     .map((a) => a.storage_path)
     .filter((p): p is string => Boolean(p));
 
-  // Delete DB row FIRST so a DB failure never leaves dangling broken attachment refs
   const { error: deleteError } = await supabase
     .from("vault_items")
     .delete()
