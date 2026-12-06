@@ -202,16 +202,20 @@ export function AttachmentViewerModal({
             />
           </div>
         ) : isPdf ? (
-          <div className="flex h-full w-full max-w-4xl flex-col items-center justify-center gap-4">
+          <div
+            className={`flex h-full w-full max-w-4xl flex-col items-center justify-center gap-4 ${
+              hasMultiple ? "px-10 sm:px-16" : ""
+            }`}
+          >
             <iframe
               src={current.url}
               title={current.fileName}
               className="hidden h-[78dvh] w-full rounded-2xl border border-white/15 bg-white sm:block"
             />
-            <div className="flex flex-col items-center rounded-3xl border border-white/15 bg-white/10 px-6 py-8 text-center sm:hidden">
+            <div className="flex w-full max-w-[260px] flex-col items-center rounded-3xl border border-white/15 bg-white/10 px-5 py-7 text-center sm:hidden">
               <FileText className="h-12 w-12 text-[#F3C87D]" />
               <p className="mt-3 text-sm font-semibold">תצוגת PDF במובייל</p>
-              <p className="mt-1 max-w-xs text-xs text-white/70">
+              <p className="mt-1.5 text-xs leading-relaxed text-white/75">
                 לצפייה נוחה בכל העמודים, הגדלה ושיתוף באייפון — פתח את המסמך
                 בנגן ה-PDF המובנה.
               </p>
@@ -227,7 +231,11 @@ export function AttachmentViewerModal({
             </div>
           </div>
         ) : (
-          <div className="rounded-3xl border border-white/15 bg-white/10 p-8 text-center">
+          <div
+            className={`rounded-3xl border border-white/15 bg-white/10 p-7 text-center ${
+              hasMultiple ? "mx-10 sm:mx-16" : ""
+            }`}
+          >
             <FileText className="mx-auto h-10 w-10 text-white/70" />
             <p className="mt-3 text-sm font-medium">{current.fileName}</p>
             <a
@@ -252,7 +260,7 @@ export function AttachmentViewerModal({
                 goTo((index - 1 + attachments.length) % attachments.length)
               }
               aria-label="קובץ קודם"
-              className="fixed right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white border border-white/15 hover:bg-black/80"
+              className="fixed right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white hover:bg-black/85 sm:right-4 sm:h-11 sm:w-11"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -261,7 +269,7 @@ export function AttachmentViewerModal({
               type="button"
               onClick={() => goTo((index + 1) % attachments.length)}
               aria-label="קובץ הבא"
-              className="fixed left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white border border-white/15 hover:bg-black/80"
+              className="fixed left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white hover:bg-black/85 sm:left-4 sm:h-11 sm:w-11"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
