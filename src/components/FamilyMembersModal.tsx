@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Shield, Trash2, UserPlus, Users, X } from "lucide-react";
+import {
+  ChevronDown,
+  Loader2,
+  Shield,
+  Trash2,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
 import {
   addFamilyMemberAction,
   removeFamilyMemberAction,
@@ -17,7 +25,7 @@ interface FamilyMembersModalProps {
 }
 
 const INPUT_CLASS =
-  "block h-11 w-full min-w-0 max-w-full rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none";
+  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none";
 
 export function FamilyMembersModal({
   currentMember,
@@ -30,18 +38,32 @@ export function FamilyMembersModal({
   const [displayName, setDisplayName] = useState("");
   const [role, setRole] = useState<"member" | "admin">("member");
   const [submitting, setSubmitting] = useState(false);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const isBusy = submitting || removingId !== null;
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isBusy) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
     return () => {
       document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
     };
-  }, []);
+  }, [onClose, isBusy]);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
     setSubmitting(true);
 
@@ -61,8 +83,13 @@ export function FamilyMembersModal({
   };
 
   const handleRemove = async (member: FamilyMember) => {
+    if (removingId) return;
     setError(null);
+    setRemovingId(member.id);
     const res = await removeFamilyMemberAction(member.id);
+    setRemovingId(null);
+    setConfirmRemoveId(null);
+
     if (res.error) {
       setError(res.error);
       return;
@@ -74,7 +101,9 @@ export function FamilyMembersModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-ink/40 backdrop-blur-[2px] sm:items-center sm:p-4"
-      onClick={onClose}
+      onClick={() => {
+        if (!isBusy) onClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="family-members-title"
@@ -106,9 +135,10 @@ export function FamilyMembersModal({
             </div>
             <button
               type="button"
+              disabled={isBusy}
               onClick={onClose}
               aria-label="סגור"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle text-ink-secondary hover:bg-hairline"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle text-ink-secondary hover:bg-hairline disabled:opacity-50"
             >
               <X className="h-4 w-4" />
             </button>
@@ -120,6 +150,9 @@ export function FamilyMembersModal({
           <ul className="space-y-2">
             {members.map((member) => {
               const isSelf = member.id === currentMember.id;
+              const isConfirming = confirmRemoveId === member.id;
+              const isRemoving = removingId === member.id;
+
               return (
                 <li
                   key={member.id}
@@ -148,16 +181,40 @@ export function FamilyMembersModal({
                     </div>
                   </div>
 
-                  {!isSelf && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemove(member)}
-                      aria-label={`הסר את ${member.displayName}`}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-card text-ink-muted border border-hairline hover:border-danger hover:text-danger"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
+                  {!isSelf &&
+                    (isConfirming ? (
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isRemoving}
+                          onClick={() => setConfirmRemoveId(null)}
+                          className="rounded-lg border border-hairline bg-card px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle"
+                        >
+                          ביטול
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isRemoving}
+                          onClick={() => handleRemove(member)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-danger px-2.5 py-1 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                        >
+                          {isRemoving && (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          )}
+                          הסר
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setConfirmRemoveId(member.id)}
+                        aria-label={`הסר את ${member.displayName}`}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-hairline bg-card text-ink-muted hover:border-danger hover:text-danger disabled:opacity-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    ))}
                 </li>
               );
             })}
@@ -198,17 +255,20 @@ export function FamilyMembersModal({
                 >
                   הרשאה
                 </label>
-                <select
-                  id="member-role"
-                  value={role}
-                  onChange={(e) =>
-                    setRole(e.target.value as "member" | "admin")
-                  }
-                  className={INPUT_CLASS}
-                >
-                  <option value="member">חבר משפחה</option>
-                  <option value="admin">מנהל משפחה</option>
-                </select>
+                <div className="relative">
+                  <select
+                    id="member-role"
+                    value={role}
+                    onChange={(e) =>
+                      setRole(e.target.value as "member" | "admin")
+                    }
+                    className={`${INPUT_CLASS} pl-9`}
+                  >
+                    <option value="member">חבר משפחה</option>
+                    <option value="admin">מנהל משפחה</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+                </div>
               </div>
             </div>
 
@@ -232,17 +292,21 @@ export function FamilyMembersModal({
             </div>
 
             {error && (
-              <p className="rounded-xl bg-danger-soft px-3 py-2 text-xs font-medium text-danger">
+              <p
+                role="alert"
+                className="rounded-xl bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
+              >
                 {error}
               </p>
             )}
 
             <button
               type="submit"
-              disabled={submitting}
-              className="h-11 w-full rounded-xl bg-brand text-sm font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
+              disabled={isBusy}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand text-sm font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
             >
-              {submitting ? "מוסיף..." : "אשר גישה לחשבון"}
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>{submitting ? "מוסיף..." : "אשר גישה לחשבון"}</span>
             </button>
           </form>
         </div>

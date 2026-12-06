@@ -1,6 +1,12 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Image from "next/image";
 import {
   AlertTriangle,
@@ -31,6 +37,7 @@ import {
   getDaysUntilExpiry,
   getLocalTodayIso,
   isBalanceItem,
+  type CurrencyCode,
   type DocumentCategory,
   type VaultItem,
   type VaultItemType,
@@ -46,7 +53,20 @@ interface VaultWorkspaceProps {
   initialFamilyMembers?: FamilyMember[];
 }
 
-const subscribeNoop = () => () => {};
+/**
+ * Subscribe to document visibility changes so `todayIso` refreshes if an iOS
+ * standalone PWA stays suspended in memory past midnight.
+ */
+function subscribeToday(onStoreChange: () => void) {
+  const handleVisibility = () => {
+    if (document.visibilityState === "visible") onStoreChange();
+  };
+  document.addEventListener("visibilitychange", handleVisibility);
+  return () => {
+    document.removeEventListener("visibilitychange", handleVisibility);
+  };
+}
+
 const getServerTodaySnapshot = () => null;
 
 export function VaultWorkspace({
@@ -59,10 +79,27 @@ export function VaultWorkspace({
   const [familyMembers, setFamilyMembers] =
     useState<FamilyMember[]>(initialFamilyMembers);
 
+  // Sync local state if the server sends refreshed props (e.g. via router.refresh())
+  const prevInitialItemsRef = useRef(initialItems);
+  useEffect(() => {
+    if (prevInitialItemsRef.current !== initialItems) {
+      prevInitialItemsRef.current = initialItems;
+      setItems(initialItems);
+    }
+  }, [initialItems]);
+
+  const prevInitialMembersRef = useRef(initialFamilyMembers);
+  useEffect(() => {
+    if (prevInitialMembersRef.current !== initialFamilyMembers) {
+      prevInitialMembersRef.current = initialFamilyMembers;
+      setFamilyMembers(initialFamilyMembers);
+    }
+  }, [initialFamilyMembers]);
+
   // React 19 + Next.js 16 pattern: return null during static prerender, then
   // seamlessly read the user's real local calendar date on the client.
   const todayIso = useSyncExternalStore(
-    subscribeNoop,
+    subscribeToday,
     getLocalTodayIso,
     getServerTodaySnapshot
   );
@@ -80,38 +117,65 @@ export function VaultWorkspace({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  const toastTimerRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
   const selectedItem = useMemo(
     () => items.find((item) => item.id === selectedItemId) ?? null,
     [items, selectedItemId]
   );
 
   const showToast = (message: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToastMessage(message);
-    window.setTimeout(() => {
-      setToastMessage((prev) => (prev === message ? null : prev));
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
     }, 2600);
   };
 
   // Aggregate summary metrics for the Family Wallet Hero
   const summary = useMemo(() => {
-    let totalBalanceIls = 0;
+    const totalsByCurrency: Record<CurrencyCode, number> = {
+      ILS: 0,
+      USD: 0,
+      EUR: 0,
+    };
     let activeVouchersCount = 0;
     let documentsCount = 0;
     const expiringSoon: VaultItem[] = [];
+    const expiredActive: VaultItem[] = [];
 
     for (const item of items) {
+      const days = getDaysUntilExpiry(item.expiresAt, todayIso);
+      const isExpired =
+        item.status === "expired" || (days !== null && days < 0);
+
       if (item.itemType === "document") {
         if (item.status === "active") documentsCount += 1;
-      } else if (item.status === "active") {
+      } else if (item.status === "active" && !isExpired) {
         activeVouchersCount += 1;
-        if (item.metadata.currency === "ILS") {
-          totalBalanceIls += item.metadata.remainingBalance;
-        }
+        totalsByCurrency[item.metadata.currency] +=
+          item.metadata.remainingBalance;
       }
 
       if (item.status === "active") {
-        const days = getDaysUntilExpiry(item.expiresAt, todayIso);
-        if (days !== null && days >= 0 && days <= 30) {
+        if (isExpired) {
+          expiredActive.push(item);
+        } else if (days !== null && days >= 0 && days <= 30) {
           expiringSoon.push(item);
         }
       }
@@ -121,11 +185,18 @@ export function VaultWorkspace({
       (a.expiresAt ?? "9999").localeCompare(b.expiresAt ?? "9999")
     );
 
+    const secondaryCurrencies = (["USD", "EUR"] as CurrencyCode[]).filter(
+      (c) => totalsByCurrency[c] > 0
+    );
+
     return {
-      totalBalanceIls,
+      totalBalanceIls: totalsByCurrency.ILS,
+      totalsByCurrency,
+      secondaryCurrencies,
       activeVouchersCount,
       documentsCount,
       expiringSoon,
+      expiredActive,
     };
   }, [items, todayIso]);
 
@@ -162,14 +233,27 @@ export function VaultWorkspace({
 
       if (!query) return true;
 
+      const extraFields =
+        item.itemType === "document"
+          ? [
+              item.metadata.documentCategory,
+              item.metadata.ownerName ?? "",
+              item.metadata.referenceNumber ?? "",
+            ]
+          : item.itemType === "store_credit"
+            ? [
+                item.metadata.cardCode ?? "",
+                item.metadata.branch ?? "",
+                item.metadata.receiptNumber ?? "",
+              ]
+            : [item.metadata.cardCode ?? ""];
+
       const searchable = [
         item.title,
         item.merchantOrIssuer,
         item.notes ?? "",
         ...item.tags,
-        item.itemType === "document"
-          ? `${item.metadata.documentCategory} ${item.metadata.referenceNumber ?? ""}`
-          : item.metadata.cardCode ?? "",
+        ...extraFields,
       ]
         .join(" ")
         .toLowerCase();
@@ -181,119 +265,173 @@ export function VaultWorkspace({
   const handleCopyCode = async (id: string, value: string) => {
     try {
       await navigator.clipboard.writeText(value);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
       setCopiedId(id);
       showToast("הקוד הועתק ללוח");
-      window.setTimeout(() => {
-        setCopiedId((prev) => (prev === id ? null : prev));
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedId(null);
+        copyTimerRef.current = null;
       }, 1800);
     } catch {
       showToast("לא ניתן להעתיק אוטומטית בדפדפן זה");
     }
   };
 
-  const handleDeductBalance = async (id: string, amountSpent: number) => {
-    if (isLiveMode) {
-      const res = await deductBalanceAction(id, amountSpent);
-      if (res.error) {
-        showToast(res.error);
-        return;
-      }
-      setItems((prev) =>
-        prev.map((item) => {
-          if (item.id !== id || !isBalanceItem(item)) return item;
-          return {
-            ...item,
-            status: res.status ?? item.status,
-            metadata: {
-              ...item.metadata,
-              remainingBalance:
-                res.remainingBalance ?? item.metadata.remainingBalance,
-            },
-          };
-        })
-      );
-      showToast("היתרה עודכנה ונשמרה בענן");
+  /**
+   * Optimistic UI for balance deduction: updates UI in 0ms for instant feel,
+   * syncs to Supabase in background, and rolls back cleanly if server fails.
+   */
+  const handleDeductBalance = async (
+    id: string,
+    amountSpent: number
+  ): Promise<{ error?: string } | void> => {
+    const previousItems = items;
+
+    setItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== id || !isBalanceItem(item)) return item;
+        const currentBalance = item.metadata.remainingBalance;
+        const nextBalance = Math.max(
+          0,
+          Number((currentBalance - amountSpent).toFixed(2))
+        );
+        const nextStatus = nextBalance === 0 ? "used" : item.status;
+        return {
+          ...item,
+          status: nextStatus,
+          metadata: {
+            ...item.metadata,
+            remainingBalance: nextBalance,
+            ...(nextStatus === "used"
+              ? { previousBalance: currentBalance }
+              : {}),
+          },
+        };
+      })
+    );
+
+    if (!isLiveMode) {
+      showToast("היתרה עודכנה");
       return;
+    }
+
+    const res = await deductBalanceAction(id, amountSpent);
+    if (res.error) {
+      setItems(previousItems);
+      showToast(res.error);
+      return { error: res.error };
     }
 
     setItems((prev) =>
       prev.map((item) => {
         if (item.id !== id || !isBalanceItem(item)) return item;
-        const nextBalance = Math.max(
-          0,
-          Number((item.metadata.remainingBalance - amountSpent).toFixed(2))
-        );
         return {
           ...item,
-          status: nextBalance === 0 ? "used" : item.status,
+          status: res.status ?? item.status,
           metadata: {
             ...item.metadata,
-            remainingBalance: nextBalance,
+            remainingBalance:
+              res.remainingBalance ?? item.metadata.remainingBalance,
           },
         };
       })
     );
-    showToast("היתרה עודכנה");
+    showToast("היתרה עודכנה ונשמרה בענן");
   };
 
-  const handleToggleUsed = async (id: string) => {
-    if (isLiveMode) {
-      const res = await toggleUsedAction(id);
-      if (res.error) {
-        showToast(res.error);
-        return;
-      }
-      setItems((prev) =>
-        prev.map((item) => {
-          if (item.id !== id || !isBalanceItem(item)) return item;
-          return {
-            ...item,
-            status: res.status ?? item.status,
-            metadata: {
-              ...item.metadata,
-              remainingBalance:
-                res.remainingBalance ?? item.metadata.remainingBalance,
-            },
-          };
-        })
-      );
-      showToast("הסטטוס עודכן ונשמר בענן");
-      return;
-    }
+  /**
+   * Optimistic UI for marking used / reactivating, preserving exact prior
+   * partial balance (`previousBalance`) so undo never wipes prior redemptions.
+   */
+  const handleToggleUsed = async (
+    id: string
+  ): Promise<{ error?: string } | void> => {
+    const previousItems = items;
 
     setItems((prev) =>
       prev.map((item) => {
         if (item.id !== id || !isBalanceItem(item)) return item;
         const nextUsed = item.status !== "used";
+        const currentBalance = item.metadata.remainingBalance;
+        const restoredBalance =
+          item.metadata.previousBalance && item.metadata.previousBalance > 0
+            ? item.metadata.previousBalance
+            : item.metadata.originalAmount;
+
+        const nextBalance = nextUsed
+          ? 0
+          : currentBalance > 0
+            ? currentBalance
+            : restoredBalance;
+
         return {
           ...item,
           status: nextUsed ? "used" : "active",
           metadata: {
             ...item.metadata,
-            remainingBalance: nextUsed
-              ? 0
-              : item.metadata.remainingBalance > 0
-                ? item.metadata.remainingBalance
-                : item.metadata.originalAmount,
+            remainingBalance: nextBalance,
+            previousBalance: nextUsed
+              ? currentBalance > 0
+                ? currentBalance
+                : restoredBalance
+              : undefined,
           },
         };
       })
     );
-    showToast("הסטטוס עודכן");
-  };
 
-  const handleDelete = async (id: string) => {
-    if (isLiveMode) {
-      const res = await deleteVaultItemAction(id);
-      if (res.error) {
-        showToast(res.error);
-        return;
-      }
+    if (!isLiveMode) {
+      showToast("הסטטוס עודכן");
+      return;
     }
 
+    const res = await toggleUsedAction(id);
+    if (res.error) {
+      setItems(previousItems);
+      showToast(res.error);
+      return { error: res.error };
+    }
+
+    setItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== id || !isBalanceItem(item)) return item;
+        return {
+          ...item,
+          status: res.status ?? item.status,
+          metadata: {
+            ...item.metadata,
+            remainingBalance:
+              res.remainingBalance ?? item.metadata.remainingBalance,
+            previousBalance: res.previousBalance,
+          },
+        };
+      })
+    );
+    showToast("הסטטוס עודכן ונשמר בענן");
+  };
+
+  const handleDelete = async (
+    id: string
+  ): Promise<{ error?: string } | void> => {
+    const previousItems = items;
     setItems((prev) => prev.filter((item) => item.id !== id));
     setSelectedItemId(null);
-    showToast(isLiveMode ? "הפריט נמחק מהכספת" : "הפריט הוסר");
+
+    if (!isLiveMode) {
+      showToast("הפריט הוסר");
+      return;
+    }
+
+    const res = await deleteVaultItemAction(id);
+    if (res.error) {
+      setItems(previousItems);
+      showToast(res.error);
+      return { error: res.error };
+    }
+
+    showToast("הפריט נמחק מהכספת");
   };
 
   const handleAddItem = async (
@@ -321,6 +459,9 @@ export function VaultWorkspace({
       }
       if (newItem.metadata.pinCode) {
         formData.set("pinCode", newItem.metadata.pinCode);
+      }
+      if (newItem.metadata.redeemUrl) {
+        formData.set("redeemUrl", newItem.metadata.redeemUrl);
       }
     } else if (newItem.itemType === "store_credit") {
       formData.set("amount", String(newItem.metadata.originalAmount));
@@ -354,18 +495,21 @@ export function VaultWorkspace({
     }
 
     setItems((prev) => [res.item!, ...prev]);
-    showToast("נשמר בכספת המשפחתית בענן");
+    showToast(res.warning ?? "נשמר בכספת המשפחתית בענן");
   };
 
   /**
-   * Because tab navigation happens via client state on the same route, the browser
-   * preserves scroll position automatically. Resetting scroll to top here mimics
-   * native iOS tab navigation (instant on tab switch, smooth on re-tapping active tab).
+   * Resets sub-filters on tab switch and scrolls back to top (instant on switch,
+   * smooth when tapping the already-active tab, matching native iOS behavior).
    */
   const handleNavigateTab = (id: NavTab) => {
     const isSameTab = activeTab === id && !searchQuery;
     setActiveTab(id);
     setSearchQuery("");
+    if (!isSameTab) {
+      setVoucherFilter("all");
+      setDocCategoryFilter("הכל");
+    }
     window.scrollTo({
       top: 0,
       left: 0,
@@ -383,6 +527,13 @@ export function VaultWorkspace({
   ];
 
   const isAdmin = currentMember?.role === "admin";
+  const pageTitle = searchQuery
+    ? "תוצאות חיפוש"
+    : activeTab === "home"
+      ? "הכספת המשפחתית"
+      : activeTab === "vouchers"
+        ? "שוברים וזיכויים"
+        : "מסמכים חשובים";
 
   return (
     <div className="min-h-dvh bg-canvas text-ink lg:flex">
@@ -466,7 +617,11 @@ export function VaultWorkspace({
               {currentMember.email}
             </div>
             <div className="mt-2.5 border-t border-hairline pt-2">
-              <SignOutButton label="התנתק מהחשבון" className="w-full justify-start px-1.5 py-1" />
+              <SignOutButton
+                id="desktop-sign-out-button"
+                label="התנתק מהחשבון"
+                className="w-full justify-start px-1.5 py-1"
+              />
             </div>
           </div>
         ) : (
@@ -485,85 +640,70 @@ export function VaultWorkspace({
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sticky Frosted Header */}
-        <header className="glass-bar pt-safe sticky top-0 z-30 border-b border-hairline px-4 py-3 lg:px-8 lg:py-4">
-          <div className="mx-auto flex max-w-4xl items-center justify-between gap-2.5">
-            <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
-              <Image
-                src="/icons/icon-192.png"
-                alt="הכספת המשפחתית"
-                width={34}
-                height={34}
-                className="shrink-0 rounded-xl shadow-xs"
-              />
-              <div className="min-w-0">
-                <h1 className="truncate text-base font-bold leading-tight text-ink">
-                  הכספת המשפחתית
-                </h1>
-                <p className="truncate text-[11px] text-ink-muted">
-                  {isLiveMode && currentMember
-                    ? `מחובר: ${currentMember.displayName}`
-                    : "תצוגת דמו"}
-                </p>
-              </div>
-            </div>
-
-            <div className="hidden lg:block">
-              <h1 className="text-xl font-bold tracking-tight text-ink">
-                {searchQuery
-                  ? "תוצאות חיפוש"
-                  : activeTab === "home"
-                    ? "סקירה כללית"
-                    : activeTab === "vouchers"
-                      ? "שוברי מתנה וזיכויים"
-                      : "מסמכים חשובים"}
-              </h1>
-            </div>
-
-            <div className="flex flex-1 items-center justify-end gap-1.5 sm:gap-2">
-              {/* Global Search Bar */}
-              <div className="relative flex-1 max-w-48 sm:max-w-xs">
-                <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-                <input
-                  id="global-search-input"
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="חיפוש בכספת..."
-                  className="h-10 w-full rounded-xl border border-hairline bg-subtle/70 pr-9 pl-8 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none"
+        {/* Sticky Frosted Header (Single H1 + 2-row spacious mobile layout) */}
+        <header className="glass-bar header-safe-top sticky top-0 z-30 border-b border-hairline px-4 pb-3 lg:px-8 lg:py-4">
+          <div className="mx-auto flex max-w-4xl flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+            {/* Top Row: Brand/Title + Mobile Actions */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Image
+                  src="/icons/icon-192.png"
+                  alt="הכספת המשפחתית"
+                  width={34}
+                  height={34}
+                  className="shrink-0 rounded-xl shadow-xs lg:hidden"
                 />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    aria-label="נקה חיפוש"
-                    onClick={() => setSearchQuery("")}
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
+                <div className="min-w-0">
+                  <h1 className="truncate text-base font-bold leading-tight text-ink lg:text-xl lg:tracking-tight">
+                    {pageTitle}
+                  </h1>
+                  <p className="truncate text-[11px] text-ink-muted lg:hidden">
+                    {isLiveMode && currentMember
+                      ? `מחובר: ${currentMember.displayName}`
+                      : "תצוגת דמו"}
+                  </p>
+                </div>
               </div>
 
               {/* Mobile Admin & Sign-out compact actions */}
-              {isLiveMode && isAdmin && (
-                <button
-                  id="mobile-family-members-button"
-                  type="button"
-                  onClick={() => setIsMembersOpen(true)}
-                  aria-label="ניהול חברי משפחה"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink-secondary hover:text-brand lg:hidden"
-                >
-                  <Users className="h-4.5 w-4.5" />
-                </button>
-              )}
-
               {isLiveMode && (
-                <div className="lg:hidden">
-                  <SignOutButton
-                    label=""
-                    className="h-10 w-10 justify-center rounded-xl border border-hairline bg-card px-0"
-                  />
+                <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+                  {isAdmin && (
+                    <button
+                      id="mobile-family-members-button"
+                      type="button"
+                      onClick={() => setIsMembersOpen(true)}
+                      aria-label="ניהול חברי משפחה"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink-secondary hover:text-brand"
+                    >
+                      <Users className="h-4.5 w-4.5" />
+                    </button>
+                  )}
+                  <SignOutButton id="mobile-sign-out-button" iconOnly />
                 </div>
+              )}
+            </div>
+
+            {/* Global Search Bar (Full width on mobile, right-sized on desktop) */}
+            <div className="relative w-full lg:max-w-sm">
+              <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+              <input
+                id="global-search-input"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="חיפוש חנות, ביטוח, קוד, סניף..."
+                className="h-10 w-full rounded-xl border border-hairline bg-subtle/70 pr-9 pl-8 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="נקה חיפוש"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               )}
             </div>
           </div>
@@ -585,6 +725,18 @@ export function VaultWorkspace({
                   <div className="mt-1 text-4xl font-bold tracking-tight tabular-nums">
                     {formatMoney(summary.totalBalanceIls, "ILS")}
                   </div>
+                  {summary.secondaryCurrencies.length > 0 && (
+                    <div className="mt-1 flex flex-wrap gap-2 text-xs text-white/80 tabular-nums">
+                      {summary.secondaryCurrencies.map((curr) => (
+                        <span
+                          key={curr}
+                          className="rounded-full bg-white/12 px-2.5 py-0.5"
+                        >
+                          + {formatMoney(summary.totalsByCurrency[curr], curr)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-5 text-sm">
@@ -604,20 +756,27 @@ export function VaultWorkspace({
                 </div>
               </div>
 
-              {/* Expiring Soon Alert Strip */}
-              {summary.expiringSoon.length > 0 && (
+              {/* Expiring Soon or Expired Alert Strip */}
+              {(summary.expiringSoon.length > 0 ||
+                summary.expiredActive.length > 0) && (
                 <button
                   id="expiring-soon-banner"
                   type="button"
-                  onClick={() => setSelectedItemId(summary.expiringSoon[0].id)}
+                  onClick={() =>
+                    setSelectedItemId(
+                      (summary.expiringSoon[0] ?? summary.expiredActive[0]).id
+                    )
+                  }
                   className="mt-5 flex w-full items-center justify-between gap-3 rounded-2xl bg-white/12 px-4 py-3 text-right text-xs transition-colors hover:bg-white/18"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <AlertTriangle className="h-4 w-4 shrink-0 text-[#F3C87D]" />
                     <span className="truncate font-medium">
-                      {summary.expiringSoon.length === 1
-                        ? `פג תוקף בקרוב: ${summary.expiringSoon[0].title}`
-                        : `${summary.expiringSoon.length} פריטים שפג תוקפם ב-30 הימים הקרובים (הקרוב ביותר: ${summary.expiringSoon[0].title})`}
+                      {summary.expiringSoon.length > 0
+                        ? summary.expiringSoon.length === 1
+                          ? `פג תוקף בקרוב: ${summary.expiringSoon[0].title}`
+                          : `${summary.expiringSoon.length} פריטים שפג תוקפם ב-30 הימים הקרובים`
+                        : `${summary.expiredActive.length} פריטים שפג תוקפם — לחץ לבדיקה`}
                     </span>
                   </div>
                   <span className="shrink-0 font-semibold text-[#F3C87D]">
@@ -633,7 +792,7 @@ export function VaultWorkspace({
             <div className="mb-5 flex flex-wrap items-center gap-2">
               {(
                 [
-                  { id: "all", label: "הכל (פעיל)" },
+                  { id: "all", label: "הכל" },
                   { id: "gift_card", label: "שוברי מתנה" },
                   { id: "store_credit", label: "זיכויים" },
                   { id: "used", label: "נוצלו" },
@@ -724,14 +883,27 @@ export function VaultWorkspace({
                   ? "הוסף את השובר, הזיכוי או המסמך הראשון — אפשר גם לסרוק ישירות מתמונה!"
                   : "נסה לשנות את הסינון או הוסף פריט חדש לכספת המשפחתית."}
               </p>
-              <button
-                type="button"
-                onClick={() => setIsAddOpen(true)}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
-              >
-                <Plus className="h-4 w-4" />
-                הוסף פריט חדש
-              </button>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                {searchQuery && (
+                  <button
+                    id="empty-clear-search"
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-card px-4 py-2 text-xs font-semibold text-ink-secondary hover:bg-subtle"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    נקה חיפוש
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsAddOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
+                >
+                  <Plus className="h-4 w-4" />
+                  הוסף פריט חדש
+                </button>
+              </div>
             </div>
           )}
         </main>
@@ -778,6 +950,7 @@ export function VaultWorkspace({
         <ItemDetailSheet
           item={selectedItem}
           todayIso={todayIso}
+          isLiveMode={isLiveMode}
           copiedItemId={copiedId}
           onClose={() => setSelectedItemId(null)}
           onCopyCode={handleCopyCode}
@@ -806,11 +979,11 @@ export function VaultWorkspace({
         />
       )}
 
-      {/* Subtle Toast Notification */}
+      {/* Top Toast Notification (never overlaps modal action buttons) */}
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-22 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-white shadow-lg lg:bottom-6"
+          className="fixed top-4 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-white shadow-lg"
         >
           {toastMessage}
         </div>

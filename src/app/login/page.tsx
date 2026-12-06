@@ -1,12 +1,48 @@
+import { Suspense } from "react";
 import Image from "next/image";
-import { Lock, ShieldCheck } from "lucide-react";
+import { AlertCircle, Lock, ShieldCheck } from "lucide-react";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 
 export const metadata = {
   title: "התחברות",
 };
 
-export default function LoginPage() {
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  auth_failed:
+    "ההתחברות עם Google לא הושלמה. נסה שוב או בדוק את החיבור לאינטרנט.",
+  missing_code: "חסר קוד אימות מ-Google. נסה להתחבר שוב.",
+};
+
+async function LoginErrorBanner({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const params = await searchParams;
+  const errorKey = params.error;
+  if (!errorKey) return null;
+
+  const message =
+    AUTH_ERROR_MESSAGES[errorKey] ??
+    "אירעה שגיאה בתהליך ההתחברות. נסה שוב בעוד רגע.";
+
+  return (
+    <div
+      id="login-error-banner"
+      role="alert"
+      className="mt-5 flex items-start gap-2.5 rounded-2xl border border-danger/20 bg-danger-soft px-4 py-3 text-right text-xs font-medium text-danger"
+    >
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+      <span>{message}</span>
+    </div>
+  );
+}
+
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   return (
     <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center bg-canvas px-4 py-10">
       <section className="vault-card w-full max-w-md rounded-3xl p-6 sm:p-8">
@@ -28,7 +64,11 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <div className="mt-7">
+        <Suspense fallback={null}>
+          <LoginErrorBanner searchParams={searchParams} />
+        </Suspense>
+
+        <div className="mt-6">
           <GoogleSignInButton />
         </div>
 

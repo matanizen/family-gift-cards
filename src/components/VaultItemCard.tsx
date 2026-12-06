@@ -76,7 +76,7 @@ export function VaultItemCard({
             onSelect(item);
           }
         }}
-        className="cursor-pointer focus:outline-none"
+        className="cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
       >
         {/* Top Row: Icon + Title + Value / Category */}
         <div className="flex items-start justify-between gap-3">
@@ -101,7 +101,7 @@ export function VaultItemCard({
                   {typeConfig.labelSingular}
                 </span>
               </div>
-              <h3 className="mt-0.5 truncate text-base font-semibold text-ink group-hover:text-brand">
+              <h3 className="mt-0.5 line-clamp-2 text-base font-semibold text-ink group-hover:text-brand">
                 {item.title}
               </h3>
             </div>

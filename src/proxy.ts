@@ -13,14 +13,21 @@ function isPublicPath(pathname: string): boolean {
 /**
  * Next.js 16 Proxy (replaces middleware.ts).
  *
- * Responsibilities:
- * 1. Refresh expired Supabase Auth session cookies on every request so family
- *    members stay seamlessly signed in on their iPhone PWA.
- * 2. Optimistically redirect unauthenticated visitors from protected pages to `/login`.
- *    (Real authorization is still enforced at the server DAL and PostgreSQL RLS.)
+ * Performance & security optimizations:
+ * 1. Skip `/api/*` and `/auth/callback` immediately — those routes verify auth
+ *    directly without paying a duplicate JWT/network check in Proxy.
+ * 2. Use `supabase.auth.getClaims()` instead of `getUser()` so valid asymmetric
+ *    JWTs are verified locally via cached JWKS in ~0ms (still auto-refreshing
+ *    expired session cookies automatically).
  */
 export async function proxy(request: NextRequest) {
-  if (!isSupabaseConfigured()) {
+  const { pathname } = request.nextUrl;
+
+  if (
+    !isSupabaseConfigured() ||
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/auth/callback")
+  ) {
     return NextResponse.next();
   }
 
@@ -44,24 +51,16 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data } = await supabase.auth.getClaims();
+  const isSignedIn = Boolean(data?.claims?.sub);
 
-  const { pathname } = request.nextUrl;
-
-  // Let API routes handle their own 401/403 JSON responses instead of HTML redirects
-  if (pathname.startsWith("/api/")) {
-    return supabaseResponse;
-  }
-
-  if (!user && !isPublicPath(pathname)) {
+  if (!isSignedIn && !isPublicPath(pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     return NextResponse.redirect(loginUrl);
   }
 
-  if (user && pathname === "/login") {
+  if (isSignedIn && pathname === "/login") {
     const homeUrl = request.nextUrl.clone();
     homeUrl.pathname = "/";
     return NextResponse.redirect(homeUrl);
@@ -73,7 +72,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Run on all application routes except Next.js static assets, PWA icons,
+     * Run on application pages only — exclude static assets, PWA icons,
      * favicon, and manifest.webmanifest so iOS Home Screen metadata loads cleanly.
      */
     "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|apple-touch-icon.png|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",

@@ -11,7 +11,7 @@ export const metadata = {
 async function UnauthorizedContent() {
   const auth = await getAuthorizedFamilyMember();
 
-  if (auth.status === "authorized") {
+  if (auth.status === "authorized" || auth.status === "unconfigured") {
     redirect("/");
   }
 

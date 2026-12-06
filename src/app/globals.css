@@ -78,6 +78,7 @@ input[type="date"] {
   min-width: 0;
   max-width: 100%;
   text-align: right;
+  line-height: normal;
 }
 
 input[type="date"]::-webkit-date-and-time-value {
@@ -86,7 +87,11 @@ input[type="date"]::-webkit-date-and-time-value {
 
 /* iPhone notch & home-bar safe area utilities for standalone PWA mode */
 .pt-safe {
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+}
+
+.header-safe-top {
+  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
 }
 
 .pb-safe {

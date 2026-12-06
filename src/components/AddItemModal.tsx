@@ -9,6 +9,7 @@ import {
   FileText,
   Gift,
   Loader2,
+  Paperclip,
   ReceiptText,
   Sparkles,
   Trash2,
@@ -17,6 +18,7 @@ import {
 import { prepareImageForScan } from "@/lib/image-resize";
 import type { ScannedVaultItem } from "@/lib/scan-schema";
 import {
+  CURRENCY_SYMBOLS,
   DOCUMENT_CATEGORIES,
   VAULT_TYPE_REGISTRY,
   type CurrencyCode,
@@ -55,6 +57,8 @@ export function AddItemModal({
   onAdd,
 }: AddItemModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const scanAbortRef = useRef<AbortController | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
 
   const [itemType, setItemType] = useState<VaultItemType>(defaultType);
   const [title, setTitle] = useState("");
@@ -67,6 +71,7 @@ export function AddItemModal({
   const [currency, setCurrency] = useState<CurrencyCode>("ILS");
   const [cardCode, setCardCode] = useState("");
   const [pinCode, setPinCode] = useState("");
+  const [redeemUrl, setRedeemUrl] = useState("");
   const [branch, setBranch] = useState("");
   const [receiptNumber, setReceiptNumber] = useState("");
 
@@ -76,7 +81,7 @@ export function AddItemModal({
   const [ownerName, setOwnerName] = useState("משפחתי");
   const [referenceNumber, setReferenceNumber] = useState("");
 
-  // Smart Image Scan state
+  // Smart Image Scan / File Attachment state
   const [scanStatus, setScanStatus] = useState<
     "idle" | "scanning" | "success" | "error"
   >("idle");
@@ -88,14 +93,30 @@ export function AddItemModal({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Lock background scroll while the sheet is open
+  // Lock background scroll, support Escape key, and abort in-flight scan on unmount
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !saving) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
     return () => {
       document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+      scanAbortRef.current?.abort();
     };
-  }, []);
+  }, [onClose, saving]);
+
+  const revokePreviewIfBlob = (url: string | null) => {
+    if (url && url.startsWith("blob:")) {
+      URL.revokeObjectURL(url);
+    }
+  };
 
   const applyScannedItem = (scanned: ScannedVaultItem) => {
     setItemType(scanned.itemType);
@@ -104,7 +125,10 @@ export function AddItemModal({
     setExpiresAt(scanned.expiresAt ?? "");
     setNotes(scanned.notes ?? "");
 
-    if (scanned.itemType === "gift_card" || scanned.itemType === "store_credit") {
+    if (
+      scanned.itemType === "gift_card" ||
+      scanned.itemType === "store_credit"
+    ) {
       setAmount(scanned.amount !== null ? String(scanned.amount) : "");
       setCurrency(scanned.currency);
       setCardCode(scanned.cardCode ?? "");
@@ -123,19 +147,49 @@ export function AddItemModal({
     }
   };
 
-  const handleImageSelected = async (
+  const handleFileSelected = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const selectedFile = e.target.files?.[0];
-    // Reset file input value so re-selecting the same photo still triggers onChange
     e.target.value = "";
     if (!selectedFile) return;
+
+    scanAbortRef.current?.abort();
+    revokePreviewIfBlob(previewUrlRef.current);
+    previewUrlRef.current = null;
+
+    // PDF attachment: attach directly without sending to image-only Gemini scan
+    if (selectedFile.type === "application/pdf") {
+      const pdfUrl = URL.createObjectURL(selectedFile);
+      previewUrlRef.current = pdfUrl;
+      setAttachedFile(selectedFile);
+      setAttachedImage({
+        id: `att-local-${Date.now()}`,
+        fileName: selectedFile.name,
+        mimeType: "application/pdf",
+        fileSizeBytes: selectedFile.size,
+        previewUrl: pdfUrl,
+      });
+      setItemType("document");
+      setScanStatus("success");
+      setScanMessage("קובץ ה-PDF צורף בהצלחה — מלא את הפרטים ושמור.");
+      return;
+    }
+
+    const controller = new AbortController();
+    scanAbortRef.current = controller;
 
     setScanStatus("scanning");
     setScanMessage("מכווץ ושולח את התמונה לניתוח חכם...");
 
     try {
       const { file, previewUrl } = await prepareImageForScan(selectedFile);
+      if (controller.signal.aborted) {
+        revokePreviewIfBlob(previewUrl);
+        return;
+      }
+
+      previewUrlRef.current = previewUrl;
       setAttachedFile(file);
       setAttachedImage({
         id: `att-local-${Date.now()}`,
@@ -151,6 +205,7 @@ export function AddItemModal({
       const response = await fetch("/api/scan", {
         method: "POST",
         body,
+        signal: controller.signal,
       });
 
       const payload = (await response.json().catch(() => ({}))) as {
@@ -172,7 +227,8 @@ export function AddItemModal({
       setScanMessage(
         `זיהינו ${VAULT_TYPE_REGISTRY[payload.item.itemType].labelSingular} ומילאנו את השדות — בדוק ושמור.`
       );
-    } catch {
+    } catch (err) {
+      if ((err as Error)?.name === "AbortError") return;
       setScanStatus("error");
       setScanMessage(
         "אירעה שגיאת תקשורת בזמן הסריקה. ניתן למלא את הפרטים ידנית."
@@ -180,7 +236,10 @@ export function AddItemModal({
     }
   };
 
-  const handleClearImage = () => {
+  const handleClearAttachment = () => {
+    scanAbortRef.current?.abort();
+    revokePreviewIfBlob(previewUrlRef.current);
+    previewUrlRef.current = null;
     setAttachedImage(null);
     setAttachedFile(null);
     setScanStatus("idle");
@@ -189,10 +248,35 @@ export function AddItemModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !merchantOrIssuer.trim() || saving) return;
+    if (saving) return;
+
+    if (!title.trim() || !merchantOrIssuer.trim()) {
+      setSaveError("יש למלא כותרת ושם חנות / גורם מנפיק.");
+      return;
+    }
+
+    const parsedAmount = Number(amount);
+    if (
+      (itemType === "gift_card" || itemType === "store_credit") &&
+      (!amount.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0)
+    ) {
+      setSaveError("יש להזין סכום חיובי עבור שובר או זיכוי.");
+      return;
+    }
 
     setSaving(true);
     setSaveError(null);
+
+    const safeAmount =
+      itemType === "gift_card" || itemType === "store_credit"
+        ? Number(parsedAmount.toFixed(2))
+        : 0;
+
+    const normalizedRedeemUrl = redeemUrl.trim()
+      ? /^https?:\/\//i.test(redeemUrl.trim())
+        ? redeemUrl.trim()
+        : `https://${redeemUrl.trim()}`
+      : undefined;
 
     const base = {
       id: `local-${Date.now()}`,
@@ -207,19 +291,18 @@ export function AddItemModal({
       createdAt: new Date().toISOString(),
     };
 
-    const parsedAmount = Math.max(0, Number(amount) || 0);
-
     const draftItem: VaultItem =
       itemType === "gift_card"
         ? {
             ...base,
             itemType: "gift_card",
             metadata: {
-              originalAmount: parsedAmount,
-              remainingBalance: parsedAmount,
+              originalAmount: safeAmount,
+              remainingBalance: safeAmount,
               currency,
               cardCode: cardCode.trim() || undefined,
               pinCode: pinCode.trim() || undefined,
+              redeemUrl: normalizedRedeemUrl,
             },
           }
         : itemType === "store_credit"
@@ -227,8 +310,8 @@ export function AddItemModal({
               ...base,
               itemType: "store_credit",
               metadata: {
-                originalAmount: parsedAmount,
-                remainingBalance: parsedAmount,
+                originalAmount: safeAmount,
+                remainingBalance: safeAmount,
                 currency,
                 cardCode: cardCode.trim() || undefined,
                 branch: branch.trim() || undefined,
@@ -259,10 +342,21 @@ export function AddItemModal({
     }
   };
 
+  const titlePlaceholder =
+    itemType === "document"
+      ? "למשל: פוליסת ביטוח רכב"
+      : itemType === "store_credit"
+        ? "למשל: זיכוי החלפת בגדים"
+        : "למשל: שובר מתנה BUYME";
+
+  const isAttachedPdf = attachedImage?.mimeType === "application/pdf";
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-ink/40 backdrop-blur-[2px] sm:items-center sm:p-4"
-      onClick={onClose}
+      onClick={() => {
+        if (!saving) onClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-item-title"
@@ -284,9 +378,10 @@ export function AddItemModal({
             <button
               id="close-add-modal"
               type="button"
+              disabled={saving}
               onClick={onClose}
               aria-label="סגור"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle text-ink-secondary hover:bg-hairline"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle text-ink-secondary hover:bg-hairline disabled:opacity-50"
             >
               <X className="h-4 w-4" />
             </button>
@@ -296,16 +391,17 @@ export function AddItemModal({
         {/* Vertically Scrollable Form (Horizontal Scroll Strictly Locked) */}
         <form
           onSubmit={handleSubmit}
+          noValidate
           className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-5 py-5"
         >
-          {/* Smart Scan from Photo / Screenshot */}
+          {/* Smart Scan from Photo / Screenshot / PDF Attach */}
           <div className="min-w-0 rounded-2xl border border-dashed border-brand/35 bg-brand-soft/45 p-3.5">
             <input
               ref={fileInputRef}
               id="smart-scan-file-input"
               type="file"
-              accept="image/*"
-              onChange={handleImageSelected}
+              accept="image/*,application/pdf"
+              onChange={handleFileSelected}
               className="hidden"
             />
 
@@ -327,23 +423,29 @@ export function AddItemModal({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 text-sm font-semibold text-brand">
                     <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                    <span>סריקה חכמה מתמונה או צילום מסך</span>
+                    <span>סריקה חכמה מתמונה או צירוף PDF</span>
                   </div>
                   <p className="mt-0.5 text-xs text-ink-secondary">
-                    העלה תמונה של שובר, זיכוי או מסמך — והפרטים ימולאו אוטומטית
+                    העלה תמונה של שובר/מסמך למילוי אוטומטי, או צרף קובץ PDF
                   </p>
                 </div>
               </button>
             ) : (
               <div className="space-y-2.5">
                 <div className="flex items-center gap-3">
-                  {attachedImage.previewUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={attachedImage.previewUrl}
-                      alt="תצוגה מקדימה של התמונה שנסרקה"
-                      className="h-12 w-12 shrink-0 rounded-xl border border-hairline object-cover"
-                    />
+                  {isAttachedPdf ? (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-brand">
+                      <Paperclip className="h-5 w-5" />
+                    </div>
+                  ) : (
+                    attachedImage.previewUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={attachedImage.previewUrl}
+                        alt="תצוגה מקדימה של הקובץ שצורף"
+                        className="h-12 w-12 shrink-0 rounded-xl border border-hairline object-cover"
+                      />
+                    )
                   )}
                   <div className="min-w-0 flex-1">
                     <div
@@ -353,25 +455,31 @@ export function AddItemModal({
                       {attachedImage.fileName}
                     </div>
                     <div className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
-                      {(attachedImage.fileSizeBytes / 1024).toFixed(0)} KB ·
-                      יצורף לפריט
+                      <span dir="ltr">
+                        {Math.max(
+                          1,
+                          Math.round(attachedImage.fileSizeBytes / 1024)
+                        )}{" "}
+                        KB
+                      </span>{" "}
+                      · יצורף לפריט
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <button
                       type="button"
-                      disabled={scanStatus === "scanning"}
+                      disabled={scanStatus === "scanning" || saving}
                       onClick={() => fileInputRef.current?.click()}
-                      className="rounded-lg bg-card px-2.5 py-1.5 text-xs font-medium text-brand border border-hairline hover:bg-brand-soft disabled:opacity-50"
+                      className="rounded-lg border border-hairline bg-card px-2.5 py-1.5 text-xs font-medium text-brand hover:bg-brand-soft disabled:opacity-50"
                     >
                       החלף
                     </button>
                     <button
                       type="button"
-                      aria-label="הסר תמונה"
-                      disabled={scanStatus === "scanning"}
-                      onClick={handleClearImage}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-card text-ink-muted border border-hairline hover:text-danger disabled:opacity-50"
+                      aria-label="הסר קובץ"
+                      disabled={scanStatus === "scanning" || saving}
+                      onClick={handleClearAttachment}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-card text-ink-muted hover:text-danger disabled:opacity-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -413,7 +521,10 @@ export function AddItemModal({
                     key={type}
                     id={`pick-type-${type}`}
                     type="button"
-                    onClick={() => setItemType(type)}
+                    onClick={() => {
+                      setItemType(type);
+                      if (saveError) setSaveError(null);
+                    }}
                     className={`flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border p-3 text-xs font-semibold transition-all ${
                       active
                         ? "border-brand bg-brand-soft text-brand shadow-xs"
@@ -446,12 +557,11 @@ export function AddItemModal({
                 type="text"
                 required
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder={
-                  itemType === "document"
-                    ? "למשל: פוליסת ביטוח רכב"
-                    : "למשל: שובר מתנה BUYME"
-                }
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  if (saveError) setSaveError(null);
+                }}
+                placeholder={titlePlaceholder}
                 className={FIELD_CLASS}
               />
             </div>
@@ -470,7 +580,10 @@ export function AddItemModal({
                 type="text"
                 required
                 value={merchantOrIssuer}
-                onChange={(e) => setMerchantOrIssuer(e.target.value)}
+                onChange={(e) => {
+                  setMerchantOrIssuer(e.target.value);
+                  if (saveError) setSaveError(null);
+                }}
                 placeholder={
                   itemType === "document"
                     ? "למשל: הפניקס / ביטוח ישיר"
@@ -489,20 +602,41 @@ export function AddItemModal({
                       htmlFor="input-amount"
                       className="mb-1.5 block text-xs font-semibold text-ink-secondary"
                     >
-                      סכום (₪) *
+                      סכום ({CURRENCY_SYMBOLS[currency]}) *
                     </label>
-                    <input
-                      id="input-amount"
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="0.01"
-                      required
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                      placeholder="300"
-                      className={FIELD_CLASS}
-                    />
+                    <div className="flex gap-2">
+                      <input
+                        id="input-amount"
+                        type="number"
+                        inputMode="decimal"
+                        min="0.01"
+                        step="0.01"
+                        required
+                        value={amount}
+                        onChange={(e) => {
+                          setAmount(e.target.value);
+                          if (saveError) setSaveError(null);
+                        }}
+                        placeholder="300"
+                        className={`${FIELD_CLASS} flex-1`}
+                      />
+                      <div className="relative w-22 shrink-0">
+                        <select
+                          id="input-currency"
+                          aria-label="מטבע"
+                          value={currency}
+                          onChange={(e) =>
+                            setCurrency(e.target.value as CurrencyCode)
+                          }
+                          className={`${FIELD_CLASS} pl-7 pr-2.5 text-center font-medium`}
+                        >
+                          <option value="ILS">₪ ILS</option>
+                          <option value="USD">$ USD</option>
+                          <option value="EUR">€ EUR</option>
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
+                      </div>
+                    </div>
                   </div>
                   <div className="min-w-0">
                     <label
@@ -576,6 +710,44 @@ export function AddItemModal({
                     </div>
                   )}
                 </div>
+
+                {itemType === "gift_card" ? (
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="input-redeem-url"
+                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
+                    >
+                      קישור לאתר המימוש (אופציונלי)
+                    </label>
+                    <input
+                      id="input-redeem-url"
+                      type="url"
+                      dir="ltr"
+                      value={redeemUrl}
+                      onChange={(e) => setRedeemUrl(e.target.value)}
+                      placeholder="https://buyme.co.il"
+                      className={MONO_FIELD_CLASS}
+                    />
+                  </div>
+                ) : (
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="input-receipt-number"
+                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
+                    >
+                      מספר קבלה / זיכוי
+                    </label>
+                    <input
+                      id="input-receipt-number"
+                      type="text"
+                      dir="ltr"
+                      value={receiptNumber}
+                      onChange={(e) => setReceiptNumber(e.target.value)}
+                      placeholder="IL-AZR-904821"
+                      className={MONO_FIELD_CLASS}
+                    />
+                  </div>
+                )}
               </>
             )}
 
@@ -684,7 +856,10 @@ export function AddItemModal({
           </div>
 
           {saveError && (
-            <div className="flex items-start gap-2 rounded-xl bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger">
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+            >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{saveError}</span>
             </div>

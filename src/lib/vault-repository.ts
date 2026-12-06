@@ -10,7 +10,7 @@ import type {
 } from "@/types/vault";
 
 export const VAULT_STORAGE_BUCKET = "vault-files";
-const SIGNED_URL_TTL_SECONDS = 60 * 30; // 30 minutes
+export const SIGNED_URL_TTL_SECONDS = 60 * 30; // 30 minutes
 
 export interface AttachmentDbRow {
   id: string;
@@ -38,7 +38,7 @@ export interface VaultItemDbRow {
 
 export function mapDbRowToVaultItem(
   row: VaultItemDbRow,
-  signedUrlByPath: Map<string, string>
+  signedUrlByPath?: Map<string, string>
 ): VaultItem {
   const attachments: VaultAttachment[] = (row.item_attachments ?? []).map(
     (att) => ({
@@ -46,7 +46,8 @@ export function mapDbRowToVaultItem(
       fileName: att.file_name,
       mimeType: att.mime_type,
       fileSizeBytes: Number(att.file_size_bytes) || 0,
-      previewUrl: signedUrlByPath.get(att.storage_path),
+      storagePath: att.storage_path,
+      previewUrl: signedUrlByPath?.get(att.storage_path),
     })
   );
 
@@ -64,11 +65,17 @@ export function mapDbRowToVaultItem(
   };
 
   const meta = (row.metadata ?? {}) as Record<string, unknown>;
+  const previousBalance =
+    typeof meta.previousBalance === "number" &&
+    Number.isFinite(meta.previousBalance)
+      ? meta.previousBalance
+      : undefined;
 
   if (row.item_type === "gift_card") {
     const giftMeta: GiftCardMetadata = {
       originalAmount: Number(meta.originalAmount) || 0,
       remainingBalance: Number(meta.remainingBalance) || 0,
+      previousBalance,
       currency:
         meta.currency === "USD" || meta.currency === "EUR"
           ? meta.currency
@@ -85,6 +92,7 @@ export function mapDbRowToVaultItem(
     const creditMeta: StoreCreditMetadata = {
       originalAmount: Number(meta.originalAmount) || 0,
       remainingBalance: Number(meta.remainingBalance) || 0,
+      previousBalance,
       currency:
         meta.currency === "USD" || meta.currency === "EUR"
           ? meta.currency
@@ -112,8 +120,12 @@ export function mapDbRowToVaultItem(
 }
 
 /**
- * Loads all family vault items from PostgreSQL (automatically scoped by RLS)
- * and generates short-lived Signed URLs for every attached file in Private Storage.
+ * Loads all family vault items from PostgreSQL (automatically scoped by RLS).
+ *
+ * Performance optimization: does NOT call `createSignedUrls()` during SSR
+ * because grid cards never render attachment images — Signed URLs are fetched
+ * lazily on demand when opening `ItemDetailSheet` (which also keeps them fresh
+ * even after an iOS PWA stays suspended for >30 minutes).
  */
 export async function listVaultItems(): Promise<VaultItem[]> {
   const supabase = await createSupabaseServerClient();
@@ -147,28 +159,11 @@ export async function listVaultItems(): Promise<VaultItem[]> {
 
   if (error || !data) {
     console.error("[vault-repository] Failed to load vault_items:", error);
-    return [];
+    throw new Error("לא הצלחנו לטעון את פריטי הכספת ממסד הנתונים.");
   }
 
   const rows = data as unknown as VaultItemDbRow[];
-  const allPaths = rows.flatMap((row) =>
-    (row.item_attachments ?? []).map((att) => att.storage_path)
-  );
-
-  const signedUrlByPath = new Map<string, string>();
-  if (allPaths.length > 0) {
-    const { data: signedData } = await supabase.storage
-      .from(VAULT_STORAGE_BUCKET)
-      .createSignedUrls(allPaths, SIGNED_URL_TTL_SECONDS);
-
-    for (const entry of signedData ?? []) {
-      if (entry.path && entry.signedUrl) {
-        signedUrlByPath.set(entry.path, entry.signedUrl);
-      }
-    }
-  }
-
-  return rows.map((row) => mapDbRowToVaultItem(row, signedUrlByPath));
+  return rows.map((row) => mapDbRowToVaultItem(row));
 }
 
 export async function listFamilyMembers(): Promise<FamilyMember[]> {
