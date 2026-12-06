@@ -25,6 +25,7 @@ import {
   deductBalanceAction,
   deleteAttachmentAction,
   deleteVaultItemAction,
+  setBalanceAction,
   toggleUsedAction,
   updateVaultItemAction,
 } from "@/app/actions/vault";
@@ -39,6 +40,7 @@ import { VaultItemCard } from "@/components/VaultItemCard";
 import type { FamilyMember } from "@/lib/auth";
 import {
   DOCUMENT_CATEGORIES,
+  appendBalanceHistory,
   formatMoney,
   getDaysUntilExpiry,
   getLocalTodayIso,
@@ -287,15 +289,19 @@ export function VaultWorkspace({
     }
   };
 
+  const actorName = currentMember?.displayName ?? "מתן";
+
   /**
    * Optimistic UI for balance deduction: updates UI in 0ms for instant feel,
    * syncs to Supabase in background, and rolls back cleanly if server fails.
    */
   const handleDeductBalance = async (
     id: string,
-    amountSpent: number
+    amountSpent: number,
+    note?: string
   ): Promise<{ error?: string } | void> => {
     const previousItems = items;
+    const nowIso = new Date().toISOString();
 
     setItems((prev) =>
       prev.map((item) => {
@@ -306,12 +312,24 @@ export function VaultWorkspace({
           Number((currentBalance - amountSpent).toFixed(2))
         );
         const nextStatus = nextBalance === 0 ? "used" : item.status;
+        const nextHistory = appendBalanceHistory(item.metadata.balanceHistory, {
+          id: `bh-local-${Date.now()}`,
+          timestamp: nowIso,
+          type: "deduct",
+          previousBalance: currentBalance,
+          newBalance: nextBalance,
+          delta: Number((nextBalance - currentBalance).toFixed(2)),
+          note: note?.trim() || undefined,
+          actorName,
+        });
         return {
           ...item,
           status: nextStatus,
           metadata: {
             ...item.metadata,
             remainingBalance: nextBalance,
+            lastBalanceCheckAt: nowIso,
+            balanceHistory: nextHistory,
             ...(nextStatus === "used"
               ? { previousBalance: currentBalance }
               : {}),
@@ -325,7 +343,7 @@ export function VaultWorkspace({
       return;
     }
 
-    const res = await deductBalanceAction(id, amountSpent);
+    const res = await deductBalanceAction(id, amountSpent, note);
     if (res.error) {
       setItems(previousItems);
       showToast(res.error);
@@ -342,11 +360,104 @@ export function VaultWorkspace({
             ...item.metadata,
             remainingBalance:
               res.remainingBalance ?? item.metadata.remainingBalance,
+            balanceHistory: res.balanceHistory ?? item.metadata.balanceHistory,
+            lastBalanceCheckAt:
+              res.lastBalanceCheckAt ?? item.metadata.lastBalanceCheckAt,
           },
         };
       })
     );
     showToast("היתרה עודכנה ונשמרה בענן");
+  };
+
+  /**
+   * Optimistic UI for direct balance update or AI SMS/screenshot balance sync.
+   */
+  const handleSetBalance = async (
+    id: string,
+    newBalance: number,
+    options?: { note?: string; source?: "set" | "ai_sync" }
+  ): Promise<{ error?: string } | void> => {
+    const previousItems = items;
+    const nowIso = new Date().toISOString();
+    const safeBalance = Number(Math.max(0, newBalance).toFixed(2));
+    const entryType = options?.source === "ai_sync" ? "ai_sync" : "set";
+
+    setItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== id || !isBalanceItem(item)) return item;
+        const currentBalance = item.metadata.remainingBalance;
+        const nextOriginal = Number(
+          Math.max(item.metadata.originalAmount, safeBalance).toFixed(2)
+        );
+        const nextStatus = safeBalance === 0 ? "used" : "active";
+        const nextHistory = appendBalanceHistory(item.metadata.balanceHistory, {
+          id: `bh-local-${Date.now()}`,
+          timestamp: nowIso,
+          type: entryType,
+          previousBalance: currentBalance,
+          newBalance: safeBalance,
+          delta: Number((safeBalance - currentBalance).toFixed(2)),
+          note: options?.note?.trim() || undefined,
+          actorName,
+        });
+        return {
+          ...item,
+          status: nextStatus,
+          metadata: {
+            ...item.metadata,
+            originalAmount: nextOriginal,
+            remainingBalance: safeBalance,
+            previousBalance:
+              nextStatus === "used" && currentBalance > 0
+                ? currentBalance
+                : undefined,
+            lastBalanceCheckAt: nowIso,
+            balanceHistory: nextHistory,
+          },
+        };
+      })
+    );
+
+    if (!isLiveMode) {
+      showToast(
+        entryType === "ai_sync"
+          ? "היתרה סונכרנה בהצלחה"
+          : "היתרה עודכנה בהצלחה"
+      );
+      return;
+    }
+
+    const res = await setBalanceAction(id, safeBalance, options);
+    if (res.error) {
+      setItems(previousItems);
+      showToast(res.error);
+      return { error: res.error };
+    }
+
+    setItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== id || !isBalanceItem(item)) return item;
+        return {
+          ...item,
+          status: res.status ?? item.status,
+          metadata: {
+            ...item.metadata,
+            originalAmount: res.originalAmount ?? item.metadata.originalAmount,
+            remainingBalance:
+              res.remainingBalance ?? item.metadata.remainingBalance,
+            balanceHistory: res.balanceHistory ?? item.metadata.balanceHistory,
+            lastBalanceCheckAt:
+              res.lastBalanceCheckAt ?? item.metadata.lastBalanceCheckAt,
+          },
+        };
+      })
+    );
+    showToast(
+      entryType === "ai_sync"
+        ? "היתרה סונכרנה ונשמרה בענן"
+        : "היתרה עודכנה ונשמרה בענן"
+    );
   };
 
   /**
@@ -357,6 +468,7 @@ export function VaultWorkspace({
     id: string
   ): Promise<{ error?: string } | void> => {
     const previousItems = items;
+    const nowIso = new Date().toISOString();
 
     setItems((prev) =>
       prev.map((item) => {
@@ -374,12 +486,24 @@ export function VaultWorkspace({
             ? currentBalance
             : restoredBalance;
 
+        const nextHistory = appendBalanceHistory(item.metadata.balanceHistory, {
+          id: `bh-local-${Date.now()}`,
+          timestamp: nowIso,
+          type: nextUsed ? "mark_used" : "reactivate",
+          previousBalance: currentBalance,
+          newBalance: nextBalance,
+          delta: Number((nextBalance - currentBalance).toFixed(2)),
+          actorName,
+        });
+
         return {
           ...item,
           status: nextUsed ? "used" : "active",
           metadata: {
             ...item.metadata,
             remainingBalance: nextBalance,
+            lastBalanceCheckAt: nowIso,
+            balanceHistory: nextHistory,
             previousBalance: nextUsed
               ? currentBalance > 0
                 ? currentBalance
@@ -413,6 +537,9 @@ export function VaultWorkspace({
             remainingBalance:
               res.remainingBalance ?? item.metadata.remainingBalance,
             previousBalance: res.previousBalance,
+            balanceHistory: res.balanceHistory ?? item.metadata.balanceHistory,
+            lastBalanceCheckAt:
+              res.lastBalanceCheckAt ?? item.metadata.lastBalanceCheckAt,
           },
         };
       })
@@ -1112,10 +1239,12 @@ export function VaultWorkspace({
           onEdit={(item) => setEditingItem(item)}
           onCopyCode={handleCopyCode}
           onDeductBalance={handleDeductBalance}
+          onSetBalance={handleSetBalance}
           onToggleUsed={handleToggleUsed}
           onDelete={handleDelete}
           onAddAttachments={handleAddAttachments}
           onDeleteAttachment={handleDeleteAttachment}
+          onNotify={showToast}
         />
       )}
 

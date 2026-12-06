@@ -12,7 +12,9 @@ import {
 } from "@/lib/vault-repository";
 import {
   DOCUMENT_CATEGORIES,
+  appendBalanceHistory,
   isSafeHttpUrl,
+  type BalanceHistoryEntry,
   type VaultAttachment,
   type VaultItem,
 } from "@/types/vault";
@@ -380,9 +382,41 @@ export async function updateVaultItemAction(
   }
 
   const itemType = existing.item_type as "gift_card" | "store_credit" | "document";
+  const existingMeta = (existing.metadata ?? {}) as Record<string, unknown>;
+  const prevBalance = Number(existingMeta.remainingBalance) || 0;
+  const existingHistory = Array.isArray(existingMeta.balanceHistory)
+    ? (existingMeta.balanceHistory as BalanceHistoryEntry[])
+    : undefined;
+  const existingLastCheck =
+    typeof existingMeta.lastBalanceCheckAt === "string"
+      ? existingMeta.lastBalanceCheckAt
+      : undefined;
+  const existingCheckUrl =
+    typeof existingMeta.balanceCheckUrl === "string"
+      ? existingMeta.balanceCheckUrl
+      : undefined;
+
   const effectiveRemaining =
     input.remainingBalance !== undefined ? input.remainingBalance : input.amount;
   const effectiveOriginal = Math.max(input.amount, effectiveRemaining);
+
+  const nowIso = new Date().toISOString();
+  const balanceChanged =
+    itemType !== "document" &&
+    Math.abs(effectiveRemaining - prevBalance) > 0.001;
+  const nextHistory = balanceChanged
+    ? appendBalanceHistory(existingHistory, {
+        id: crypto.randomUUID(),
+        timestamp: nowIso,
+        type: "set",
+        previousBalance: prevBalance,
+        newBalance: effectiveRemaining,
+        delta: Number((effectiveRemaining - prevBalance).toFixed(2)),
+        note: "עדכון בעריכת הפריט",
+        actorName: auth.member.displayName,
+      })
+    : existingHistory;
+  const nextLastCheck = balanceChanged ? nowIso : existingLastCheck;
 
   const nextStatus =
     itemType === "document"
@@ -400,6 +434,9 @@ export async function updateVaultItemAction(
           ...(input.cardCode ? { cardCode: input.cardCode } : {}),
           ...(input.pinCode ? { pinCode: input.pinCode } : {}),
           ...(input.redeemUrl ? { redeemUrl: input.redeemUrl } : {}),
+          ...(existingCheckUrl ? { balanceCheckUrl: existingCheckUrl } : {}),
+          ...(nextLastCheck ? { lastBalanceCheckAt: nextLastCheck } : {}),
+          ...(nextHistory ? { balanceHistory: nextHistory } : {}),
         }
       : itemType === "store_credit"
         ? {
@@ -411,6 +448,8 @@ export async function updateVaultItemAction(
             ...(input.receiptNumber
               ? { receiptNumber: input.receiptNumber }
               : {}),
+            ...(nextLastCheck ? { lastBalanceCheckAt: nextLastCheck } : {}),
+            ...(nextHistory ? { balanceHistory: nextHistory } : {}),
           }
         : {
             documentCategory: input.documentCategory,
@@ -642,10 +681,13 @@ export async function getItemSignedUrlsAction(
 
 export async function deductBalanceAction(
   itemId: string,
-  amountSpent: number
+  amountSpent: number,
+  note?: string
 ): Promise<{
   remainingBalance?: number;
   status?: "active" | "used";
+  balanceHistory?: BalanceHistoryEntry[];
+  lastBalanceCheckAt?: string;
   error?: string;
 }> {
   const auth = await getAuthorizedFamilyMember();
@@ -687,6 +729,21 @@ export async function deductBalanceAction(
     Number((currentBalance - amountSpent).toFixed(2))
   );
   const nextStatus: "active" | "used" = nextBalance === 0 ? "used" : "active";
+  const nowIso = new Date().toISOString();
+  const existingHistory = Array.isArray(meta.balanceHistory)
+    ? (meta.balanceHistory as BalanceHistoryEntry[])
+    : undefined;
+  const cleanNote = note?.trim().slice(0, 120) || undefined;
+  const nextHistory = appendBalanceHistory(existingHistory, {
+    id: crypto.randomUUID(),
+    timestamp: nowIso,
+    type: "deduct",
+    previousBalance: currentBalance,
+    newBalance: nextBalance,
+    delta: Number((nextBalance - currentBalance).toFixed(2)),
+    note: cleanNote,
+    actorName: auth.member.displayName,
+  });
 
   const { data: updatedRows, error: updateError } = await supabase
     .from("vault_items")
@@ -695,6 +752,8 @@ export async function deductBalanceAction(
       metadata: {
         ...meta,
         remainingBalance: nextBalance,
+        lastBalanceCheckAt: nowIso,
+        balanceHistory: nextHistory,
         ...(nextStatus === "used" ? { previousBalance: currentBalance } : {}),
       },
     })
@@ -711,13 +770,126 @@ export async function deductBalanceAction(
     return { error: "הפריט עודכן במקביל ממכשיר אחר. רענן ונסה שוב." };
   }
 
-  return { remainingBalance: nextBalance, status: nextStatus };
+  return {
+    remainingBalance: nextBalance,
+    status: nextStatus,
+    balanceHistory: nextHistory,
+    lastBalanceCheckAt: nowIso,
+  };
+}
+
+export async function setBalanceAction(
+  itemId: string,
+  newBalance: number,
+  options?: { note?: string; source?: "set" | "ai_sync" }
+): Promise<{
+  remainingBalance?: number;
+  originalAmount?: number;
+  status?: "active" | "used";
+  balanceHistory?: BalanceHistoryEntry[];
+  lastBalanceCheckAt?: string;
+  error?: string;
+}> {
+  const auth = await getAuthorizedFamilyMember();
+  if (auth.status !== "authorized") {
+    return { error: "אין הרשאה לבצע פעולה זו." };
+  }
+
+  if (!uuidSchema.safeParse(itemId).success) {
+    return { error: "מזהה פריט לא תקין." };
+  }
+
+  if (!Number.isFinite(newBalance) || newBalance < 0) {
+    return { error: "יש להזין יתרה תקינה (0 ומעלה)." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data: existing, error: fetchError } = await supabase
+    .from("vault_items")
+    .select("id, item_type, status, metadata, updated_at")
+    .eq("id", itemId)
+    .single();
+
+  if (fetchError || !existing) {
+    return { error: "הפריט לא נמצא." };
+  }
+
+  if (existing.item_type === "document") {
+    return { error: "לא ניתן לעדכן יתרה עבור מסמך." };
+  }
+
+  const meta = (existing.metadata ?? {}) as Record<string, unknown>;
+  const currentBalance = Number(meta.remainingBalance) || 0;
+  const currentOriginal = Number(meta.originalAmount) || 0;
+  const safeBalance = Number(Math.max(0, newBalance).toFixed(2));
+  const nextOriginal = Number(
+    Math.max(currentOriginal, safeBalance).toFixed(2)
+  );
+  const nextStatus: "active" | "used" = safeBalance === 0 ? "used" : "active";
+  const nowIso = new Date().toISOString();
+
+  const existingHistory = Array.isArray(meta.balanceHistory)
+    ? (meta.balanceHistory as BalanceHistoryEntry[])
+    : undefined;
+  const cleanNote = options?.note?.trim().slice(0, 120) || undefined;
+  const nextHistory = appendBalanceHistory(existingHistory, {
+    id: crypto.randomUUID(),
+    timestamp: nowIso,
+    type: options?.source === "ai_sync" ? "ai_sync" : "set",
+    previousBalance: currentBalance,
+    newBalance: safeBalance,
+    delta: Number((safeBalance - currentBalance).toFixed(2)),
+    note: cleanNote,
+    actorName: auth.member.displayName,
+  });
+
+  const nextMeta: Record<string, unknown> = {
+    ...meta,
+    originalAmount: nextOriginal,
+    remainingBalance: safeBalance,
+    lastBalanceCheckAt: nowIso,
+    balanceHistory: nextHistory,
+  };
+  if (nextStatus === "used" && currentBalance > 0) {
+    nextMeta.previousBalance = currentBalance;
+  } else if (nextStatus === "active") {
+    delete nextMeta.previousBalance;
+  }
+
+  const { data: updatedRows, error: updateError } = await supabase
+    .from("vault_items")
+    .update({
+      status: nextStatus,
+      metadata: nextMeta,
+    })
+    .eq("id", itemId)
+    .eq("updated_at", existing.updated_at)
+    .select("id");
+
+  if (updateError) {
+    console.error("[setBalanceAction] Update failed:", updateError);
+    return { error: "עדכון היתרה נכשל." };
+  }
+
+  if (!updatedRows || updatedRows.length === 0) {
+    return { error: "הפריט עודכן במקביל ממכשיר אחר. רענן ונסה שוב." };
+  }
+
+  return {
+    remainingBalance: safeBalance,
+    originalAmount: nextOriginal,
+    status: nextStatus,
+    balanceHistory: nextHistory,
+    lastBalanceCheckAt: nowIso,
+  };
 }
 
 export async function toggleUsedAction(itemId: string): Promise<{
   remainingBalance?: number;
   previousBalance?: number;
   status?: "active" | "used";
+  balanceHistory?: BalanceHistoryEntry[];
+  lastBalanceCheckAt?: string;
   error?: string;
 }> {
   const auth = await getAuthorizedFamilyMember();
@@ -765,9 +937,25 @@ export async function toggleUsedAction(itemId: string): Promise<{
       : savedPrevious
     : undefined;
 
+  const nowIso = new Date().toISOString();
+  const existingHistory = Array.isArray(meta.balanceHistory)
+    ? (meta.balanceHistory as BalanceHistoryEntry[])
+    : undefined;
+  const nextHistory = appendBalanceHistory(existingHistory, {
+    id: crypto.randomUUID(),
+    timestamp: nowIso,
+    type: nextUsed ? "mark_used" : "reactivate",
+    previousBalance: currentBalance,
+    newBalance: nextBalance,
+    delta: Number((nextBalance - currentBalance).toFixed(2)),
+    actorName: auth.member.displayName,
+  });
+
   const nextMeta: Record<string, unknown> = {
     ...meta,
     remainingBalance: nextBalance,
+    lastBalanceCheckAt: nowIso,
+    balanceHistory: nextHistory,
   };
   if (nextPreviousBalance !== undefined) {
     nextMeta.previousBalance = nextPreviousBalance;
@@ -798,6 +986,8 @@ export async function toggleUsedAction(itemId: string): Promise<{
     remainingBalance: nextBalance,
     previousBalance: nextPreviousBalance,
     status: nextStatus,
+    balanceHistory: nextHistory,
+    lastBalanceCheckAt: nowIso,
   };
 }
 

@@ -282,4 +282,60 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await page.locator('button[aria-label="הסר קובץ receipt.pdf"]').click();
     await expect(page.getByRole("dialog")).toContainText("קבצים מצורפים (2)");
   });
+
+  test("Phase 3B: Smart Balance Suite — brand check preset, direct set balance, AI SMS sync, and usage history", async ({
+    page,
+  }) => {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+
+    // Open BUYME gift card -> verify one-tap brand preset button & initial history
+    await page.locator("#vault-card-demo-buyme-1").click();
+    await expect(page.locator("#check-balance-online-button")).toContainText(
+      "העתק קוד ובדוק יתרה ב-BUYME"
+    );
+    await expect(page.locator("#balance-history-toggle")).toContainText(
+      "היסטוריית שימוש ויתרה (1)"
+    );
+
+    // 1. Direct Set Balance tab: set balance to 215.5 with note
+    await page.locator("#balance-tab-set").click();
+    await page.locator("#set-balance-input").fill("215.5");
+    await page.locator("#set-balance-note").fill("בדיקה באתר BUYME");
+    await page.locator("#set-balance-submit").click();
+
+    await expect(page.getByRole("dialog")).toContainText("215.5");
+    await expect(page.locator("#balance-history-toggle")).toContainText(
+      "היסטוריית שימוש ויתרה (2)"
+    );
+    await expect(page.locator("#balance-history-list")).toContainText(
+      "בדיקה באתר BUYME"
+    );
+
+    // 2. AI Sync tab: paste Hebrew SMS with BOTH spend & remaining balance -> prefers remaining balance (130)
+    await page.locator("#balance-tab-ai").click();
+    await page
+      .locator("#ai-sync-text")
+      .fill("שלום, בוצעה רכישה על סך ₪85.50 ב-BUYME. יתרתך המעודכנת היא 130 ש״ח");
+    await page.locator("#ai-sync-analyze").click();
+
+    await expect(page.locator("#ai-sync-preview")).toBeVisible();
+    await expect(page.locator("#ai-sync-preview")).toContainText("130");
+
+    await page.locator("#ai-sync-apply").click();
+    await expect(page.locator("#ai-sync-preview")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toContainText("₪\u2009130");
+    await expect(page.locator("#balance-history-toggle")).toContainText(
+      "היסטוריית שימוש ויתרה (3)"
+    );
+    await expect(page.locator("#balance-history-list")).toContainText(
+      "סנכרון חכם AI"
+    );
+
+    // 3. Verify Dream Card / FOX brand preset detection too
+    await page.keyboard.press("Escape");
+    await page.locator("#vault-card-demo-fox-2").click();
+    await expect(page.locator("#check-balance-online-button")).toContainText(
+      "העתק קוד ובדוק יתרה ב-Dream Card / FOX"
+    );
+  });
 });

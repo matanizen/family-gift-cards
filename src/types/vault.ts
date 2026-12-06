@@ -28,6 +28,27 @@ export interface VaultAttachment {
   previewUrl?: string;
 }
 
+export type BalanceHistoryActionType =
+  | "deduct"
+  | "set"
+  | "mark_used"
+  | "reactivate"
+  | "ai_sync";
+
+export interface BalanceHistoryEntry {
+  id: string;
+  timestamp: string;
+  type: BalanceHistoryActionType;
+  previousBalance: number;
+  newBalance: number;
+  /** Signed change: negative for spending, positive for reactivation/top-up */
+  delta: number;
+  note?: string;
+  actorName?: string;
+}
+
+export const MAX_BALANCE_HISTORY_ENTRIES = 25;
+
 export interface GiftCardMetadata {
   originalAmount: number;
   remainingBalance: number;
@@ -37,6 +58,9 @@ export interface GiftCardMetadata {
   cardCode?: string;
   pinCode?: string;
   redeemUrl?: string;
+  balanceCheckUrl?: string;
+  lastBalanceCheckAt?: string;
+  balanceHistory?: BalanceHistoryEntry[];
 }
 
 export interface StoreCreditMetadata {
@@ -47,6 +71,8 @@ export interface StoreCreditMetadata {
   receiptNumber?: string;
   branch?: string;
   cardCode?: string;
+  lastBalanceCheckAt?: string;
+  balanceHistory?: BalanceHistoryEntry[];
 }
 
 export type DocumentCategory =
@@ -211,4 +237,22 @@ export function formatHebrewDate(isoDate: string): string {
     month: "short",
     year: "numeric",
   }).format(new Date(year, month - 1, day));
+}
+
+export function formatHebrewDateTime(isoTimestamp: string): string {
+  const parsed = new Date(isoTimestamp);
+  if (Number.isNaN(parsed.getTime())) return isoTimestamp;
+  return new Intl.DateTimeFormat("he-IL", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(parsed);
+}
+
+export function appendBalanceHistory(
+  existing: BalanceHistoryEntry[] | undefined,
+  entry: BalanceHistoryEntry
+): BalanceHistoryEntry[] {
+  return [entry, ...(existing ?? [])].slice(0, MAX_BALANCE_HISTORY_ENTRIES);
 }
