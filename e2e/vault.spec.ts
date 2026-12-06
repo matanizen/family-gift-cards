@@ -489,4 +489,54 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await expect(page.getByRole("dialog")).toContainText("PC-554433");
     await expect(page.getByRole("dialog")).toContainText("travel-policy.pdf");
   });
+
+  test("Phase 3C: Expiry Reminders modal, single & batch .ics Apple Calendar export, and Cron 401 protection", async ({
+    page,
+    request,
+  }) => {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+
+    // 1. Open Expiry Reminders modal via sidebar button & verify grouped expirations
+    await page.locator("#desktop-expiry-reminders-button").click();
+    const modal = page.locator("#expiry-reminders-modal");
+    await expect(modal).toBeVisible();
+    await expect(modal).toContainText("BUYME ALL — מתנת חג");
+
+    // 2. Batch export .ics file and validate RFC 5545 structure + 2 VALARMs
+    const [batchDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.locator("#export-all-calendar-button").click(),
+    ]);
+    expect(batchDownload.suggestedFilename()).toBe(
+      "family-vault-expirations.ics"
+    );
+    const batchStream = await batchDownload.createReadStream();
+    let batchContent = "";
+    if (batchStream) {
+      for await (const chunk of batchStream) {
+        batchContent += chunk.toString("utf-8");
+      }
+    }
+    expect(batchContent).toContain("BEGIN:VCALENDAR");
+    expect(batchContent).toContain("BEGIN:VALARM");
+    expect(batchContent).toContain("TRIGGER:-P13DT15H");
+    expect(batchContent).toContain("TRIGGER:-P2DT15H");
+    expect(batchContent).toContain("BUYME ALL");
+
+    // 3. Clicking an item in Expiry Reminders modal navigates to ItemDetailSheet
+    await modal.getByText("BUYME ALL — מתנת חג").click();
+    await expect(modal).toHaveCount(0);
+    await expect(page.locator("#add-calendar-reminder-button")).toBeVisible();
+
+    // 4. Single-item .ics export from ItemDetailSheet
+    const [singleDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.locator("#add-calendar-reminder-button").click(),
+    ]);
+    expect(singleDownload.suggestedFilename()).toMatch(/\.ics$/);
+
+    // 5. Cron endpoint rejects unauthenticated calls with HTTP 401
+    const cronRes = await request.get("/api/cron/expiry-reminders");
+    expect(cronRes.status()).toBe(401);
+  });
 });

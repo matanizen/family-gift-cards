@@ -10,6 +10,7 @@ import {
 import Image from "next/image";
 import {
   AlertTriangle,
+  Bell,
   FileText,
   Gift,
   Home,
@@ -33,6 +34,7 @@ import {
   AddItemModal,
   type SaveVaultItemPayload,
 } from "@/components/AddItemModal";
+import { ExpiryRemindersModal } from "@/components/ExpiryRemindersModal";
 import { FamilyMembersModal } from "@/components/FamilyMembersModal";
 import { ItemDetailSheet } from "@/components/ItemDetailSheet";
 import { SignOutButton } from "@/components/SignOutButton";
@@ -127,6 +129,7 @@ export function VaultWorkspace({
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<VaultItem | null>(null);
+  const [isExpiryOpen, setIsExpiryOpen] = useState(false);
   const [isMembersOpen, setIsMembersOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -933,6 +936,24 @@ export function VaultWorkspace({
               );
             })}
 
+            <button
+              id="desktop-expiry-reminders-button"
+              type="button"
+              onClick={() => setIsExpiryOpen(true)}
+              className="flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+            >
+              <span className="flex items-center gap-3">
+                <Bell className="h-4.5 w-4.5" />
+                <span>תזכורות תפוגה</span>
+              </span>
+              {summary.expiringSoon.length + summary.expiredActive.length >
+                0 && (
+                <span className="rounded-full bg-gold-soft px-2 py-0.5 text-[11px] font-bold text-gold tabular-nums">
+                  {summary.expiringSoon.length + summary.expiredActive.length}
+                </span>
+              )}
+            </button>
+
             {isLiveMode && isAdmin && (
               <button
                 id="desktop-family-members-button"
@@ -1009,23 +1030,39 @@ export function VaultWorkspace({
                 </div>
               </div>
 
-              {/* Mobile Admin & Sign-out compact actions */}
-              {isLiveMode && (
-                <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
-                  {isAdmin && (
-                    <button
-                      id="mobile-family-members-button"
-                      type="button"
-                      onClick={() => setIsMembersOpen(true)}
-                      aria-label="ניהול חברי משפחה"
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink-secondary hover:text-brand"
-                    >
-                      <Users className="h-4.5 w-4.5" />
-                    </button>
+              {/* Mobile Compact Action Cluster (Reminders + Admin + Sign-out) */}
+              <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+                <button
+                  id="mobile-expiry-reminders-button"
+                  type="button"
+                  onClick={() => setIsExpiryOpen(true)}
+                  aria-label="תזכורות תפוגה"
+                  className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink-secondary hover:text-brand"
+                >
+                  <Bell className="h-4.5 w-4.5" />
+                  {summary.expiringSoon.length + summary.expiredActive.length >
+                    0 && (
+                    <span className="absolute -top-1 -left-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-white tabular-nums">
+                      {summary.expiringSoon.length +
+                        summary.expiredActive.length}
+                    </span>
                   )}
+                </button>
+                {isLiveMode && isAdmin && (
+                  <button
+                    id="mobile-family-members-button"
+                    type="button"
+                    onClick={() => setIsMembersOpen(true)}
+                    aria-label="ניהול חברי משפחה"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink-secondary hover:text-brand"
+                  >
+                    <Users className="h-4.5 w-4.5" />
+                  </button>
+                )}
+                {isLiveMode && (
                   <SignOutButton id="mobile-sign-out-button" iconOnly />
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
             {/* Global Search Bar (Full width on mobile, right-sized on desktop) */}
@@ -1106,11 +1143,7 @@ export function VaultWorkspace({
                 <button
                   id="expiring-soon-banner"
                   type="button"
-                  onClick={() =>
-                    setSelectedItemId(
-                      (summary.expiringSoon[0] ?? summary.expiredActive[0]).id
-                    )
-                  }
+                  onClick={() => setIsExpiryOpen(true)}
                   className="mt-5 flex w-full items-center justify-between gap-3 rounded-2xl bg-white/12 px-4 py-3 text-right text-xs transition-colors hover:bg-white/18"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -1124,7 +1157,7 @@ export function VaultWorkspace({
                     </span>
                   </div>
                   <span className="shrink-0 font-semibold text-[#F3C87D]">
-                    לפרטים
+                    לתזכורות
                   </span>
                 </button>
               )}
@@ -1321,6 +1354,18 @@ export function VaultWorkspace({
             setEditingItem(null);
           }}
           onSave={handleSaveItem}
+        />
+      )}
+
+      {isExpiryOpen && (
+        <ExpiryRemindersModal
+          items={items}
+          todayIso={todayIso}
+          isLiveMode={isLiveMode}
+          isAdmin={isAdmin}
+          onClose={() => setIsExpiryOpen(false)}
+          onSelectItem={(itemId) => setSelectedItemId(itemId)}
+          onNotify={showToast}
         />
       )}
 
