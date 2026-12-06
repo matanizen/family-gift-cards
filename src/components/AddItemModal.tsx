@@ -17,7 +17,6 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { matchBrandPreset } from "@/lib/brand-presets";
 import { prepareImageForScan } from "@/lib/image-resize";
 import type { ScannedVaultItem } from "@/lib/scan-schema";
 import {
@@ -849,20 +848,6 @@ export function AddItemModal({
                 }
                 className={FIELD_CLASS}
               />
-              {itemType !== "document" &&
-                (() => {
-                  const matched = matchBrandPreset(merchantOrIssuer, title);
-                  if (!matched) return null;
-                  return (
-                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-brand">
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                      <span>
-                        זוהה מותג: {matched.displayName} — כפתור בדיקת יתרה
-                        מהירה יופעל אוטומטית
-                      </span>
-                    </p>
-                  );
-                })()}
             </div>
 
             {/* Balance-specific fields */}

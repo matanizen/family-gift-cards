@@ -21,12 +21,12 @@ import {
   parseBalanceTextLocally,
   type BalanceSyncSuggestion,
 } from "@/lib/balance-sync";
-import { resolveBalanceCheckLink } from "@/lib/brand-presets";
 import { prepareImageForScan } from "@/lib/image-resize";
 import {
   CURRENCY_SYMBOLS,
   formatHebrewDateTime,
   formatMoney,
+  isSafeHttpUrl,
   type BalanceHistoryActionType,
   type BalanceVaultItem,
 } from "@/types/vault";
@@ -105,32 +105,26 @@ export function SmartBalancePanel({
       ? Math.min(100, Math.round((remainingBalance / originalAmount) * 100))
       : 0;
 
-  const balanceCheckLink = resolveBalanceCheckLink({
-    merchantOrIssuer: item.merchantOrIssuer,
-    title: item.title,
-    balanceCheckUrl:
-      item.itemType === "gift_card"
-        ? item.metadata.balanceCheckUrl
-        : undefined,
-    redeemUrl:
-      item.itemType === "gift_card" ? item.metadata.redeemUrl : undefined,
-  });
+  const redeemWebsiteUrl =
+    item.itemType === "gift_card" && isSafeHttpUrl(item.metadata.redeemUrl)
+      ? item.metadata.redeemUrl
+      : null;
 
   const cardCode = item.metadata.cardCode;
   const anyLocalBusy =
     isSubmittingDeduct || isSubmittingSet || aiAnalyzing || aiApplying;
 
   const handleOneTapCheckBalance = async () => {
-    if (!balanceCheckLink) return;
+    if (!redeemWebsiteUrl) return;
     if (cardCode) {
       try {
         await navigator.clipboard.writeText(cardCode);
-        onNotify(`הקוד הועתק — פותח את ${balanceCheckLink.brandName}`);
+        onNotify(`הקוד הועתק — פותח את אתר ${item.merchantOrIssuer}`);
       } catch {
-        onNotify(`פותח את ${balanceCheckLink.brandName}`);
+        onNotify(`פותח את אתר ${item.merchantOrIssuer}`);
       }
     }
-    window.open(balanceCheckLink.url, "_blank", "noopener,noreferrer");
+    window.open(redeemWebsiteUrl, "_blank", "noopener,noreferrer");
   };
 
   const handleDeductSubmit = async (e: React.FormEvent) => {
@@ -338,13 +332,14 @@ export function SmartBalancePanel({
           />
         </div>
 
-        {/* One-Tap Copy Code & Check Online Balance */}
-        {balanceCheckLink && (
+        {/* One-Tap Copy Code & Check Online Balance (only when redeemUrl exists) */}
+        {redeemWebsiteUrl && (
           <div className="mt-3.5">
             <button
               id="check-balance-online-button"
               type="button"
               onClick={handleOneTapCheckBalance}
+              data-url={redeemWebsiteUrl}
               className="flex w-full items-center justify-between gap-2 rounded-xl border border-brand/20 bg-brand-soft px-3.5 py-2.5 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
             >
               <span className="flex min-w-0 items-center gap-2">
@@ -355,17 +350,12 @@ export function SmartBalancePanel({
                 )}
                 <span className="truncate">
                   {cardCode
-                    ? `העתק קוד ובדוק יתרה ב-${balanceCheckLink.brandName}`
-                    : `בדוק יתרה באתר ${balanceCheckLink.brandName}`}
+                    ? `העתק קוד ובדוק יתרה ב-${item.merchantOrIssuer}`
+                    : `בדוק יתרה באתר ${item.merchantOrIssuer}`}
                 </span>
               </span>
               <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-80" />
             </button>
-            {balanceCheckLink.tip && (
-              <p className="mt-1.5 px-1 text-[11px] text-ink-muted">
-                {balanceCheckLink.tip}
-              </p>
-            )}
           </div>
         )}
 

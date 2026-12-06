@@ -288,10 +288,14 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
   }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
 
-    // Open BUYME gift card -> verify one-tap brand preset button & initial history
+    // Open BUYME gift card -> verify one-tap button uses exact redeemUrl & initial history
     await page.locator("#vault-card-demo-buyme-1").click();
     await expect(page.locator("#check-balance-online-button")).toContainText(
       "העתק קוד ובדוק יתרה ב-BUYME"
+    );
+    await expect(page.locator("#check-balance-online-button")).toHaveAttribute(
+      "data-url",
+      "https://buyme.co.il"
     );
     await expect(page.locator("#balance-history-toggle")).toContainText(
       "היסטוריית שימוש ויתרה (1)"
@@ -331,11 +335,9 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
       "סנכרון חכם AI"
     );
 
-    // 3. Verify Dream Card / FOX brand preset detection too
+    // 3. Verify gift card WITHOUT redeemUrl (FOX) does NOT show check-balance button
     await page.keyboard.press("Escape");
     await page.locator("#vault-card-demo-fox-2").click();
-    await expect(page.locator("#check-balance-online-button")).toContainText(
-      "העתק קוד ובדוק יתרה ב-Dream Card / FOX"
-    );
+    await expect(page.locator("#check-balance-online-button")).toHaveCount(0);
   });
 });
