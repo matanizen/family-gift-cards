@@ -31,6 +31,13 @@ const requestTimestampsByIp = new Map<string, number[]>();
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
+  if (requestTimestampsByIp.size > 200) {
+    for (const [key, timestamps] of requestTimestampsByIp.entries()) {
+      const fresh = timestamps.filter((ts) => now - ts < RATE_LIMIT_WINDOW_MS);
+      if (fresh.length === 0) requestTimestampsByIp.delete(key);
+      else requestTimestampsByIp.set(key, fresh);
+    }
+  }
   const recent = (requestTimestampsByIp.get(ip) ?? []).filter(
     (ts) => now - ts < RATE_LIMIT_WINDOW_MS
   );
@@ -345,16 +352,19 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       lastError = error;
       const errObj = error as { status?: number; message?: string } | null;
-      const isModelNotFound =
+      const msg = String(errObj?.message ?? "").toLowerCase();
+      const shouldFallback =
         errObj?.status === 404 ||
-        String(errObj?.message ?? "")
-          .toLowerCase()
-          .includes("not found");
+        errObj?.status === 429 ||
+        errObj?.status === 503 ||
+        msg.includes("not found") ||
+        msg.includes("quota") ||
+        msg.includes("resource_exhausted") ||
+        msg.includes("overloaded");
 
       console.error(`[/api/scan] Model "${model}" failed:`, error);
 
-      // Only fall back to the next model if this specific model ID wasn't found
-      if (!isModelNotFound) {
+      if (!shouldFallback) {
         break;
       }
     }

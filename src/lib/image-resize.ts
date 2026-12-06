@@ -10,20 +10,18 @@ const JPEG_QUALITY = 0.84;
 
 /**
  * Resizes and compresses large phone camera photos (often 4–12 MB on iPhone)
- * down to ~150–350 KB JPEG on a client canvas before uploading to `/api/scan`.
+ * down to ~150–350 KB JPEG on a client canvas in a single pass.
  *
- * Why this matters:
- * 1. Vercel Serverless Functions enforce a 4.5 MB request body limit.
- * 2. Smaller images upload dramatically faster on mobile cellular networks
- *    while preserving crisp text legibility for Gemini Vision.
+ * Uses `URL.createObjectURL` instead of allocating a giant base64 Data URL and
+ * encodes the canvas only once (`toBlob`), cutting memory & latency on mobile.
  */
 export async function prepareImageForScan(
   originalFile: File
 ): Promise<PreparedScanImage> {
-  const dataUrl = await readFileAsDataUrl(originalFile);
+  const sourceObjectUrl = URL.createObjectURL(originalFile);
 
   try {
-    const img = await loadHtmlImage(dataUrl);
+    const img = await loadHtmlImage(sourceObjectUrl);
     const scale = Math.min(
       1,
       MAX_DIMENSION / Math.max(img.naturalWidth || 1, img.naturalHeight || 1)
@@ -37,7 +35,7 @@ export async function prepareImageForScan(
 
     const ctx = canvas.getContext("2d");
     if (!ctx) {
-      return { file: originalFile, previewUrl: dataUrl };
+      return { file: originalFile, previewUrl: sourceObjectUrl };
     }
 
     ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
@@ -47,30 +45,22 @@ export async function prepareImageForScan(
     );
 
     if (!blob) {
-      return { file: originalFile, previewUrl: dataUrl };
+      return { file: originalFile, previewUrl: sourceObjectUrl };
     }
+
+    URL.revokeObjectURL(sourceObjectUrl);
 
     const baseName = originalFile.name.replace(/\.[^.]+$/, "") || "scan";
     const compressedFile = new File([blob], `${baseName}.jpg`, {
       type: "image/jpeg",
     });
 
-    // Generate a lightweight preview data URL for the modal & detail sheet
-    const previewUrl = canvas.toDataURL("image/jpeg", 0.72);
+    const previewUrl = URL.createObjectURL(blob);
     return { file: compressedFile, previewUrl };
   } catch {
     // Graceful fallback if the browser cannot decode the image on canvas
-    return { file: originalFile, previewUrl: dataUrl };
+    return { file: originalFile, previewUrl: sourceObjectUrl };
   }
-}
-
-function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(new Error("Failed to read image file"));
-    reader.readAsDataURL(file);
-  });
 }
 
 function loadHtmlImage(src: string): Promise<HTMLImageElement> {

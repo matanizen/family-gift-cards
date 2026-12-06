@@ -22,13 +22,17 @@ export interface VaultAttachment {
   fileName: string;
   mimeType: string;
   fileSizeBytes: number;
-  /** Local preview data URL (Phase 1) or short-lived Signed URL (Phase 2/3) */
+  /** Storage path inside private bucket (used for on-demand Signed URLs) */
+  storagePath?: string;
+  /** Local object URL (demo/fresh upload) or short-lived Signed URL */
   previewUrl?: string;
 }
 
 export interface GiftCardMetadata {
   originalAmount: number;
   remainingBalance: number;
+  /** Preserved when marking a partially-used card as used, so undo restores exact balance */
+  previousBalance?: number;
   currency: CurrencyCode;
   cardCode?: string;
   pinCode?: string;
@@ -38,6 +42,7 @@ export interface GiftCardMetadata {
 export interface StoreCreditMetadata {
   originalAmount: number;
   remainingBalance: number;
+  previousBalance?: number;
   currency: CurrencyCode;
   receiptNumber?: string;
   branch?: string;
@@ -150,16 +155,28 @@ export const CURRENCY_SYMBOLS: Record<CurrencyCode, string> = {
 };
 
 export function formatMoney(amount: number, currency: CurrencyCode = "ILS") {
+  const safeAmount = Number.isFinite(amount) ? amount : 0;
+  const symbol = CURRENCY_SYMBOLS[currency] ?? currency;
   const formatted = new Intl.NumberFormat("he-IL", {
     maximumFractionDigits: 2,
-  }).format(amount);
-  return `${CURRENCY_SYMBOLS[currency]}\u2009${formatted}`;
+  }).format(safeAmount);
+  return `${symbol}\u2009${formatted}`;
+}
+
+export function isSafeHttpUrl(value: string | undefined | null): value is string {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
 /**
  * Returns today's local calendar date as YYYY-MM-DD.
- * Call this inside useEffect / event handlers (not during render) so Next.js 16
- * prerendering stays deterministic and avoids hydration mismatches.
+ * Call this inside client snapshots / event handlers (not during SSR render) so
+ * Next.js 16 prerendering stays deterministic and avoids hydration mismatches.
  */
 export function getLocalTodayIso(): string {
   const now = new Date();

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
   Clock,
@@ -9,6 +10,7 @@ import {
   ExternalLink,
   FileText,
   Gift,
+  Loader2,
   Minus,
   Paperclip,
   ReceiptText,
@@ -16,29 +18,37 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { getItemSignedUrlsAction } from "@/app/actions/vault";
 import {
+  CURRENCY_SYMBOLS,
   VAULT_TYPE_REGISTRY,
   formatHebrewDate,
   formatMoney,
   getDaysUntilExpiry,
   isBalanceItem,
+  isSafeHttpUrl,
   type VaultItem,
 } from "@/types/vault";
 
 interface ItemDetailSheetProps {
   item: VaultItem;
   todayIso: string | null;
+  isLiveMode: boolean;
   copiedItemId: string | null;
   onClose: () => void;
   onCopyCode: (id: string, value: string) => void;
-  onDeductBalance: (id: string, amountSpent: number) => void;
-  onToggleUsed: (id: string) => void;
-  onDelete: (id: string) => void;
+  onDeductBalance: (
+    id: string,
+    amountSpent: number
+  ) => Promise<{ error?: string } | void>;
+  onToggleUsed: (id: string) => Promise<{ error?: string } | void>;
+  onDelete: (id: string) => Promise<{ error?: string } | void>;
 }
 
 export function ItemDetailSheet({
   item,
   todayIso,
+  isLiveMode,
   copiedItemId,
   onClose,
   onCopyCode,
@@ -47,88 +57,199 @@ export function ItemDetailSheet({
   onDelete,
 }: ItemDetailSheetProps) {
   const [spendInput, setSpendInput] = useState("");
+  const [deductError, setDeductError] = useState<string | null>(null);
+  const [isDeducting, setIsDeducting] = useState(false);
+  const [isToggling, setIsToggling] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  // Lazy-loaded & auto-refreshable Signed URLs for Private Storage attachments
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+  const [urlsFetchedForId, setUrlsFetchedForId] = useState<string | null>(null);
+  const refreshedOnceRef = useRef<Set<string>>(new Set());
+
   const typeConfig = VAULT_TYPE_REGISTRY[item.itemType];
   const balanceItem = isBalanceItem(item);
   const cardCode = balanceItem ? item.metadata.cardCode : undefined;
   const pinCode =
     item.itemType === "gift_card" ? item.metadata.pinCode : undefined;
+  const redeemUrl =
+    item.itemType === "gift_card" && isSafeHttpUrl(item.metadata.redeemUrl)
+      ? item.metadata.redeemUrl
+      : undefined;
+  const docRefNumber =
+    item.itemType === "document" ? item.metadata.referenceNumber : undefined;
+
   const daysLeft = getDaysUntilExpiry(item.expiresAt, todayIso);
   const isUsed = item.status === "used";
+  const isExpired =
+    !isUsed && (item.status === "expired" || (daysLeft !== null && daysLeft < 0));
 
+  const needsSigning =
+    isLiveMode &&
+    item.attachments.some((att) => att.storagePath && !att.previewUrl);
+  const loadingUrls = needsSigning && urlsFetchedForId !== item.id;
+
+  const isBusy = isDeducting || isToggling || isDeleting;
+
+  // Lock background scroll and support Escape key dismissal
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isBusy) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
     return () => {
       document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
     };
-  }, []);
+  }, [onClose, isBusy]);
 
-  const handleDeductSubmit = (e: React.FormEvent) => {
+  // Fetch fresh Signed URLs lazily when opening a live item that has private attachments
+  useEffect(() => {
+    if (!needsSigning) return;
+
+    let cancelled = false;
+    getItemSignedUrlsAction(item.id)
+      .then((res) => {
+        if (!cancelled && res.urlsById) {
+          setSignedUrls(res.urlsById);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setUrlsFetchedForId(item.id);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [item.id, needsSigning]);
+
+  const handleAttachmentImageError = async (attachmentId: string) => {
+    if (!isLiveMode || refreshedOnceRef.current.has(attachmentId)) return;
+    refreshedOnceRef.current.add(attachmentId);
+    const res = await getItemSignedUrlsAction(item.id);
+    if (res.urlsById) {
+      setSignedUrls((prev) => ({ ...prev, ...res.urlsById }));
+    }
+  };
+
+  const handleDeductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!balanceItem || isDeducting) return;
+    setDeductError(null);
+
     const parsed = Number(spendInput);
-    if (!Number.isFinite(parsed) || parsed <= 0) return;
-    onDeductBalance(item.id, parsed);
+    if (!spendInput.trim() || !Number.isFinite(parsed) || parsed <= 0) {
+      setDeductError("יש להזין סכום חיובי לעדכון.");
+      return;
+    }
+
+    if (parsed > item.metadata.remainingBalance + 0.001) {
+      setDeductError(
+        `הסכום גבוה מהיתרה הזמינה (${formatMoney(item.metadata.remainingBalance, item.metadata.currency)}).`
+      );
+      return;
+    }
+
+    setIsDeducting(true);
+    const result = await onDeductBalance(item.id, parsed);
+    setIsDeducting(false);
+
+    if (result && result.error) {
+      setDeductError(result.error);
+      return;
+    }
+
     setSpendInput("");
+  };
+
+  const handleToggleUsedClick = async () => {
+    if (isToggling) return;
+    setDeductError(null);
+    setSpendInput("");
+    setConfirmDelete(false);
+    setIsToggling(true);
+    await onToggleUsed(item.id);
+    setIsToggling(false);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (isDeleting) return;
+    setIsDeleting(true);
+    await onDelete(item.id);
+    setIsDeleting(false);
   };
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-ink/40 backdrop-blur-[2px] sm:items-center sm:p-4"
-      onClick={onClose}
+      onClick={() => {
+        if (!isBusy) onClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="detail-sheet-title"
     >
       <div
-        className="animate-sheet-up pb-safe max-h-[90dvh] w-full max-w-lg overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
+        className="animate-sheet-up pb-safe flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Drag handle (mobile visual affordance) */}
-        <div className="flex justify-center pt-3 sm:hidden">
-          <div className="h-1.5 w-10 rounded-full bg-hairline" />
-        </div>
-
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
-          <div className="flex min-w-0 items-start gap-3">
-            <div
-              className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${typeConfig.accentClass}`}
-            >
-              {item.itemType === "gift_card" && <Gift className="h-5 w-5" />}
-              {item.itemType === "store_credit" && (
-                <ReceiptText className="h-5 w-5" />
-              )}
-              {item.itemType === "document" && <FileText className="h-5 w-5" />}
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-ink-muted">
-                {item.merchantOrIssuer} · {typeConfig.labelSingular}
-              </p>
-              <h2
-                id="detail-sheet-title"
-                className="mt-0.5 text-lg font-bold text-ink"
-              >
-                {item.title}
-              </h2>
-            </div>
+        {/* Pinned Header (stays visible while scrolling sheet body on mobile) */}
+        <div className="shrink-0">
+          <div className="flex justify-center pt-3 sm:hidden">
+            <div className="h-1.5 w-10 rounded-full bg-hairline" />
           </div>
-          <button
-            id="close-detail-sheet"
-            type="button"
-            onClick={onClose}
-            aria-label="סגור"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle text-ink-secondary transition-colors hover:bg-hairline hover:text-ink"
-          >
-            <X className="h-4 w-4" />
-          </button>
+
+          <div className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
+            <div className="flex min-w-0 items-start gap-3">
+              <div
+                className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${typeConfig.accentClass}`}
+              >
+                {item.itemType === "gift_card" && <Gift className="h-5 w-5" />}
+                {item.itemType === "store_credit" && (
+                  <ReceiptText className="h-5 w-5" />
+                )}
+                {item.itemType === "document" && (
+                  <FileText className="h-5 w-5" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-ink-muted">
+                  {item.merchantOrIssuer} · {typeConfig.labelSingular}
+                </p>
+                <h2
+                  id="detail-sheet-title"
+                  className="mt-0.5 break-words text-lg font-bold text-ink"
+                >
+                  {item.title}
+                </h2>
+              </div>
+            </div>
+            <button
+              id="close-detail-sheet"
+              type="button"
+              disabled={isBusy}
+              onClick={onClose}
+              aria-label="סגור"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle text-ink-secondary transition-colors hover:bg-hairline hover:text-ink disabled:opacity-50"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Body */}
-        <div className="space-y-5 px-5 py-5">
+        {/* Vertically Scrollable Body */}
+        <div className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-5 py-5">
           {/* Balance Panel + Partial Deduction */}
           {balanceItem && (
             <div className="rounded-2xl border border-hairline bg-canvas p-4">
-              <div className="flex items-baseline justify-between">
+              <div className="flex items-baseline justify-between gap-2">
                 <span className="text-xs font-medium text-ink-secondary">
                   יתרה זמינה
                 </span>
@@ -150,45 +271,68 @@ export function ItemDetailSheet({
               {!isUsed && item.metadata.remainingBalance > 0 && (
                 <form
                   onSubmit={handleDeductSubmit}
-                  className="mt-4 flex items-center gap-2"
+                  noValidate
+                  className="mt-4 space-y-2"
                 >
-                  <input
-                    id="deduct-balance-input"
-                    type="number"
-                    inputMode="decimal"
-                    min="1"
-                    max={item.metadata.remainingBalance}
-                    step="0.01"
-                    value={spendInput}
-                    onChange={(e) => setSpendInput(e.target.value)}
-                    placeholder="כמה ניצלת? (₪)"
-                    className="h-10 min-w-0 flex-1 rounded-xl border border-hairline bg-card px-3 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
-                  />
-                  <button
-                    id="deduct-balance-submit"
-                    type="submit"
-                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-medium text-white transition-colors hover:bg-brand-hover"
-                  >
-                    <Minus className="h-4 w-4" />
-                    עדכן יתרה
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="deduct-balance-input"
+                      type="number"
+                      inputMode="decimal"
+                      min="0.01"
+                      max={item.metadata.remainingBalance}
+                      step="0.01"
+                      disabled={isDeducting}
+                      value={spendInput}
+                      onChange={(e) => {
+                        setSpendInput(e.target.value);
+                        if (deductError) setDeductError(null);
+                      }}
+                      placeholder={`כמה ניצלת? (${CURRENCY_SYMBOLS[item.metadata.currency] ?? item.metadata.currency})`}
+                      className="h-10 min-w-0 flex-1 rounded-xl border border-hairline bg-card px-3 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none disabled:opacity-60"
+                    />
+                    <button
+                      id="deduct-balance-submit"
+                      type="submit"
+                      disabled={isDeducting}
+                      className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-medium text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
+                    >
+                      {isDeducting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Minus className="h-4 w-4" />
+                      )}
+                      עדכן יתרה
+                    </button>
+                  </div>
+
+                  {deductError && (
+                    <p
+                      id="deduct-balance-error"
+                      role="alert"
+                      className="flex items-center gap-1.5 text-xs font-medium text-danger"
+                    >
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                      <span>{deductError}</span>
+                    </p>
+                  )}
                 </form>
               )}
             </div>
           )}
 
-          {/* Code & PIN Box */}
+          {/* Code & PIN Boxes (Vouchers & Credits) */}
           {(cardCode || pinCode) && (
             <div className="space-y-2.5">
               {cardCode && (
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-card px-4 py-3">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1 text-right">
                     <div className="text-[11px] font-medium text-ink-muted">
                       קוד שובר / מספר כרטיס
                     </div>
                     <div
                       dir="ltr"
-                      className="mt-0.5 truncate font-mono text-base font-semibold tracking-wider text-ink"
+                      className="mt-0.5 select-all break-all text-right font-mono text-base font-semibold tracking-wider text-ink"
                     >
                       {cardCode}
                     </div>
@@ -220,13 +364,13 @@ export function ItemDetailSheet({
 
               {pinCode && (
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-card px-4 py-3">
-                  <div>
+                  <div className="min-w-0 flex-1 text-right">
                     <div className="text-[11px] font-medium text-ink-muted">
                       קוד סודי (PIN / CVV)
                     </div>
                     <div
                       dir="ltr"
-                      className="mt-0.5 font-mono text-base font-semibold tracking-widest text-ink"
+                      className="mt-0.5 select-all text-right font-mono text-base font-semibold tracking-widest text-ink"
                     >
                       {pinCode}
                     </div>
@@ -258,18 +402,67 @@ export function ItemDetailSheet({
             </div>
           )}
 
+          {/* Document Reference / Policy Number Box with One-Tap Copy */}
+          {docRefNumber && (
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-card px-4 py-3">
+              <div className="min-w-0 flex-1 text-right">
+                <div className="text-[11px] font-medium text-ink-muted">
+                  מספר פוליסה / אסמכתא
+                </div>
+                <div
+                  dir="ltr"
+                  className="mt-0.5 select-all break-all text-right font-mono text-base font-semibold tracking-wider text-ink"
+                >
+                  {docRefNumber}
+                </div>
+              </div>
+              <button
+                id="sheet-copy-ref"
+                type="button"
+                onClick={() => onCopyCode(`${item.id}-ref`, docRefNumber)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                  copiedItemId === `${item.id}-ref`
+                    ? "bg-success-soft text-success"
+                    : "bg-brand-soft text-brand hover:bg-brand hover:text-white"
+                }`}
+              >
+                {copiedItemId === `${item.id}-ref` ? (
+                  <>
+                    <Check className="h-4 w-4" />
+                    הועתק
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" />
+                    העתק
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+
           {/* Metadata Details Grid */}
           <dl className="grid grid-cols-2 gap-3 text-sm">
-            <div className="rounded-xl bg-subtle/60 p-3">
+            <div className="min-w-0 rounded-xl bg-subtle/60 p-3">
               <dt className="flex items-center gap-1 text-xs text-ink-muted">
-                <Clock className="h-3.5 w-3.5" />
-                תאריך תפוגה
+                <Clock className="h-3.5 w-3.5 shrink-0" />
+                <span>תאריך תפוגה</span>
               </dt>
-              <dd className="mt-1 font-medium text-ink">
+              <dd className="mt-1 break-words font-medium text-ink">
                 {item.expiresAt ? (
                   <>
                     {formatHebrewDate(item.expiresAt)}
-                    {daysLeft !== null && daysLeft >= 0 && !isUsed && (
+                    {!isUsed && isExpired && (
+                      <span className="block text-xs font-semibold text-danger">
+                        פג תוקף
+                      </span>
+                    )}
+                    {!isUsed && !isExpired && daysLeft === 0 && (
+                      <span className="block text-xs font-semibold text-warning">
+                        פג תוקף היום
+                      </span>
+                    )}
+                    {!isUsed && !isExpired && daysLeft !== null && daysLeft > 0 && (
                       <span className="block text-xs text-ink-muted">
                         בעוד {daysLeft} ימים
                       </span>
@@ -282,22 +475,22 @@ export function ItemDetailSheet({
             </div>
 
             {item.itemType === "document" ? (
-              <div className="rounded-xl bg-subtle/60 p-3">
+              <div className="min-w-0 rounded-xl bg-subtle/60 p-3">
                 <dt className="text-xs text-ink-muted">קטגוריה / שיוך</dt>
-                <dd className="mt-1 font-medium text-ink">
+                <dd className="mt-1 break-words font-medium text-ink">
                   {item.metadata.documentCategory}
                   {item.metadata.ownerName && ` · ${item.metadata.ownerName}`}
                 </dd>
               </div>
             ) : item.itemType === "store_credit" ? (
-              <div className="rounded-xl bg-subtle/60 p-3">
+              <div className="min-w-0 rounded-xl bg-subtle/60 p-3">
                 <dt className="text-xs text-ink-muted">סניף / קבלה</dt>
-                <dd className="mt-1 font-medium text-ink">
+                <dd className="mt-1 break-words font-medium text-ink">
                   {item.metadata.branch || "לא צוין"}
                   {item.metadata.receiptNumber && (
                     <span
                       dir="ltr"
-                      className="block font-mono text-xs text-ink-muted"
+                      className="block break-all text-right font-mono text-xs text-ink-muted"
                     >
                       {item.metadata.receiptNumber}
                     </span>
@@ -305,19 +498,19 @@ export function ItemDetailSheet({
                 </dd>
               </div>
             ) : (
-              <div className="rounded-xl bg-subtle/60 p-3">
+              <div className="min-w-0 rounded-xl bg-subtle/60 p-3">
                 <dt className="text-xs text-ink-muted">נוסף על ידי</dt>
-                <dd className="mt-1 font-medium text-ink">
+                <dd className="mt-1 break-words font-medium text-ink">
                   {item.createdByName}
                 </dd>
               </div>
             )}
           </dl>
 
-          {/* Redeem URL for Gift Cards */}
-          {item.itemType === "gift_card" && item.metadata.redeemUrl && (
+          {/* Redeem URL for Gift Cards (validated http/https only) */}
+          {redeemUrl && (
             <a
-              href={item.metadata.redeemUrl}
+              href={redeemUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center justify-between rounded-xl border border-hairline px-4 py-3 text-sm font-medium text-brand transition-colors hover:bg-brand-soft/50"
@@ -333,11 +526,11 @@ export function ItemDetailSheet({
               <div className="mb-1 text-xs font-semibold text-ink-muted">
                 הערות
               </div>
-              {item.notes}
+              <p className="whitespace-pre-wrap break-words">{item.notes}</p>
             </div>
           )}
 
-          {/* Attachments Preview (Phase 2 wires persistent uploads to Supabase Signed URLs) */}
+          {/* Attachments Preview (Images + PDFs with on-demand Signed URLs) */}
           {item.attachments.length > 0 && (
             <div>
               <div className="mb-2 flex items-center justify-between">
@@ -345,82 +538,149 @@ export function ItemDetailSheet({
                   קבצים מצורפים ({item.attachments.length})
                 </span>
                 <span className="text-[11px] text-ink-muted">
-                  קובץ פרטי מאובטח
+                  {loadingUrls ? "טוען קישור מאובטח..." : "קובץ פרטי מאובטח"}
                 </span>
               </div>
               <ul className="space-y-2.5">
-                {item.attachments.map((att) => (
-                  <li
-                    key={att.id}
-                    className="overflow-hidden rounded-xl border border-hairline bg-card"
-                  >
-                    {att.previewUrl && (
-                      <div className="border-b border-hairline bg-canvas p-2">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={att.previewUrl}
-                          alt={att.fileName}
-                          className="max-h-56 w-full rounded-lg object-contain"
-                        />
+                {item.attachments.map((att) => {
+                  const resolvedUrl = signedUrls[att.id] ?? att.previewUrl;
+                  const isImage = att.mimeType.startsWith("image/");
+                  const isPdf = att.mimeType === "application/pdf";
+                  const sizeKb = Math.max(
+                    1,
+                    Math.round(att.fileSizeBytes / 1024)
+                  );
+
+                  return (
+                    <li
+                      key={att.id}
+                      className="overflow-hidden rounded-xl border border-hairline bg-card"
+                    >
+                      {isImage && resolvedUrl && (
+                        <a
+                          href={resolvedUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block border-b border-hairline bg-canvas p-2"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={resolvedUrl}
+                            alt={att.fileName}
+                            onError={() => handleAttachmentImageError(att.id)}
+                            className="max-h-56 w-full rounded-lg object-contain"
+                          />
+                        </a>
+                      )}
+                      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <Paperclip className="h-4 w-4 shrink-0 text-brand" />
+                          <span
+                            dir="ltr"
+                            className="truncate font-mono text-xs text-ink"
+                          >
+                            {att.fileName}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span
+                            dir="ltr"
+                            className="text-xs text-ink-muted tabular-nums"
+                          >
+                            {sizeKb} KB
+                          </span>
+                          {resolvedUrl && (
+                            <a
+                              href={resolvedUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand hover:bg-brand hover:text-white"
+                            >
+                              <span>{isPdf ? "פתח PDF" : "פתח"}</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
                       </div>
-                    )}
-                    <div className="flex items-center justify-between px-3.5 py-2.5 text-sm">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <Paperclip className="h-4 w-4 shrink-0 text-brand" />
-                        <span dir="ltr" className="truncate font-mono text-xs">
-                          {att.fileName}
-                        </span>
-                      </div>
-                      <span className="shrink-0 text-xs text-ink-muted tabular-nums">
-                        {(att.fileSizeBytes / 1024).toFixed(0)} KB
-                      </span>
-                    </div>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
 
-          {/* Action Footer */}
-          <div className="flex items-center justify-between gap-3 border-t border-hairline pt-4">
-            {balanceItem ? (
-              <button
-                id="toggle-used-button"
-                type="button"
-                onClick={() => onToggleUsed(item.id)}
-                className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
-                  isUsed
-                    ? "bg-subtle text-ink hover:bg-hairline"
-                    : "bg-success-soft text-success hover:bg-success hover:text-white"
-                }`}
-              >
-                {isUsed ? (
-                  <>
-                    <RotateCcw className="h-4 w-4" />
-                    החזר לפעיל
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="h-4 w-4" />
-                    סמן כנוצל במלואו
-                  </>
-                )}
-              </button>
+          {/* Action Footer with Two-Step Delete Confirmation */}
+          <div className="border-t border-hairline pt-4">
+            {confirmDelete ? (
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-danger/25 bg-danger-soft/60 p-3">
+                <span className="text-xs font-semibold text-danger">
+                  למחוק את הפריט לצמיתות?
+                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    id="cancel-delete-button"
+                    type="button"
+                    disabled={isDeleting}
+                    onClick={() => setConfirmDelete(false)}
+                    className="rounded-xl bg-card px-3 py-1.5 text-xs font-semibold text-ink-secondary border border-hairline hover:bg-subtle"
+                  >
+                    ביטול
+                  </button>
+                  <button
+                    id="confirm-delete-button"
+                    type="button"
+                    disabled={isDeleting}
+                    onClick={handleConfirmDelete}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-danger px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                  >
+                    {isDeleting && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    אשר מחיקה
+                  </button>
+                </div>
+              </div>
             ) : (
-              <div className="flex-1 text-xs text-ink-muted">
-                מסמך שמור בכספת המשפחתית
+              <div className="flex items-center justify-between gap-3">
+                {balanceItem ? (
+                  <button
+                    id="toggle-used-button"
+                    type="button"
+                    disabled={isBusy}
+                    onClick={handleToggleUsedClick}
+                    className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-60 ${
+                      isUsed
+                        ? "bg-subtle text-ink hover:bg-hairline"
+                        : "bg-success-soft text-success hover:bg-success hover:text-white"
+                    }`}
+                  >
+                    {isToggling ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : isUsed ? (
+                      <RotateCcw className="h-4 w-4" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4" />
+                    )}
+                    <span>{isUsed ? "החזר לפעיל" : "סמן כנוצל במלואו"}</span>
+                  </button>
+                ) : (
+                  <div className="flex-1 text-xs text-ink-muted">
+                    מסמך שמור בכספת המשפחתית
+                  </div>
+                )}
+
+                <button
+                  id="delete-item-button"
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-danger transition-colors hover:bg-danger hover:text-white disabled:opacity-60"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  מחק
+                </button>
               </div>
             )}
-
-            <button
-              id="delete-item-button"
-              type="button"
-              onClick={() => onDelete(item.id)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-danger transition-colors hover:bg-danger hover:text-white"
-            >
-              <Trash2 className="h-4 w-4" />
-              מחק
-            </button>
           </div>
         </div>
       </div>

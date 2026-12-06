@@ -49,9 +49,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   // viewportFit: "cover" lets content extend behind the iPhone notch & home bar
-  // while our .pt-safe / .pb-safe classes pad interactive controls safely inside.
+  // while our safe-area classes pad interactive controls cleanly inside.
   viewportFit: "cover",
   themeColor: "#0F4C4C",
 };
