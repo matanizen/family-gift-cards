@@ -163,7 +163,7 @@ values (
   'vault-files',
   'vault-files',
   false,
-  10485760, -- 10 MB per file
+  52428800, -- 50 MB per file
   array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf']
 )
 on conflict (id) do update

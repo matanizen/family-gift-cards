@@ -20,11 +20,11 @@ import {
   X,
 } from "lucide-react";
 import {
-  addAttachmentsAction,
   createVaultItemAction,
   deductBalanceAction,
   deleteAttachmentAction,
   deleteVaultItemAction,
+  registerAttachmentsAction,
   setBalanceAction,
   toggleUsedAction,
   updateVaultItemAction,
@@ -38,6 +38,10 @@ import { ItemDetailSheet } from "@/components/ItemDetailSheet";
 import { SignOutButton } from "@/components/SignOutButton";
 import { VaultItemCard } from "@/components/VaultItemCard";
 import type { FamilyMember } from "@/lib/auth";
+import {
+  uploadFilesDirectToSupabase,
+  validateClientFiles,
+} from "@/lib/direct-upload";
 import {
   DOCUMENT_CATEGORIES,
   appendBalanceHistory,
@@ -569,10 +573,50 @@ export function VaultWorkspace({
     showToast("הפריט נמחק מהכספת");
   };
 
+  const uploadAndRegisterFiles = async (
+    itemId: string,
+    files: File[]
+  ): Promise<{ attachments: VaultAttachment[]; warning?: string }> => {
+    if (files.length === 0) return { attachments: [] };
+
+    const directRes = await uploadFilesDirectToSupabase(itemId, files);
+    if (directRes.uploaded.length === 0) {
+      return {
+        attachments: [],
+        warning:
+          directRes.errorMessage ??
+          "הפריט נשמר, אך העלאת הקבצים המצורפים נכשלה.",
+      };
+    }
+
+    const regRes = await registerAttachmentsAction(itemId, directRes.uploaded);
+    if (regRes.error || !regRes.attachments) {
+      return {
+        attachments: [],
+        warning: regRes.error ?? "הפריט נשמר, אך רישום הקבצים נכשל.",
+      };
+    }
+
+    const warning =
+      directRes.failedCount > 0
+        ? directRes.errorMessage ??
+          `הפריט נשמר, אך ${directRes.failedCount} קבצים לא הועלו.`
+        : undefined;
+
+    return { attachments: regRes.attachments, warning };
+  };
+
   const handleSaveItem = async (
     payload: SaveVaultItemPayload
   ): Promise<{ error?: string } | void> => {
     const { item: draftItem, newFiles, removedAttachmentIds, isEdit } = payload;
+
+    if (newFiles.length > 0) {
+      const fileError = validateClientFiles(newFiles);
+      if (fileError) {
+        return { error: fileError };
+      }
+    }
 
     if (!isLiveMode) {
       if (isEdit) {
@@ -589,6 +633,7 @@ export function VaultWorkspace({
       return;
     }
 
+    // Send ONLY lightweight metadata through Vercel Server Action (zero file bytes -> bypasses 4.5 MB cap!)
     const formData = new FormData();
     formData.set("itemType", draftItem.itemType);
     formData.set("title", draftItem.title);
@@ -642,10 +687,6 @@ export function VaultWorkspace({
       }
     }
 
-    for (const file of newFiles) {
-      formData.append("attachments", file);
-    }
-
     if (isEdit) {
       formData.set("id", draftItem.id);
       if (removedAttachmentIds.length > 0) {
@@ -660,7 +701,14 @@ export function VaultWorkspace({
         return { error: res.error ?? "עדכון הפריט נכשל." };
       }
 
-      const updatedFromServer = res.item;
+      const { attachments: uploadedAttachments, warning: uploadWarning } =
+        await uploadAndRegisterFiles(res.item.id, newFiles);
+
+      const updatedFromServer = {
+        ...res.item,
+        attachments: [...res.item.attachments, ...uploadedAttachments],
+      };
+
       setItems((prev) =>
         prev.map((existing) => {
           if (existing.id !== updatedFromServer.id) return existing;
@@ -679,7 +727,7 @@ export function VaultWorkspace({
           };
         })
       );
-      showToast(res.warning ?? "השינויים נשמרו בכספת בענן");
+      showToast(uploadWarning ?? res.warning ?? "השינויים נשמרו בכספת בענן");
       return;
     }
 
@@ -688,8 +736,16 @@ export function VaultWorkspace({
       return { error: res.error ?? "שמירת הפריט נכשלה." };
     }
 
-    setItems((prev) => [res.item!, ...prev]);
-    showToast(res.warning ?? "נשמר בכספת המשפחתית בענן");
+    const { attachments: uploadedAttachments, warning: uploadWarning } =
+      await uploadAndRegisterFiles(res.item.id, newFiles);
+
+    const createdItem: VaultItem = {
+      ...res.item,
+      attachments: [...res.item.attachments, ...uploadedAttachments],
+    };
+
+    setItems((prev) => [createdItem, ...prev]);
+    showToast(uploadWarning ?? res.warning ?? "נשמר בכספת המשפחתית בענן");
   };
 
   const handleAddAttachments = async (
@@ -697,6 +753,12 @@ export function VaultWorkspace({
     files: File[]
   ): Promise<{ error?: string } | void> => {
     if (files.length === 0) return;
+
+    const fileError = validateClientFiles(files);
+    if (fileError) {
+      showToast(fileError);
+      return { error: fileError };
+    }
 
     if (!isLiveMode) {
       const localAttachments: VaultAttachment[] = files.map((file, idx) => ({
@@ -721,18 +783,17 @@ export function VaultWorkspace({
       return;
     }
 
-    const formData = new FormData();
-    for (const file of files) {
-      formData.append("attachments", file);
+    const { attachments: added, warning } = await uploadAndRegisterFiles(
+      itemId,
+      files
+    );
+
+    if (added.length === 0) {
+      const errMsg = warning ?? "העלאת הקבצים נכשלה.";
+      showToast(errMsg);
+      return { error: errMsg };
     }
 
-    const res = await addAttachmentsAction(itemId, formData);
-    if (res.error || !res.attachments) {
-      showToast(res.error ?? "העלאת הקבצים נכשלה.");
-      return { error: res.error };
-    }
-
-    const added = res.attachments;
     setItems((prev) =>
       prev.map((item) =>
         item.id === itemId
@@ -741,7 +802,7 @@ export function VaultWorkspace({
       )
     );
     showToast(
-      res.warning ??
+      warning ??
         (added.length === 1
           ? "הקובץ צורף ונשמר בענן"
           : `${added.length} קבצים צורפו ונשמרו בענן`)

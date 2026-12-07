@@ -17,6 +17,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { validateClientFiles } from "@/lib/direct-upload";
 import { prepareImageForScan } from "@/lib/image-resize";
 import type { ScannedVaultItem } from "@/lib/scan-schema";
 import {
@@ -219,6 +220,13 @@ export function AddItemModal({
     }
 
     const filesToProcess = selectedFiles.slice(0, remainingSlots);
+    const validationError = validateClientFiles(filesToProcess);
+    if (validationError) {
+      setScanStatus("error");
+      setScanMessage(validationError);
+      return;
+    }
+
     const shouldAutoScanFirstImage =
       !isEdit && !title.trim() && queuedAttachments.length === 0;
 
@@ -226,7 +234,10 @@ export function AddItemModal({
     const newlyQueued: QueuedAttachment[] = [];
 
     for (const rawFile of filesToProcess) {
-      if (rawFile.type === "application/pdf") {
+      const isPdf =
+        rawFile.type === "application/pdf" ||
+        rawFile.name.toLowerCase().endsWith(".pdf");
+      if (isPdf) {
         const pdfUrl = URL.createObjectURL(rawFile);
         blobUrlsRef.current.push(pdfUrl);
         newlyQueued.push({
@@ -602,8 +613,8 @@ export function AddItemModal({
                   </div>
                   <p className="mt-0.5 text-xs text-ink-secondary">
                     {isEdit
-                      ? "ניתן לצרף מספר תמונות או מסמכי PDF (עד 10MB לקובץ)"
-                      : "העלה תמונה למילוי אוטומטי, או בחר מספר תמונות ו-PDF"}
+                      ? "ניתן לצרף מספר תמונות או מסמכי PDF (עד 50MB לקובץ)"
+                      : "העלה תמונה למילוי אוטומטי, או צרף תמונות ו-PDF (עד 50MB)"}
                   </p>
                 </div>
               </button>

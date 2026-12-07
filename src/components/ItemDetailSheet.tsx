@@ -200,7 +200,10 @@ export function ItemDetailSheet({
     try {
       const preparedFiles: File[] = [];
       for (const file of selected.slice(0, 6)) {
-        if (file.type === "application/pdf") {
+        const isPdf =
+          file.type === "application/pdf" ||
+          file.name.toLowerCase().endsWith(".pdf");
+        if (isPdf) {
           preparedFiles.push(file);
         } else {
           const { file: compressed } = await prepareImageForScan(file);
