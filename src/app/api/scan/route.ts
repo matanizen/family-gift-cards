@@ -98,6 +98,11 @@ const GEMINI_RESPONSE_SCHEMA: Schema = {
       type: Type.STRING,
       description: "PIN, CVV, or security code if visible on a gift card.",
     },
+    redeemUrl: {
+      type: Type.STRING,
+      description:
+        "Redemption, voucher, or balance-check website URL if clearly printed or shown in the image/screenshot (e.g. 'https://buyme.co.il/...' or 'https://www.dreamcard.co.il'). Omit if no link or website address is visible in the image.",
+    },
     branch: {
       type: Type.STRING,
       description: "Store branch name if shown on a store credit receipt.",
@@ -144,7 +149,8 @@ Analyze the provided image (which may be in Hebrew, English, or mixed) and extra
   2. "store_credit": store credit slips, return/exchange vouchers (זיכוי / פתק החלפה עם יתרה).
   3. "document": insurance policies (פוליסת ביטוח), vehicle licenses/tests, warranties (תעודת אחריות), receipts/invoices worth keeping, medical/travel/home documents.
 - Convert Israeli dates (DD/MM/YYYY or DD.MM.YY) carefully into ISO YYYY-MM-DD format.
-- Never invent codes, PINs, amounts, or policy numbers that are not clearly visible — simply omit missing optional fields.
+- If a redemption link, gift-card website, balance-check URL, or browser address bar URL is visible anywhere in the photo or screenshot (e.g. "https://...", "www.example.co.il", or "buyme.co.il/..."), extract the exact visible link into "redeemUrl" (prefix with "https://" if protocol is omitted).
+- Never invent codes, PINs, amounts, URLs, or policy numbers that are not clearly visible in the image — simply omit missing optional fields.
 - Keep title and notes concise, helpful, and written in natural Hebrew.`;
 
 function parseModelJson(rawText: string): unknown {

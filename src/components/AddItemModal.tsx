@@ -163,9 +163,14 @@ export function AddItemModal({
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
-      scanAbortRef.current?.abort();
     };
   }, [onClose, saving]);
+
+  useEffect(() => {
+    return () => {
+      scanAbortRef.current?.abort();
+    };
+  }, []);
 
   const applyScannedItem = (scanned: ScannedVaultItem) => {
     if (!isEdit) {
@@ -184,6 +189,7 @@ export function AddItemModal({
       setCurrency(scanned.currency);
       setCardCode(scanned.cardCode ?? "");
       setPinCode(scanned.pinCode ?? "");
+      setRedeemUrl(scanned.redeemUrl ?? "");
       setBranch(scanned.branch ?? "");
       setReceiptNumber(scanned.receiptNumber ?? "");
     } else {
