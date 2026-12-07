@@ -1,16 +1,31 @@
-import { GoogleGenAI, Type, type Schema } from "@google/genai";
+import {
+  GoogleGenAI,
+  Type,
+  createPartFromUri,
+  type Part,
+  type Schema,
+} from "@google/genai";
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthorizedFamilyMember } from "@/lib/auth";
 import { scannedVaultItemSchema } from "@/lib/scan-schema";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { VAULT_STORAGE_BUCKET } from "@/lib/vault-repository";
 import { DOCUMENT_CATEGORIES } from "@/types/vault";
 
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB safety cap
+export const maxDuration = 60;
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB cap for direct FormData uploads
+const MAX_STAGED_SCAN_BYTES = 50 * 1024 * 1024; // 50 MB cap for Supabase-staged PDFs
+const MAX_INLINE_GEMINI_BYTES = 15 * 1024 * 1024; // Switch to Gemini Files API above 15 MB
+const TEMP_SCAN_PREFIX = "_scan-tmp/";
+
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
   "image/webp",
   "image/heic",
   "image/heif",
+  "application/pdf",
 ]);
 
 /**
@@ -141,16 +156,23 @@ const GEMINI_RESPONSE_SCHEMA: Schema = {
   required: ["itemType", "title", "merchantOrIssuer", "confidence"],
 };
 
-const EXTRACTION_PROMPT = `You are an expert assistant extracting structured details from photos or screenshots for an Israeli Family Vault app (הכספת המשפחתית).
+const EXTRACTION_PROMPT = `You are an expert assistant extracting structured details from photos, screenshots, or PDF files for an Israeli Family Vault app (הכספת המשפחתית).
 
-Analyze the provided image (which may be in Hebrew, English, or mixed) and extract structured JSON matching the schema:
+Analyze the provided image or PDF document (which may be single-page or multi-page, in Hebrew, English, or mixed) and extract structured JSON matching the schema:
 - Classify accurately between:
-  1. "gift_card": gift cards, digital vouchers (e.g. BUYME, Dream Card, Tav Hazahav, Max Back, gift certificates).
+  1. "gift_card": gift cards, digital vouchers (including PDF gift vouchers like BUYME, Dream Card, Tav Hazahav, Max Back, gift certificates).
   2. "store_credit": store credit slips, return/exchange vouchers (זיכוי / פתק החלפה עם יתרה).
-  3. "document": insurance policies (פוליסת ביטוח), vehicle licenses/tests, warranties (תעודת אחריות), receipts/invoices worth keeping, medical/travel/home documents.
-- Convert Israeli dates (DD/MM/YYYY or DD.MM.YY) carefully into ISO YYYY-MM-DD format.
-- If a redemption link, gift-card website, balance-check URL, or browser address bar URL is visible anywhere in the photo or screenshot (e.g. "https://...", "www.example.co.il", or "buyme.co.il/..."), extract the exact visible link into "redeemUrl" (prefix with "https://" if protocol is omitted).
-- Never invent codes, PINs, amounts, URLs, or policy numbers that are not clearly visible in the image — simply omit missing optional fields.
+  3. "document": insurance policies (פוליסת ביטוח), vehicle licenses/tests, warranties (תעודת אחריות), contracts, tax/home/health/travel documents, receipts/invoices worth keeping.
+- For PDF documents (such as insurance policies or warranties), carefully extract:
+  - Clear Hebrew title (e.g., "פוליסת ביטוח דירה", "ביטוח רכב חובה ומקיף", "אחריות למכונת כביסה").
+  - Issuing company/insurer in "merchantOrIssuer".
+  - Exact policy/renewal expiration date in "expiresAt" (convert Israeli DD/MM/YYYY or DD.MM.YY dates carefully into ISO YYYY-MM-DD).
+  - Best matching Hebrew "documentCategory" (ביטוח, רכב, בית, בריאות, נסיעות, אחריות, כללי).
+  - Insured person / family member name in "ownerName" (or "משפחתי" if family/household).
+  - Policy number, claim/invoice/license number in "referenceNumber".
+  - Concise Hebrew summary in "notes" (key coverage highlights, emergency phone number, or deductible).
+- If a redemption link, gift-card website, balance-check URL, or browser address bar URL is visible anywhere in the file (e.g. "https://...", "www.example.co.il", or "buyme.co.il/..."), extract the exact visible link into "redeemUrl" (prefix with "https://" if protocol is omitted).
+- Never invent codes, PINs, amounts, URLs, or policy numbers that are not clearly visible in the file — simply omit missing optional fields.
 - Keep title and notes concise, helpful, and written in natural Hebrew.`;
 
 function parseModelJson(rawText: string): unknown {
@@ -263,41 +285,93 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch {
-    return NextResponse.json(
-      { error: "לא ניתן לקרוא את הקובץ שנשלח." },
-      { status: 400 }
-    );
-  }
+  const contentType = request.headers.get("content-type") ?? "";
+  let fileBuffer: Buffer | null = null;
+  let mimeType = "image/jpeg";
+  let stagedStoragePath: string | null = null;
 
-  const uploaded = formData.get("image");
-  if (!(uploaded instanceof File)) {
-    return NextResponse.json(
-      { error: "יש לבחור תמונה לסריקה." },
-      { status: 400 }
-    );
-  }
+  if (contentType.includes("application/json")) {
+    let body: { storagePath?: unknown; mimeType?: unknown };
+    try {
+      body = (await request.json()) as {
+        storagePath?: unknown;
+        mimeType?: unknown;
+      };
+    } catch {
+      return NextResponse.json(
+        { error: "בקשת הסריקה אינה תקינה." },
+        { status: 400 }
+      );
+    }
 
-  if (uploaded.size === 0 || uploaded.size > MAX_UPLOAD_BYTES) {
-    return NextResponse.json(
-      { error: "גודל התמונה חייב להיות עד 5MB." },
-      { status: 400 }
-    );
-  }
+    const path = typeof body.storagePath === "string" ? body.storagePath.trim() : "";
+    if (
+      !path.startsWith(TEMP_SCAN_PREFIX) ||
+      path.includes("..") ||
+      path.length > 300
+    ) {
+      return NextResponse.json(
+        { error: "נתיב הקובץ לסריקה אינו תקין." },
+        { status: 400 }
+      );
+    }
 
-  const mimeType = uploaded.type || "image/jpeg";
-  if (!ALLOWED_MIME_TYPES.has(mimeType)) {
-    return NextResponse.json(
-      { error: "פורמט קובץ לא נתמך. ניתן להעלות JPG, PNG, WebP או HEIC." },
-      { status: 400 }
-    );
-  }
+    stagedStoragePath = path;
+    const requestedMime =
+      typeof body.mimeType === "string" && body.mimeType.trim()
+        ? body.mimeType.trim()
+        : path.toLowerCase().endsWith(".pdf")
+          ? "application/pdf"
+          : "image/jpeg";
 
-  const arrayBuffer = await uploaded.arrayBuffer();
-  const base64Data = Buffer.from(arrayBuffer).toString("base64");
+    if (!ALLOWED_MIME_TYPES.has(requestedMime)) {
+      return NextResponse.json(
+        { error: "פורמט קובץ לא נתמך. ניתן לסרוק JPG, PNG, WebP, HEIC או PDF." },
+        { status: 400 }
+      );
+    }
+    mimeType = requestedMime;
+  } else {
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return NextResponse.json(
+        { error: "לא ניתן לקרוא את הקובץ שנשלח." },
+        { status: 400 }
+      );
+    }
+
+    const uploaded = formData.get("file") ?? formData.get("image");
+    if (!(uploaded instanceof File)) {
+      return NextResponse.json(
+        { error: "יש לבחור תמונה או קובץ PDF לסריקה." },
+        { status: 400 }
+      );
+    }
+
+    if (uploaded.size === 0 || uploaded.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json(
+        { error: "גודל הקובץ לסריקה ישירה חייב להיות עד 5MB." },
+        { status: 400 }
+      );
+    }
+
+    mimeType =
+      uploaded.type ||
+      (uploaded.name.toLowerCase().endsWith(".pdf")
+        ? "application/pdf"
+        : "image/jpeg");
+
+    if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+      return NextResponse.json(
+        { error: "פורמט קובץ לא נתמך. ניתן לסרוק JPG, PNG, WebP, HEIC או PDF." },
+        { status: 400 }
+      );
+    }
+
+    fileBuffer = Buffer.from(await uploaded.arrayBuffer());
+  }
 
   const ai = new GoogleGenAI({ apiKey });
   const configuredModel = process.env.GEMINI_MODEL?.trim();
@@ -305,83 +379,159 @@ export async function POST(request: NextRequest) {
     ? [configuredModel]
     : [...DEFAULT_MODELS];
 
+  let geminiUploadedFileName: string | null = null;
   let lastError: unknown = null;
 
-  for (const model of modelsToTry) {
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: [
-          {
-            role: "user",
-            parts: [
-              { text: EXTRACTION_PROMPT },
-              {
-                inlineData: {
-                  mimeType,
-                  data: base64Data,
-                },
-              },
-            ],
-          },
-        ],
-        config: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-          responseSchema: GEMINI_RESPONSE_SCHEMA,
-        },
-      });
+  try {
+    // Download staged large PDF (> 3.8 MB) server-side from private Supabase Storage
+    if (stagedStoragePath) {
+      const supabase = await createSupabaseServerClient();
+      const { data: blob, error: downloadError } = await supabase.storage
+        .from(VAULT_STORAGE_BUCKET)
+        .download(stagedStoragePath);
 
-      const rawText = response.text;
-      if (!rawText) {
-        return NextResponse.json(
-          { error: "ה-AI לא הצליח לחלץ טקסט מהתמונה. נסה צילום חד יותר." },
-          { status: 422 }
-        );
-      }
-
-      const rawJson = parseModelJson(rawText);
-      const validated = scannedVaultItemSchema.safeParse(rawJson);
-
-      if (!validated.success) {
+      if (downloadError || !blob) {
         console.error(
-          "[/api/scan] Zod validation failed:",
-          validated.error.flatten()
+          "[/api/scan] Failed downloading staged file:",
+          downloadError
         );
         return NextResponse.json(
-          { error: "לא הצלחנו לזהות פרטים ברורים מהתמונה. ניתן למלא ידנית." },
-          { status: 422 }
+          { error: "טעינת קובץ ה-PDF לסריקה נכשלה. ניתן למלא את הפרטים ידנית." },
+          { status: 502 }
         );
       }
 
-      return NextResponse.json({ item: validated.data, model });
-    } catch (error) {
-      lastError = error;
-      const errObj = error as { status?: number; message?: string } | null;
-      const msg = String(errObj?.message ?? "").toLowerCase();
-      const shouldFallback =
-        errObj?.status === 404 ||
-        errObj?.status === 429 ||
-        errObj?.status === 503 ||
-        msg.includes("not found") ||
-        msg.includes("quota") ||
-        msg.includes("resource_exhausted") ||
-        msg.includes("overloaded");
+      if (blob.size === 0 || blob.size > MAX_STAGED_SCAN_BYTES) {
+        return NextResponse.json(
+          { error: "גודל קובץ ה-PDF לסריקה חייב להיות עד 50MB." },
+          { status: 400 }
+        );
+      }
 
-      console.error(`[/api/scan] Model "${model}" failed:`, error);
+      fileBuffer = Buffer.from(await blob.arrayBuffer());
+    }
 
-      if (!shouldFallback) {
-        break;
+    if (!fileBuffer) {
+      return NextResponse.json(
+        { error: "לא התקבל קובץ לסריקה." },
+        { status: 400 }
+      );
+    }
+
+    // Build multimodal content part: inline base64 up to 15 MB, Gemini Files API for 15–50 MB
+    let mediaPart: Part;
+    if (fileBuffer.byteLength <= MAX_INLINE_GEMINI_BYTES) {
+      mediaPart = {
+        inlineData: {
+          mimeType,
+          data: fileBuffer.toString("base64"),
+        },
+      };
+    } else {
+      const uploadedToGemini = await ai.files.upload({
+        file: new Blob([new Uint8Array(fileBuffer)], { type: mimeType }),
+        config: { mimeType },
+      });
+      if (!uploadedToGemini.uri) {
+        return NextResponse.json(
+          { error: "העלאת ה-PDF למנוע הסריקה נכשלה. ניתן למלא ידנית." },
+          { status: 502 }
+        );
+      }
+      geminiUploadedFileName = uploadedToGemini.name ?? null;
+      mediaPart = createPartFromUri(uploadedToGemini.uri, mimeType);
+    }
+
+    for (const model of modelsToTry) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: EXTRACTION_PROMPT }, mediaPart],
+            },
+          ],
+          config: {
+            temperature: 0.1,
+            responseMimeType: "application/json",
+            responseSchema: GEMINI_RESPONSE_SCHEMA,
+          },
+        });
+
+        const rawText = response.text;
+        if (!rawText) {
+          return NextResponse.json(
+            {
+              error:
+                "ה-AI לא הצליח לחלץ טקסט מהקובץ. נסה קובץ ברור יותר או מלא ידנית.",
+            },
+            { status: 422 }
+          );
+        }
+
+        const rawJson = parseModelJson(rawText);
+        const validated = scannedVaultItemSchema.safeParse(rawJson);
+
+        if (!validated.success) {
+          console.error(
+            "[/api/scan] Zod validation failed:",
+            validated.error.flatten()
+          );
+          return NextResponse.json(
+            { error: "לא הצלחנו לזהות פרטים ברורים מהקובץ. ניתן למלא ידנית." },
+            { status: 422 }
+          );
+        }
+
+        return NextResponse.json({ item: validated.data, model });
+      } catch (error) {
+        lastError = error;
+        const errObj = error as { status?: number; message?: string } | null;
+        const msg = String(errObj?.message ?? "").toLowerCase();
+        const shouldFallback =
+          errObj?.status === 404 ||
+          errObj?.status === 429 ||
+          errObj?.status === 503 ||
+          msg.includes("not found") ||
+          msg.includes("quota") ||
+          msg.includes("resource_exhausted") ||
+          msg.includes("overloaded");
+
+        console.error(`[/api/scan] Model "${model}" failed:`, error);
+
+        if (!shouldFallback) {
+          break;
+        }
+      }
+    }
+
+    const classified = classifyGeminiError(lastError);
+    return NextResponse.json(
+      {
+        error: `${classified.message} (${classified.code})`,
+        code: classified.code,
+      },
+      { status: classified.status }
+    );
+  } finally {
+    // Always clean up temporary staged scan files so storage stays spotless
+    if (stagedStoragePath) {
+      try {
+        const supabase = await createSupabaseServerClient();
+        await supabase.storage
+          .from(VAULT_STORAGE_BUCKET)
+          .remove([stagedStoragePath]);
+      } catch (cleanupErr) {
+        console.error("[/api/scan] Failed cleaning up temp storage file:", cleanupErr);
+      }
+    }
+    if (geminiUploadedFileName) {
+      try {
+        await ai.files.delete({ name: geminiUploadedFileName });
+      } catch (cleanupErr) {
+        console.error("[/api/scan] Failed deleting Gemini temp file:", cleanupErr);
       }
     }
   }
-
-  const classified = classifyGeminiError(lastError);
-  return NextResponse.json(
-    {
-      error: `${classified.message} (${classified.code})`,
-      code: classified.code,
-    },
-    { status: classified.status }
-  );
 }
