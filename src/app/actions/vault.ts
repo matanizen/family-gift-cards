@@ -19,7 +19,7 @@ import {
   type VaultItem,
 } from "@/types/vault";
 
-const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10 MB per file
+const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024; // 50 MB per file
 const MAX_FILES_PER_UPLOAD = 6;
 const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
   "image/jpeg",
@@ -115,7 +115,7 @@ function validateUploadedFiles(files: File[]): string | null {
   }
   for (const file of files) {
     if (file.size > MAX_ATTACHMENT_BYTES) {
-      return `הקובץ "${file.name}" גדול מ-10MB.`;
+      return `הקובץ "${file.name}" גדול מ-50MB.`;
     }
     const mimeType = file.type || "image/jpeg";
     if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(mimeType)) {
@@ -578,6 +578,108 @@ export async function addAttachmentsAction(
         ? `${uploaded.failedCount} קבצים לא הועלו.`
         : undefined,
   };
+}
+
+const uploadedDescriptorSchema = z.object({
+  storagePath: z.string().trim().min(3).max(400),
+  fileName: z.string().trim().min(1).max(255),
+  mimeType: z
+    .string()
+    .trim()
+    .refine((m) => ALLOWED_ATTACHMENT_MIME_TYPES.has(m), "פורמט קובץ לא נתמך."),
+  fileSizeBytes: z.number().int().min(1).max(MAX_ATTACHMENT_BYTES),
+});
+
+/**
+ * Registers metadata rows in `item_attachments` for files already uploaded
+ * directly from the browser to the private Supabase Storage bucket (bypassing
+ * Vercel's 4.5 MB Serverless Function payload cap) and returns fresh Signed URLs.
+ */
+export async function registerAttachmentsAction(
+  itemId: string,
+  descriptors: Array<{
+    storagePath: string;
+    fileName: string;
+    mimeType: string;
+    fileSizeBytes: number;
+  }>
+): Promise<{
+  attachments?: VaultAttachment[];
+  error?: string;
+}> {
+  const auth = await getAuthorizedFamilyMember();
+  if (auth.status !== "authorized") {
+    return { error: "אין הרשאה לצרף קבצים." };
+  }
+
+  if (!uuidSchema.safeParse(itemId).success) {
+    return { error: "מזהה פריט לא תקין." };
+  }
+
+  const parsed = z
+    .array(uploadedDescriptorSchema)
+    .min(1)
+    .max(MAX_FILES_PER_UPLOAD)
+    .safeParse(descriptors);
+
+  if (!parsed.success) {
+    return { error: "פרטי הקבצים שהועלו אינם תקינים." };
+  }
+
+  const expectedPrefix = `${itemId}/`;
+  for (const desc of parsed.data) {
+    if (
+      !desc.storagePath.startsWith(expectedPrefix) ||
+      desc.storagePath.includes("..")
+    ) {
+      return { error: "נתיב קובץ לא תקין." };
+    }
+  }
+
+  const supabase = await createSupabaseServerClient();
+
+  const { data: insertedRows, error: insertError } = await supabase
+    .from("item_attachments")
+    .insert(
+      parsed.data.map((desc) => ({
+        item_id: itemId,
+        storage_path: desc.storagePath,
+        file_name: desc.fileName,
+        mime_type: desc.mimeType,
+        file_size_bytes: desc.fileSizeBytes,
+      }))
+    )
+    .select("id, item_id, storage_path, file_name, mime_type, file_size_bytes");
+
+  if (insertError || !insertedRows || insertedRows.length === 0) {
+    console.error("[registerAttachmentsAction] DB insert failed:", insertError);
+    return { error: "שמירת פרטי הקבצים נכשלה. נסה שוב." };
+  }
+
+  const paths = insertedRows.map((row) => row.storage_path);
+  const { data: signedData } = await supabase.storage
+    .from(VAULT_STORAGE_BUCKET)
+    .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
+
+  const signedByPath = new Map<string, string>();
+  for (const entry of signedData ?? []) {
+    if (entry.path && entry.signedUrl) {
+      signedByPath.set(entry.path, entry.signedUrl);
+    }
+  }
+
+  const mapped: VaultAttachment[] = (insertedRows as AttachmentDbRow[]).map(
+    (att) => ({
+      id: att.id,
+      fileName: att.file_name,
+      mimeType: att.mime_type,
+      fileSizeBytes: Number(att.file_size_bytes) || 0,
+      storagePath: att.storage_path,
+      previewUrl: signedByPath.get(att.storage_path),
+    })
+  );
+
+  return { attachments: mapped };
 }
 
 export async function deleteAttachmentAction(

@@ -397,4 +397,38 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
       "https://buyme.co.il/gift/9988"
     );
   });
+
+  test("Direct-to-Storage 50 MB upgrade: 13 MB PDF attaches and saves cleanly as a document", async ({
+    page,
+  }) => {
+    // Construct a 13 MB valid-header PDF buffer (previously failed at 4.5 MB Vercel & 10 MB app limits)
+    const pdfHeader = Buffer.from("%PDF-1.4\n%Large policy document\n", "utf-8");
+    const largePdf = Buffer.concat([
+      pdfHeader,
+      Buffer.alloc(13 * 1024 * 1024 - pdfHeader.length, 0x20),
+    ]);
+
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.locator("#desktop-add-button").click();
+
+    await page.locator("#smart-scan-file-input").setInputFiles({
+      name: "home-insurance-13mb.pdf",
+      mimeType: "application/pdf",
+      buffer: largePdf,
+    });
+
+    await expect(page.getByRole("dialog")).toContainText(
+      "home-insurance-13mb.pdf"
+    );
+    await page.locator("#input-title").fill("פוליסת ביטוח דירה 13MB");
+    await page.locator("#input-merchant").fill("הפניקס");
+    await page.locator("#submit-add-item").click();
+
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByText("פוליסת ביטוח דירה 13MB").click();
+    await expect(page.getByRole("dialog")).toContainText(
+      "home-insurance-13mb.pdf"
+    );
+    await expect(page.getByRole("dialog")).toContainText("צפה PDF");
+  });
 });
