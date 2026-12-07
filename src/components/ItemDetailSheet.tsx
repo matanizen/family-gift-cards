@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  CalendarPlus,
   Check,
   CheckCircle2,
   Clock,
@@ -25,6 +26,11 @@ import {
   type ViewableAttachment,
 } from "@/components/AttachmentViewerModal";
 import { SmartBalancePanel } from "@/components/SmartBalancePanel";
+import {
+  buildSafeIcsFileName,
+  downloadIcsFile,
+  generateVaultItemIcs,
+} from "@/lib/ics-calendar";
 import { prepareImageForScan } from "@/lib/image-resize";
 import {
   VAULT_TYPE_REGISTRY,
@@ -481,6 +487,29 @@ export function ItemDetailSheet({
                             בעוד {daysLeft} ימים
                           </span>
                         )}
+                      {!isUsed && !isExpired && (
+                        <button
+                          id="add-calendar-reminder-button"
+                          type="button"
+                          onClick={() => {
+                            const ics = generateVaultItemIcs(item);
+                            if (!ics) return;
+                            downloadIcsFile(
+                              ics,
+                              buildSafeIcsFileName(
+                                `${item.merchantOrIssuer}-${item.expiresAt}`
+                              )
+                            );
+                            onNotify(
+                              "קובץ תזכורת ליומן הורד (תזכורות 14 ו-3 ימים לפני)"
+                            );
+                          }}
+                          className="mt-2 inline-flex items-center gap-1 rounded-lg bg-brand-soft px-2 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+                        >
+                          <CalendarPlus className="h-3.5 w-3.5 shrink-0" />
+                          <span>תזכורת ליומן</span>
+                        </button>
+                      )}
                     </>
                   ) : (
                     "ללא תפוגה"
