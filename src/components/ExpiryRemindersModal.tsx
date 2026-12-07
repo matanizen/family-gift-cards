@@ -14,6 +14,7 @@ import {
   ReceiptText,
   X,
 } from "lucide-react";
+import { PushNotificationsCard } from "@/components/PushNotificationsCard";
 import {
   buildSafeIcsFileName,
   downloadIcsFile,
@@ -301,9 +302,12 @@ export function ExpiryRemindersModal({
 
         {/* Scrollable Content */}
         <div className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-5 py-5">
+          {/* Native App Push Notifications Card (iPhone Home Screen PWA & Desktop) */}
+          <PushNotificationsCard isLiveMode={isLiveMode} onNotify={onNotify} />
+
           {/* Batch Apple/Google Calendar Export Banner */}
           {allFutureExpiring.length > 0 && (
-            <div className="rounded-2xl border border-brand/20 bg-brand-soft/60 p-3.5">
+            <div className="rounded-2xl border border-hairline bg-canvas p-3.5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-brand">

@@ -4,6 +4,11 @@ import { getAuthorizedFamilyMember } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { mapDbRowToVaultItem, type VaultItemDbRow } from "@/lib/vault-repository";
 import {
+  getVapidConfig,
+  sendPushToSubscriptions,
+  type StoredPushSubscription,
+} from "@/lib/web-push";
+import {
   formatHebrewDate,
   formatMoney,
   getDaysUntilExpiry,
@@ -135,12 +140,36 @@ async function sendResendEmail(params: {
   return { ok: true };
 }
 
+function buildPushSummary(
+  items: { item: VaultItem; daysLeft: number }[]
+): { title: string; body: string } {
+  if (items.length === 1) {
+    const { item, daysLeft } = items[0];
+    const when = daysLeft === 1 ? "מחר" : `בעוד ${daysLeft} ימים`;
+    const balancePart = isBalanceItem(item)
+      ? ` (${formatMoney(item.metadata.remainingBalance, item.metadata.currency)})`
+      : "";
+    return {
+      title: `תזכורת תפוגה — ${item.merchantOrIssuer}`,
+      body: `${item.title}${balancePart} פג תוקף ${when}. לחץ לצפייה בכספת.`,
+    };
+  }
+
+  const first = items[0];
+  const whenFirst =
+    first.daysLeft === 1 ? "מחר" : `בעוד ${first.daysLeft} ימים`;
+  return {
+    title: `הכספת המשפחתית · ${items.length} תזכורות תפוגה`,
+    body: `${first.item.title} (${whenFirst}) ועוד ${items.length - 1} פריטים מתקרבים לתפוגה.`,
+  };
+}
+
 /**
  * GET /api/cron/expiry-reminders
  *
  * Triggered daily by Vercel Cron (`0 6 * * *` = 08:00/09:00 Israel time).
- * Sends an RTL Hebrew email digest to all family members for active items
- * hitting the 30-day, 7-day, or 1-day expiry milestones.
+ * Delivers native Web Push app notifications (iPhone/Android/Desktop) AND
+ * optional RTL Hebrew email digests when active items hit 30, 7, or 1 days left.
  */
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET?.trim();
@@ -150,15 +179,16 @@ export async function GET(request: NextRequest) {
   }
 
   const resendKey = process.env.RESEND_API_KEY?.trim();
+  const hasPush = Boolean(getVapidConfig());
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
 
-  if (!resendKey || !serviceRoleKey || !supabaseUrl) {
+  if (!serviceRoleKey || !supabaseUrl || (!hasPush && !resendKey)) {
     return NextResponse.json({
       ok: true,
       skipped: true,
       reason:
-        "Email reminders require RESEND_API_KEY and SUPABASE_SERVICE_ROLE_KEY env vars.",
+        "Configure SUPABASE_SERVICE_ROLE_KEY plus either VAPID keys (push) or RESEND_API_KEY (email).",
     });
   }
 
@@ -166,7 +196,7 @@ export async function GET(request: NextRequest) {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const [itemsRes, membersRes] = await Promise.all([
+  const [itemsRes, membersRes, subsRes] = await Promise.all([
     supabase
       .from("vault_items")
       .select(
@@ -174,14 +204,16 @@ export async function GET(request: NextRequest) {
       )
       .eq("status", "active")
       .not("expires_at", "is", null),
-    supabase.from("family_members").select("email"),
+    resendKey
+      ? supabase.from("family_members").select("email")
+      : Promise.resolve({ data: [], error: null }),
+    hasPush
+      ? supabase.from("push_subscriptions").select("endpoint, p256dh, auth")
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
-  if (itemsRes.error || membersRes.error) {
-    console.error(
-      "[expiry-reminders] Supabase query error:",
-      itemsRes.error ?? membersRes.error
-    );
+  if (itemsRes.error) {
+    console.error("[expiry-reminders] Supabase items query error:", itemsRes.error);
     return NextResponse.json(
       { error: "Failed to query expiring items" },
       { status: 500 }
@@ -202,41 +234,71 @@ export async function GET(request: NextRequest) {
     .sort((a, b) => a.daysLeft - b.daysLeft);
 
   if (dueItems.length === 0) {
-    return NextResponse.json({ ok: true, sent: 0, matchedItems: 0 });
+    return NextResponse.json({
+      ok: true,
+      matchedItems: 0,
+      pushSent: 0,
+      emailSent: 0,
+    });
   }
 
-  const recipients = (membersRes.data ?? [])
-    .map((m) => String(m.email ?? "").trim())
-    .filter(Boolean);
+  // 1. Send Native App Push Notifications to all subscribed family devices
+  let pushSent = 0;
+  if (hasPush && !subsRes.error && subsRes.data && subsRes.data.length > 0) {
+    const pushMessage = buildPushSummary(dueItems);
+    const pushResult = await sendPushToSubscriptions(
+      subsRes.data as StoredPushSubscription[],
+      {
+        title: pushMessage.title,
+        body: pushMessage.body,
+        url: "/",
+        tag: `family-vault-expiry-${todayIso}`,
+      }
+    );
+    pushSent = pushResult.sentCount;
 
-  if (recipients.length === 0) {
-    return NextResponse.json({ ok: true, sent: 0, matchedItems: dueItems.length });
+    if (pushResult.expiredEndpoints.length > 0) {
+      await supabase
+        .from("push_subscriptions")
+        .delete()
+        .in("endpoint", pushResult.expiredEndpoints);
+    }
   }
 
-  const from =
-    process.env.REMINDER_FROM_EMAIL?.trim() ||
-    "הכספת המשפחתית <onboarding@resend.dev>";
-  const subject =
-    dueItems.length === 1
-      ? `תזכורת תפוגה: ${dueItems[0].item.title}`
-      : `תזכורת תפוגה: ${dueItems.length} פריטים בכספת המשפחתית`;
+  // 2. Send optional RTL Hebrew Email Digest via Resend
+  let emailSent = 0;
+  if (resendKey && !membersRes.error) {
+    const recipients = (membersRes.data ?? [])
+      .map((m) => String(m.email ?? "").trim())
+      .filter(Boolean);
 
-  const sent = await sendResendEmail({
-    apiKey: resendKey,
-    from,
-    to: recipients,
-    subject,
-    html: buildDigestHtml(dueItems, false),
-  });
+    if (recipients.length > 0) {
+      const from =
+        process.env.REMINDER_FROM_EMAIL?.trim() ||
+        "הכספת המשפחתית <onboarding@resend.dev>";
+      const subject =
+        dueItems.length === 1
+          ? `תזכורת תפוגה: ${dueItems[0].item.title}`
+          : `תזכורת תפוגה: ${dueItems.length} פריטים בכספת המשפחתית`;
 
-  if (!sent.ok) {
-    return NextResponse.json({ error: sent.error }, { status: 502 });
+      const sent = await sendResendEmail({
+        apiKey: resendKey,
+        from,
+        to: recipients,
+        subject,
+        html: buildDigestHtml(dueItems, false),
+      });
+      if (sent.ok) {
+        emailSent = recipients.length;
+      }
+    }
   }
 
   return NextResponse.json({
     ok: true,
-    sent: recipients.length,
     matchedItems: dueItems.length,
+    pushSent,
+    emailSent,
   });
 }
 

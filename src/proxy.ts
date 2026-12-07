@@ -75,6 +75,6 @@ export const config = {
      * Run on application pages only — exclude static assets, PWA icons,
      * favicon, and manifest.webmanifest so iOS Home Screen metadata loads cleanly.
      */
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|apple-touch-icon.png|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|apple-touch-icon.png|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

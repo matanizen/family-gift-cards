@@ -496,10 +496,11 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
   }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
 
-    // 1. Open Expiry Reminders modal via sidebar button & verify grouped expirations
+    // 1. Open Expiry Reminders modal via sidebar button & verify grouped expirations + Push card
     await page.locator("#desktop-expiry-reminders-button").click();
     const modal = page.locator("#expiry-reminders-modal");
     await expect(modal).toBeVisible();
+    await expect(page.locator("#push-notifications-card")).toBeVisible();
     await expect(modal).toContainText("BUYME ALL — מתנת חג");
 
     // 2. Batch export .ics file and validate RFC 5545 structure + 2 VALARMs
@@ -535,8 +536,13 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     ]);
     expect(singleDownload.suggestedFilename()).toMatch(/\.ics$/);
 
-    // 5. Cron endpoint rejects unauthenticated calls with HTTP 401
+    // 5. Cron endpoint rejects unauthenticated calls with HTTP 401 & /sw.js serves cleanly
     const cronRes = await request.get("/api/cron/expiry-reminders");
     expect(cronRes.status()).toBe(401);
+
+    const swRes = await request.get("/sw.js");
+    expect(swRes.status()).toBe(200);
+    expect(swRes.headers()["content-type"]).toContain("javascript");
+    expect(swRes.headers()["cache-control"]).toContain("no-cache");
   });
 });
