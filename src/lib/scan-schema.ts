@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DOCUMENT_CATEGORIES } from "@/types/vault";
+import { DOCUMENT_CATEGORIES, isSafeHttpUrl } from "@/types/vault";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -11,6 +11,34 @@ const optionalCleanString = (max: number) =>
     .nullable()
     .optional()
     .transform((val) => (val ? val : null));
+
+/**
+ * Safely normalizes an AI-extracted URL (e.g. "buyme.co.il/gift/123" ->
+ * "https://buyme.co.il/gift/123") while strictly allowing only http/https URLs
+ * with a valid dot-separated hostname.
+ */
+const optionalSafeUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .nullable()
+  .optional()
+  .transform((val) => {
+    if (!val) return null;
+    const cleaned = val.replace(/[.,;)\]]+$/, "").trim();
+    if (!cleaned || /\s/.test(cleaned)) return null;
+    const withProtocol = /^https?:\/\//i.test(cleaned)
+      ? cleaned
+      : `https://${cleaned}`;
+    if (!isSafeHttpUrl(withProtocol)) return null;
+    try {
+      const parsed = new URL(withProtocol);
+      if (!parsed.hostname.includes(".")) return null;
+      return parsed.toString();
+    } catch {
+      return null;
+    }
+  });
 
 /**
  * Runtime validation schema for AI-extracted vault item data.
@@ -57,6 +85,7 @@ export const scannedVaultItemSchema = z.object({
     .transform((val) => val ?? "ILS"),
   cardCode: optionalCleanString(120),
   pinCode: optionalCleanString(40),
+  redeemUrl: optionalSafeUrl,
   branch: optionalCleanString(120),
   receiptNumber: optionalCleanString(80),
   documentCategory: z

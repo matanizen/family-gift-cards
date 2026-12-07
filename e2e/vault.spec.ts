@@ -340,4 +340,61 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await page.locator("#vault-card-demo-fox-2").click();
     await expect(page.locator("#check-balance-online-button")).toHaveCount(0);
   });
+
+  test("Smart Scan auto-fills extracted redeemUrl into AddItemModal and activates balance check link", async ({
+    page,
+  }) => {
+    const tinyPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
+      "base64"
+    );
+
+    await page.route("**/api/scan", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          item: {
+            itemType: "gift_card",
+            title: "שובר סרוק עם קישור",
+            merchantOrIssuer: "BUYME",
+            expiresAt: "2027-06-30",
+            amount: 250,
+            currency: "ILS",
+            cardCode: "BM-SCAN-9988",
+            pinCode: "1122",
+            redeemUrl: "https://buyme.co.il/gift/9988",
+            branch: null,
+            receiptNumber: null,
+            documentCategory: "כללי",
+            ownerName: null,
+            referenceNumber: null,
+            notes: "נסרק אוטומטית מהתמונה",
+            confidence: "high",
+          },
+        }),
+      });
+    });
+
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.locator("#desktop-add-button").click();
+
+    await page.locator("#smart-scan-file-input").setInputFiles({
+      name: "voucher.png",
+      mimeType: "image/png",
+      buffer: tinyPng,
+    });
+
+    await expect(page.locator("#input-title")).toHaveValue("שובר סרוק עם קישור");
+    await expect(page.locator("#input-redeem-url")).toHaveValue(
+      "https://buyme.co.il/gift/9988"
+    );
+
+    await page.locator("#submit-add-item").click();
+    await page.getByText("שובר סרוק עם קישור").click();
+    await expect(page.locator("#check-balance-online-button")).toHaveAttribute(
+      "data-url",
+      "https://buyme.co.il/gift/9988"
+    );
+  });
 });
