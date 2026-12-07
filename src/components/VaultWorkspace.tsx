@@ -1315,6 +1315,7 @@ export function VaultWorkspace({
           defaultType={defaultAddType}
           editingItem={editingItem}
           createdByName={currentMember?.displayName ?? "מתן"}
+          isLiveMode={isLiveMode}
           onClose={() => {
             setIsAddOpen(false);
             setEditingItem(null);

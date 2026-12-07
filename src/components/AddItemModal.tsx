@@ -17,7 +17,11 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { validateClientFiles } from "@/lib/direct-upload";
+import {
+  DIRECT_SCAN_MAX_BYTES,
+  uploadTempScanFileToSupabase,
+  validateClientFiles,
+} from "@/lib/direct-upload";
 import { prepareImageForScan } from "@/lib/image-resize";
 import type { ScannedVaultItem } from "@/lib/scan-schema";
 import {
@@ -49,6 +53,7 @@ interface AddItemModalProps {
   defaultType?: VaultItemType;
   editingItem?: VaultItem | null;
   createdByName?: string;
+  isLiveMode?: boolean;
   onClose: () => void;
   onSave: (
     payload: SaveVaultItemPayload
@@ -66,6 +71,7 @@ export function AddItemModal({
   defaultType = "gift_card",
   editingItem = null,
   createdByName = "מתן",
+  isLiveMode = false,
   onClose,
   onSave,
 }: AddItemModalProps) {
@@ -227,10 +233,10 @@ export function AddItemModal({
       return;
     }
 
-    const shouldAutoScanFirstImage =
+    const shouldAutoScanFirstFile =
       !isEdit && !title.trim() && queuedAttachments.length === 0;
 
-    let firstImageForScan: File | null = null;
+    let firstFileForScan: { file: File; isPdf: boolean } | null = null;
     const newlyQueued: QueuedAttachment[] = [];
 
     for (const rawFile of filesToProcess) {
@@ -240,6 +246,7 @@ export function AddItemModal({
       if (isPdf) {
         const pdfUrl = URL.createObjectURL(rawFile);
         blobUrlsRef.current.push(pdfUrl);
+        if (!firstFileForScan) firstFileForScan = { file: rawFile, isPdf: true };
         newlyQueued.push({
           file: rawFile,
           attachment: {
@@ -256,7 +263,7 @@ export function AddItemModal({
       } else {
         const { file, previewUrl } = await prepareImageForScan(rawFile);
         blobUrlsRef.current.push(previewUrl);
-        if (!firstImageForScan) firstImageForScan = file;
+        if (!firstFileForScan) firstFileForScan = { file, isPdf: false };
         newlyQueued.push({
           file,
           attachment: {
@@ -272,7 +279,7 @@ export function AddItemModal({
 
     setQueuedAttachments((prev) => [...prev, ...newlyQueued]);
 
-    if (!shouldAutoScanFirstImage || !firstImageForScan) {
+    if (!shouldAutoScanFirstFile || !firstFileForScan) {
       setScanStatus("success");
       setScanMessage(
         newlyQueued.length === 1
@@ -282,23 +289,65 @@ export function AddItemModal({
       return;
     }
 
-    // Auto-run Gemini Smart Scan on the first uploaded photo in Create mode
+    const { file: scanFile, isPdf: scanningPdf } = firstFileForScan;
+
+    // Large PDFs (> 3.8 MB) bypass Vercel's 4.5 MB limit by staging temporarily in Supabase Storage
+    if (scanFile.size > DIRECT_SCAN_MAX_BYTES && !isLiveMode) {
+      setScanStatus("success");
+      setScanMessage(
+        "הקובץ צורף ויישמר עם הפריט (סריקת AI לקבצים מעל 4MB זמינה במצב ענן מחובר)."
+      );
+      return;
+    }
+
+    // Auto-run Gemini Smart Scan on the first uploaded photo or PDF in Create mode
     scanAbortRef.current?.abort();
     const controller = new AbortController();
     scanAbortRef.current = controller;
 
     setScanStatus("scanning");
-    setScanMessage("מנתח את התמונה עם AI למילוי אוטומטי...");
+    setScanMessage(
+      scanningPdf
+        ? "קורא ומנתח את מסמך ה-PDF עם AI למילוי אוטומטי..."
+        : "מנתח את התמונה עם AI למילוי אוטומטי..."
+    );
 
     try {
-      const body = new FormData();
-      body.append("image", firstImageForScan);
+      let response: Response;
 
-      const response = await fetch("/api/scan", {
-        method: "POST",
-        body,
-        signal: controller.signal,
-      });
+      if (scanFile.size > DIRECT_SCAN_MAX_BYTES) {
+        const staged = await uploadTempScanFileToSupabase(scanFile);
+        if (controller.signal.aborted) return;
+        if (staged.error || !staged.storagePath) {
+          setScanStatus("error");
+          setScanMessage(
+            staged.error ||
+              "לא הצלחנו להעלות את ה-PDF לסריקה. הקובץ צורף — ניתן למלא ידנית."
+          );
+          return;
+        }
+
+        response = await fetch("/api/scan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            storagePath: staged.storagePath,
+            mimeType: scanningPdf
+              ? "application/pdf"
+              : scanFile.type || "image/jpeg",
+          }),
+          signal: controller.signal,
+        });
+      } else {
+        const body = new FormData();
+        body.append("file", scanFile);
+
+        response = await fetch("/api/scan", {
+          method: "POST",
+          body,
+          signal: controller.signal,
+        });
+      }
 
       const payload = (await response.json().catch(() => ({}))) as {
         item?: ScannedVaultItem;
@@ -309,7 +358,9 @@ export function AddItemModal({
         setScanStatus("error");
         setScanMessage(
           payload.error ||
-            "לא הצלחנו לקרוא את התמונה. הקובץ צורף — ניתן למלא את הפרטים ידנית."
+            (scanningPdf
+              ? "לא הצלחנו לקרוא את ה-PDF. הקובץ צורף — ניתן למלא את הפרטים ידנית."
+              : "לא הצלחנו לקרוא את התמונה. הקובץ צורף — ניתן למלא את הפרטים ידנית.")
         );
         return;
       }
@@ -608,13 +659,13 @@ export function AddItemModal({
                     <span>
                       {isEdit
                         ? "צרף תמונות או קבצי PDF"
-                        : "סריקה חכמה מתמונה או צירוף PDF"}
+                        : "סריקה חכמה מתמונה או PDF"}
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-ink-secondary">
                     {isEdit
                       ? "ניתן לצרף מספר תמונות או מסמכי PDF (עד 50MB לקובץ)"
-                      : "העלה תמונה למילוי אוטומטי, או צרף תמונות ו-PDF (עד 50MB)"}
+                      : "העלה תמונה או PDF למילוי אוטומטי עם AI (עד 50MB)"}
                   </p>
                 </div>
               </button>

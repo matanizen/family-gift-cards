@@ -141,3 +141,43 @@ export async function uploadFilesDirectToSupabase(
 
   return { uploaded, failedCount, errorMessage: firstErrorMessage };
 }
+
+/**
+ * Threshold below Vercel's 4.5 MB Serverless Function payload cap (leaving room
+ * for multipart boundaries). PDFs above this size are staged temporarily in
+ * private Supabase Storage before `/api/scan` downloads & cleans them up.
+ */
+export const DIRECT_SCAN_MAX_BYTES = Math.floor(3.8 * 1024 * 1024);
+export const TEMP_SCAN_PREFIX = "_scan-tmp/";
+
+export async function uploadTempScanFileToSupabase(
+  file: File
+): Promise<{ storagePath?: string; error?: string }> {
+  const validationError = validateClientFiles([file]);
+  if (validationError) {
+    return { error: validationError };
+  }
+
+  const supabase = createSupabaseBrowserClient();
+  const mimeType = inferMimeType(file);
+  const ext = sanitizeFileExt(file.name, mimeType);
+  const uniqueToken =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const storagePath = `${TEMP_SCAN_PREFIX}${Date.now()}-${uniqueToken}.${ext}`;
+
+  const { error } = await supabase.storage
+    .from(VAULT_BUCKET_NAME)
+    .upload(storagePath, file, {
+      contentType: mimeType,
+      upsert: false,
+    });
+
+  if (error) {
+    console.error("[uploadTempScanFileToSupabase] Temp upload failed:", error);
+    return { error: formatUploadErrorHebrew(error.message ?? "") };
+  }
+
+  return { storagePath };
+}

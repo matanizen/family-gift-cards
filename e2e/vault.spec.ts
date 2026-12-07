@@ -431,4 +431,62 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     );
     await expect(page.getByRole("dialog")).toContainText("צפה PDF");
   });
+
+  test("Smart PDF Scan: uploading a PDF calls /api/scan and auto-fills all document fields", async ({
+    page,
+  }) => {
+    const samplePdf = Buffer.from(
+      "%PDF-1.4\n%Insurance Policy Sample\n%%EOF\n",
+      "utf-8"
+    );
+
+    await page.route("**/api/scan", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          item: {
+            itemType: "document",
+            title: "פוליסת ביטוח נסיעות משפחתית",
+            merchantOrIssuer: "פספורטכארד",
+            expiresAt: "2027-04-15",
+            amount: null,
+            currency: "ILS",
+            cardCode: null,
+            pinCode: null,
+            redeemUrl: null,
+            branch: null,
+            receiptNumber: null,
+            documentCategory: "נסיעות",
+            ownerName: "משפחתי",
+            referenceNumber: "PC-554433",
+            notes: "כיסוי רפואי וכבודה לחופשה בחו״ל",
+            confidence: "high",
+          },
+        }),
+      });
+    });
+
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.locator("#desktop-add-button").click();
+
+    await page.locator("#smart-scan-file-input").setInputFiles({
+      name: "travel-policy.pdf",
+      mimeType: "application/pdf",
+      buffer: samplePdf,
+    });
+
+    await expect(page.locator("#input-title")).toHaveValue(
+      "פוליסת ביטוח נסיעות משפחתית"
+    );
+    await expect(page.locator("#input-merchant")).toHaveValue("פספורטכארד");
+    await expect(page.locator("#input-doc-category")).toHaveValue("נסיעות");
+    await expect(page.locator("#input-doc-ref")).toHaveValue("PC-554433");
+    await expect(page.locator("#input-doc-expiry")).toHaveValue("2027-04-15");
+
+    await page.locator("#submit-add-item").click();
+    await page.getByText("פוליסת ביטוח נסיעות משפחתית").click();
+    await expect(page.getByRole("dialog")).toContainText("PC-554433");
+    await expect(page.getByRole("dialog")).toContainText("travel-policy.pdf");
+  });
 });
