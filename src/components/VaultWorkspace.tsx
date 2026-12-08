@@ -21,6 +21,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Settings,
   ShieldCheck,
   Smartphone,
   Tag,
@@ -142,6 +143,15 @@ const IosShortcutModal = dynamic(
   () =>
     retryDynamicImport(() =>
       import("@/components/IosShortcutModal").then((m) => m.IosShortcutModal)
+    ),
+  { ssr: false, loading: ModalLoadingBackdrop }
+);
+const VaultSettingsModal = dynamic(
+  () =>
+    retryDynamicImport(() =>
+      import("@/components/VaultSettingsModal").then(
+        (m) => m.VaultSettingsModal
+      )
     ),
   { ssr: false, loading: ModalLoadingBackdrop }
 );
@@ -394,6 +404,7 @@ export function VaultWorkspace({
   const [isExpiryOpen, setIsExpiryOpen] = useState(false);
   const [isMembersOpen, setIsMembersOpen] = useState(false);
   const [isShortcutOpen, setIsShortcutOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -1645,6 +1656,16 @@ export function VaultWorkspace({
               <span>שיתוף מהאייפון</span>
             </button>
 
+            <button
+              id="desktop-settings-button"
+              type="button"
+              onClick={() => setIsSettingsOpen(true)}
+              className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+            >
+              <Settings className="h-4.5 w-4.5" />
+              <span>הגדרות וגיבוי</span>
+            </button>
+
             {isLiveMode && isAdmin && (
               <button
                 id="desktop-family-members-button"
@@ -1771,6 +1792,15 @@ export function VaultWorkspace({
                         summary.expiredActive.length}
                     </span>
                   )}
+                </button>
+                <button
+                  id="mobile-settings-button"
+                  type="button"
+                  onClick={() => setIsSettingsOpen(true)}
+                  aria-label="הגדרות וגיבוי"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink-secondary hover:text-brand"
+                >
+                  <Settings className="h-4.5 w-4.5" />
                 </button>
                 {isLiveMode && isAdmin && (
                   <button
@@ -2327,6 +2357,18 @@ export function VaultWorkspace({
         <IosShortcutModal
           isLiveMode={isLiveMode}
           onClose={() => setIsShortcutOpen(false)}
+          onNotify={showToast}
+        />
+      )}
+
+      {isSettingsOpen && (
+        <VaultSettingsModal
+          items={items}
+          onClose={() => setIsSettingsOpen(false)}
+          onOpenShortcutSetup={() => {
+            setIsSettingsOpen(false);
+            setIsShortcutOpen(true);
+          }}
           onNotify={showToast}
         />
       )}

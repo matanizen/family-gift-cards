@@ -414,21 +414,16 @@ export function IosShortcutModal({
                   3
                 </span>
                 <span>
-                  ב-Request Body בחר <strong>Form</strong> והוסף שדה{" "}
+                  ב-Request Body בחר <strong>Form</strong> והוסף שדה אחד{" "}
                   <code
                     dir="ltr"
                     className="rounded bg-card px-1.5 py-0.5 font-mono text-[11px]"
                   >
                     file
                   </code>{" "}
-                  (או{" "}
-                  <code
-                    dir="ltr"
-                    className="rounded bg-card px-1.5 py-0.5 font-mono text-[11px]"
-                  >
-                    text
-                  </code>{" "}
-                  להודעת SMS/וואטסאפ) עם הערך <strong>Shortcut Input</strong>.
+                  (מסוג <strong>File</strong>) עם הערך{" "}
+                  <strong>Shortcut Input</strong> — השרת מזהה אוטומטית תמונות,
+                  קבצי PDF וגם הודעות וואטסאפ/SMS!
                 </span>
               </li>
               <li className="flex gap-2.5 rounded-xl bg-subtle/60 p-3">

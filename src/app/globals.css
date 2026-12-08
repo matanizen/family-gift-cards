@@ -25,6 +25,83 @@
   --status-warning-soft: #fef3e2;
   --status-danger: #b42318;
   --status-danger-soft: #fdeceb;
+
+  --glass-surface: rgba(255, 255, 255, 0.86);
+  --card-shadow-sm: rgba(15, 76, 76, 0.04);
+  --card-shadow-lg: rgba(20, 34, 34, 0.08);
+  --card-shadow-lg-hover: rgba(20, 34, 34, 0.12);
+}
+
+/* System Dark Mode (active unless user explicitly picked Light mode) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --surface-canvas: #0f1616;
+    --surface-card: #162020;
+    --surface-subtle: #1e2b2b;
+    --border-hairline: #293838;
+    --border-strong: #3a4f4f;
+
+    --ink-primary: #f1f5f4;
+    --ink-secondary: #b4c3c1;
+    --ink-muted: #849795;
+
+    --brand-primary: #2a8a85;
+    --brand-primary-hover: #35a09a;
+    --brand-soft: #173433;
+
+    --accent-gold: #e0ab56;
+    --accent-gold-soft: #312716;
+
+    --status-success: #46c294;
+    --status-success-soft: #153127;
+    --status-warning: #f0a442;
+    --status-warning-soft: #342613;
+    --status-danger: #f47168;
+    --status-danger-soft: #361b1a;
+
+    --glass-surface: rgba(22, 32, 32, 0.86);
+    --card-shadow-sm: rgba(0, 0, 0, 0.25);
+    --card-shadow-lg: rgba(0, 0, 0, 0.45);
+    --card-shadow-lg-hover: rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* Explicit Dark Mode override */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-canvas: #0f1616;
+  --surface-card: #162020;
+  --surface-subtle: #1e2b2b;
+  --border-hairline: #293838;
+  --border-strong: #3a4f4f;
+
+  --ink-primary: #f1f5f4;
+  --ink-secondary: #b4c3c1;
+  --ink-muted: #849795;
+
+  --brand-primary: #2a8a85;
+  --brand-primary-hover: #35a09a;
+  --brand-soft: #173433;
+
+  --accent-gold: #e0ab56;
+  --accent-gold-soft: #312716;
+
+  --status-success: #46c294;
+  --status-success-soft: #153127;
+  --status-warning: #f0a442;
+  --status-warning-soft: #342613;
+  --status-danger: #f47168;
+  --status-danger-soft: #361b1a;
+
+  --glass-surface: rgba(22, 32, 32, 0.86);
+  --card-shadow-sm: rgba(0, 0, 0, 0.25);
+  --card-shadow-lg: rgba(0, 0, 0, 0.45);
+  --card-shadow-lg-hover: rgba(0, 0, 0, 0.6);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 @theme inline {
@@ -103,8 +180,8 @@ input[type="date"]::-webkit-date-and-time-value {
   background-color: var(--surface-card);
   border: 1px solid var(--border-hairline);
   box-shadow:
-    0 1px 2px rgba(15, 76, 76, 0.04),
-    0 6px 18px -10px rgba(20, 34, 34, 0.08);
+    0 1px 2px var(--card-shadow-sm),
+    0 6px 18px -10px var(--card-shadow-lg);
   transition:
     transform 160ms ease,
     box-shadow 160ms ease,
@@ -114,13 +191,13 @@ input[type="date"]::-webkit-date-and-time-value {
 .vault-card:hover {
   border-color: var(--border-strong);
   box-shadow:
-    0 2px 4px rgba(15, 76, 76, 0.05),
-    0 10px 24px -12px rgba(20, 34, 34, 0.12);
+    0 2px 4px var(--card-shadow-sm),
+    0 10px 24px -12px var(--card-shadow-lg-hover);
 }
 
 /* Frosted glass bar for iOS-style sticky headers & tab bar */
 .glass-bar {
-  background-color: rgba(255, 255, 255, 0.86);
+  background-color: var(--glass-surface);
   backdrop-filter: saturate(180%) blur(18px);
   -webkit-backdrop-filter: saturate(180%) blur(18px);
 }

@@ -140,11 +140,12 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
 
     await page.getByText("זיכוי בדיקה").click();
     await expect(page.getByRole("dialog")).toContainText("CST-7788");
-    await page.keyboard.press("Escape");
+    await page.locator("#close-detail-sheet").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
 
     // Escape closes AddItemModal
     await page.locator("#desktop-add-button").click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.locator("#input-title")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
@@ -1116,5 +1117,89 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
       data: { text: "שובר BUYME 200 ש״ח" },
     });
     expect(unauthRes.status()).toBe(401);
+  });
+
+  test("Phase 4D Backup Export (UTF-8 BOM CSV & JSON) and Dark Mode with pure-white Cashier Mode scanner guarantee", async ({
+    page,
+  }) => {
+    const fs = await import("node:fs/promises");
+    await openVault(page);
+
+    // 1. Open Settings modal & switch to Dark Mode
+    await page.locator("#desktop-settings-button").click();
+    const settingsModal = page.locator("#vault-settings-modal");
+    await expect(settingsModal).toBeVisible();
+
+    await page.locator("#theme-option-dark").click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const darkBg = await page.evaluate(
+      () => getComputedStyle(document.body).backgroundColor
+    );
+    expect(darkBg).toBe("rgb(15, 22, 22)");
+
+    // 2. Dark Mode persists across full page reload (zero-FOUC localStorage init)
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(
+      page.locator('#vault-workspace[data-hydrated="true"]')
+    ).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+
+    // 3. Scanner Safety Guarantee: Cashier Mode stays strictly pure white (#FFFFFF) in Dark Mode!
+    await page.locator("#quick-barcode-demo-fox-2").click();
+    const cashierModal = page.locator("#cashier-code-modal");
+    await expect(cashierModal).toBeVisible();
+    const cashierSurfaceBg = await cashierModal
+      .locator("> div")
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(cashierSurfaceBg).toBe("rgb(255, 255, 255)");
+    await page.locator("#close-cashier-modal").click();
+
+    // 4. Export Excel-friendly UTF-8 BOM CSV backup
+    await page.locator("#desktop-settings-button").click();
+    await expect(settingsModal).toBeVisible();
+
+    const csvDownloadPromise = page.waitForEvent("download");
+    await page.locator("#export-csv-button").click();
+    const csvDownload = await csvDownloadPromise;
+    expect(csvDownload.suggestedFilename()).toMatch(
+      /^family-vault-backup-\d{4}-\d{2}-\d{2}\.csv$/
+    );
+    const csvPath = await csvDownload.path();
+    expect(csvPath).toBeTruthy();
+    const csvBytes = await fs.readFile(csvPath!);
+    // UTF-8 BOM (EF BB BF) for clean Hebrew rendering in Excel
+    expect(csvBytes[0]).toBe(0xef);
+    expect(csvBytes[1]).toBe(0xbb);
+    expect(csvBytes[2]).toBe(0xbf);
+    const csvText = csvBytes.toString("utf8");
+    expect(csvText).toContain("כותרת");
+    expect(csvText).toContain("BUYME ALL");
+
+    // 5. Export full JSON backup snapshot
+    const jsonDownloadPromise = page.waitForEvent("download");
+    await page.locator("#export-json-button").click();
+    const jsonDownload = await jsonDownloadPromise;
+    expect(jsonDownload.suggestedFilename()).toMatch(
+      /^family-vault-backup-\d{4}-\d{2}-\d{2}\.json$/
+    );
+    const jsonPath = await jsonDownload.path();
+    expect(jsonPath).toBeTruthy();
+    const parsedBackup = JSON.parse(
+      await fs.readFile(jsonPath!, "utf8")
+    ) as {
+      schemaVersion: number;
+      itemCount: number;
+      items: Array<{ title: string }>;
+    };
+    expect(parsedBackup.schemaVersion).toBe(1);
+    expect(parsedBackup.itemCount).toBeGreaterThanOrEqual(7);
+    expect(
+      parsedBackup.items.some((item) => item.title.includes("BUYME ALL"))
+    ).toBe(true);
+
+    // 6. Switching back to system theme clears explicit data-theme attribute
+    await page.locator("#theme-option-system").click();
+    await expect(page.locator("html")).not.toHaveAttribute("data-theme");
+    await page.locator("#close-settings-modal").click();
   });
 });
