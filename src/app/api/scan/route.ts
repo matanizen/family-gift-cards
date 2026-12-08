@@ -147,6 +147,12 @@ const GEMINI_RESPONSE_SCHEMA: Schema = {
       description:
         "Brief useful summary in Hebrew (1-2 short sentences: key coverage details, redemption rules, phone numbers, etc.).",
     },
+    tags: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+      description:
+        "Up to 3 short, useful Hebrew tags (without # prefix) to help organize the item, e.g. ['מסעדות', 'מתנה'], ['אופנה', 'ילדים'], or ['ביטוח', 'רכב'].",
+    },
     confidence: {
       type: Type.STRING,
       enum: ["high", "medium", "low"],
@@ -171,6 +177,7 @@ Analyze the provided image or PDF document (which may be single-page or multi-pa
   - Insured person / family member name in "ownerName" (or "משפחתי" if family/household).
   - Policy number, claim/invoice/license number in "referenceNumber".
   - Concise Hebrew summary in "notes" (key coverage highlights, emergency phone number, or deductible).
+- Suggest 1 to 3 concise Hebrew tags in "tags" (no "#" symbol, e.g. "מסעדות", "אופנה", "מתנה", "ביטוח", "רכב", "ילדים", "בית", "חו״ל") when clearly relevant.
 - If a redemption link, gift-card website, balance-check URL, or browser address bar URL is visible anywhere in the file (e.g. "https://...", "www.example.co.il", or "buyme.co.il/..."), extract the exact visible link into "redeemUrl" (prefix with "https://" if protocol is omitted).
 - Never invent codes, PINs, amounts, URLs, or policy numbers that are not clearly visible in the file — simply omit missing optional fields.
 - Keep title and notes concise, helpful, and written in natural Hebrew.`;

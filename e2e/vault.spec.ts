@@ -545,4 +545,91 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     expect(swRes.headers()["content-type"]).toContain("javascript");
     expect(swRes.headers()["cache-control"]).toContain("no-cache");
   });
+
+  test("Phase 3D: Tags editor, tag filtering, and custom document categories", async ({
+    page,
+  }) => {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+
+    // 1. Tag filter bar renders on Home tab and filters items accurately
+    await expect(page.locator("#tag-filter-bar")).toBeVisible();
+    await page.locator("#tag-filter-אופנה").click();
+    await expect(page.getByText("Dream Card — קבוצת פוקס")).toBeVisible();
+    await expect(page.getByText("זיכוי החלפת בגדים")).toBeVisible();
+    await expect(page.getByText("ביטוח דירה ותכולה")).toHaveCount(0);
+
+    // Clear tag filter
+    await page.locator("#clear-tag-filter").click();
+    await expect(page.getByText("ביטוח דירה ותכולה")).toBeVisible();
+
+    // 2. Create a Document with a brand-new custom category ("חינוך") + custom & quick-pick tags
+    await page.locator("#desktop-add-button").click();
+    await page.locator("#pick-type-document").click();
+    await page.locator("#input-title").fill("אישור רישום לצהרון עירוני");
+    await page.locator("#input-merchant").fill("עיריית תל אביב");
+    await page.locator("#input-doc-category").selectOption("__custom__");
+    await expect(page.locator("#input-custom-doc-category")).toBeVisible();
+    await page.locator("#input-custom-doc-category").fill("חינוך");
+
+    // Add custom tag via input + Enter, and a quick-pick tag via button
+    await page.locator("#input-tag-draft").fill("#צהרון");
+    await page.locator("#add-tag-button").click();
+    await page
+      .locator("#tag-editor")
+      .getByRole("button", { name: "+ ילדים" })
+      .click();
+    await expect(page.locator("#tag-editor")).toContainText("#צהרון");
+    await expect(page.locator("#tag-editor")).toContainText("#ילדים");
+
+    await page.locator("#submit-add-item").click();
+
+    // 3. Verify card displays custom category & tags, and Documents tab dynamically creates `#doc-filter-חינוך`
+    const createdCard = page
+      .locator("article")
+      .filter({ hasText: "אישור רישום לצהרון עירוני" });
+    await expect(createdCard).toContainText("חינוך");
+    await expect(createdCard).toContainText("#צהרון");
+    await expect(createdCard).toContainText("#ילדים");
+
+    await page.locator("#desktop-nav-documents").click();
+    const customCategoryPill = page.locator("#doc-filter-חינוך");
+    await expect(customCategoryPill).toBeVisible();
+    await customCategoryPill.click();
+    await expect(page.getByText("אישור רישום לצהרון עירוני")).toBeVisible();
+    await expect(page.getByText("ביטוח דירה ותכולה")).toHaveCount(0);
+
+    // 4. Open ItemDetailSheet -> Edit tags (remove #ילדים, add #חוגים) -> click tag in detail sheet to filter
+    await page.getByText("אישור רישום לצהרון עירוני").click();
+    await expect(page.locator("#detail-sheet-tags")).toContainText("#צהרון");
+    await page.locator("#edit-item-button").click();
+    await page
+      .locator("#tag-editor")
+      .getByRole("button", { name: "הסר תגית ילדים" })
+      .click();
+    await page.locator("#input-tag-draft").fill("חוגים");
+    await page.locator("#input-tag-draft").press("Enter");
+    await page.locator("#submit-add-item").click();
+
+    // After saving edits, ItemDetailSheet reappears with updated tags
+    await expect(page.locator("#detail-sheet-tags")).toContainText("#חוגים");
+    await expect(page.locator("#detail-sheet-tags")).not.toContainText(
+      "#ילדים"
+    );
+    await page.locator("#close-detail-sheet").click();
+
+    await expect(createdCard).toContainText("#חוגים");
+    await expect(createdCard).not.toContainText("#ילדים");
+
+    // Clicking tag inside ItemDetailSheet closes the sheet and activates tag filter
+    await page.locator("#doc-filter-הכל").click();
+    await expect(page.getByText("ביטוח דירה ותכולה")).toBeVisible();
+    await page.getByText("אישור רישום לצהרון עירוני").click();
+    await page
+      .locator("#detail-sheet-tags")
+      .getByRole("button", { name: "#חוגים" })
+      .click();
+    await expect(page.locator("#clear-tag-filter")).toBeVisible();
+    await expect(page.getByText("אישור רישום לצהרון עירוני")).toBeVisible();
+    await expect(page.getByText("ביטוח דירה ותכולה")).toHaveCount(0);
+  });
 });

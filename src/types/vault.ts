@@ -75,14 +75,7 @@ export interface StoreCreditMetadata {
   balanceHistory?: BalanceHistoryEntry[];
 }
 
-export type DocumentCategory =
-  | "ביטוח"
-  | "רכב"
-  | "בית"
-  | "בריאות"
-  | "נסיעות"
-  | "אחריות"
-  | "כללי";
+export type DocumentCategory = string;
 
 export interface DocumentMetadata {
   documentCategory: DocumentCategory;
@@ -164,7 +157,7 @@ export const VAULT_TYPE_REGISTRY: Record<VaultItemType, VaultTypeConfig> = {
   },
 };
 
-export const DOCUMENT_CATEGORIES: DocumentCategory[] = [
+export const DEFAULT_DOCUMENT_CATEGORIES = [
   "ביטוח",
   "רכב",
   "בית",
@@ -172,7 +165,60 @@ export const DOCUMENT_CATEGORIES: DocumentCategory[] = [
   "נסיעות",
   "אחריות",
   "כללי",
+] as const;
+
+export const DOCUMENT_CATEGORIES: DocumentCategory[] = [
+  ...DEFAULT_DOCUMENT_CATEGORIES,
 ];
+
+export const DEFAULT_TAG_SUGGESTIONS = [
+  "מתנה",
+  "מסעדות",
+  "אופנה",
+  "ילדים",
+  "בית",
+  "חו״ל",
+  "ביטוח",
+  "רכב",
+] as const;
+
+export const MAX_TAGS_PER_ITEM = 10;
+export const MAX_TAG_LENGTH = 32;
+export const MAX_CATEGORY_LENGTH = 40;
+
+export function normalizeDocumentCategory(
+  raw: string | undefined | null
+): DocumentCategory {
+  if (!raw) return "כללי";
+  const cleaned = raw.replace(/\s+/g, " ").trim().slice(0, MAX_CATEGORY_LENGTH);
+  return cleaned.length > 0 ? cleaned : "כללי";
+}
+
+/**
+ * Cleans and deduplicates user or AI tags: strips leading `#`, collapses
+ * whitespace, enforces length/count caps, and dedupes case-insensitively.
+ */
+export function normalizeTags(raw: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const entry of raw) {
+    if (typeof entry !== "string") continue;
+    const cleaned = entry
+      .replace(/^#+/, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, MAX_TAG_LENGTH);
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(cleaned);
+    if (result.length >= MAX_TAGS_PER_ITEM) break;
+  }
+
+  return result;
+}
 
 export const CURRENCY_SYMBOLS: Record<CurrencyCode, string> = {
   ILS: "₪",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Camera,
@@ -14,6 +14,7 @@ import {
   ReceiptText,
   RotateCcw,
   Sparkles,
+  Tag,
   Trash2,
   X,
 } from "lucide-react";
@@ -26,10 +27,16 @@ import { prepareImageForScan } from "@/lib/image-resize";
 import type { ScannedVaultItem } from "@/lib/scan-schema";
 import {
   CURRENCY_SYMBOLS,
+  DEFAULT_TAG_SUGGESTIONS,
   DOCUMENT_CATEGORIES,
+  MAX_CATEGORY_LENGTH,
+  MAX_TAGS_PER_ITEM,
+  MAX_TAG_LENGTH,
   VAULT_TYPE_REGISTRY,
   appendBalanceHistory,
   isBalanceItem,
+  normalizeDocumentCategory,
+  normalizeTags,
   type CurrencyCode,
   type DocumentCategory,
   type VaultAttachment,
@@ -54,6 +61,8 @@ interface AddItemModalProps {
   editingItem?: VaultItem | null;
   createdByName?: string;
   isLiveMode?: boolean;
+  existingTags?: string[];
+  existingDocumentCategories?: string[];
   onClose: () => void;
   onSave: (
     payload: SaveVaultItemPayload
@@ -61,6 +70,7 @@ interface AddItemModalProps {
 }
 
 const MAX_FILES_PER_SAVE = 6;
+const CUSTOM_CATEGORY_SENTINEL = "__custom__";
 
 const FIELD_CLASS =
   "block h-11 w-full min-w-0 max-w-full appearance-none rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none";
@@ -72,6 +82,8 @@ export function AddItemModal({
   editingItem = null,
   createdByName = "מתן",
   isLiveMode = false,
+  existingTags = [],
+  existingDocumentCategories = [],
   onClose,
   onSave,
 }: AddItemModalProps) {
@@ -96,6 +108,10 @@ export function AddItemModal({
   );
   const [expiresAt, setExpiresAt] = useState(editingItem?.expiresAt ?? "");
   const [notes, setNotes] = useState(editingItem?.notes ?? "");
+  const [tags, setTags] = useState<string[]>(() =>
+    normalizeTags(editingItem?.tags ?? [])
+  );
+  const [tagDraft, setTagDraft] = useState("");
 
   // Voucher / Store Credit fields
   const [amount, setAmount] = useState(
@@ -129,10 +145,12 @@ export function AddItemModal({
       : ""
   );
 
-  // Document fields
+  // Document fields (supports default + user-defined custom categories)
   const [documentCategory, setDocumentCategory] = useState<DocumentCategory>(
     initialDoc?.documentCategory ?? "ביטוח"
   );
+  const [isCustomCategoryMode, setIsCustomCategoryMode] = useState(false);
+  const [customCategoryInput, setCustomCategoryInput] = useState("");
   const [ownerName, setOwnerName] = useState(
     initialDoc?.ownerName ?? "משפחתי"
   );
@@ -155,6 +173,40 @@ export function AddItemModal({
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const existingAttachments = editingItem?.attachments ?? [];
+
+  const categoryOptions = useMemo(() => {
+    const merged: string[] = [];
+    const seen = new Set<string>();
+    const addUnique = (cat: string | undefined) => {
+      if (!cat) return;
+      const cleaned = normalizeDocumentCategory(cat);
+      const key = cleaned.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      merged.push(cleaned);
+    };
+    for (const cat of DOCUMENT_CATEGORIES) addUnique(cat);
+    for (const cat of existingDocumentCategories) addUnique(cat);
+    addUnique(documentCategory);
+    return merged;
+  }, [existingDocumentCategories, documentCategory]);
+
+  const suggestedTags = useMemo(() => {
+    const selectedKeys = new Set(tags.map((t) => t.toLowerCase()));
+    const pool = normalizeTags([...existingTags, ...DEFAULT_TAG_SUGGESTIONS]);
+    return pool.filter((t) => !selectedKeys.has(t.toLowerCase())).slice(0, 8);
+  }, [existingTags, tags]);
+
+  const handleAddTagsFromInput = (raw: string) => {
+    const parts = raw.split(",");
+    const next = normalizeTags([...tags, ...parts]);
+    setTags(next);
+    setTagDraft("");
+  };
+
+  const handleRemoveTag = (tagToRemove: string) => {
+    setTags((prev) => prev.filter((t) => t !== tagToRemove));
+  };
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -187,6 +239,9 @@ export function AddItemModal({
     setMerchantOrIssuer(scanned.merchantOrIssuer);
     setExpiresAt(scanned.expiresAt ?? "");
     setNotes(scanned.notes ?? "");
+    if (scanned.tags && scanned.tags.length > 0) {
+      setTags((prev) => normalizeTags([...prev, ...scanned.tags]));
+    }
 
     const targetType = isEdit ? itemType : scanned.itemType;
     if (targetType === "gift_card" || targetType === "store_credit") {
@@ -200,11 +255,11 @@ export function AddItemModal({
       setBranch(scanned.branch ?? "");
       setReceiptNumber(scanned.receiptNumber ?? "");
     } else {
-      const matchedCategory = DOCUMENT_CATEGORIES.includes(
-        scanned.documentCategory as DocumentCategory
-      )
-        ? (scanned.documentCategory as DocumentCategory)
-        : "כללי";
+      const matchedCategory = normalizeDocumentCategory(
+        scanned.documentCategory
+      );
+      setIsCustomCategoryMode(false);
+      setCustomCategoryInput("");
       setDocumentCategory(matchedCategory);
       setOwnerName(scanned.ownerName ?? "משפחתי");
       setReferenceNumber(scanned.referenceNumber ?? "");
@@ -409,6 +464,15 @@ export function AddItemModal({
       return;
     }
 
+    if (
+      itemType === "document" &&
+      isCustomCategoryMode &&
+      !customCategoryInput.trim()
+    ) {
+      setSaveError("יש להזין שם לקטגוריה החדשה או לבחור קטגוריה מהרשימה.");
+      return;
+    }
+
     const parsedOriginal = Number(amount);
     const parsedRemaining = isEdit ? Number(remainingBalance) : parsedOriginal;
 
@@ -450,6 +514,14 @@ export function AddItemModal({
         : `https://${redeemUrl.trim()}`
       : undefined;
 
+    const resolvedDocumentCategory = isCustomCategoryMode
+      ? normalizeDocumentCategory(customCategoryInput)
+      : normalizeDocumentCategory(documentCategory);
+
+    const finalTags = normalizeTags(
+      tagDraft.trim() ? [...tags, ...tagDraft.split(",")] : tags
+    );
+
     const keptExistingAttachments = existingAttachments.filter(
       (att) => !removedAttachmentIds.includes(att.id)
     );
@@ -471,7 +543,7 @@ export function AddItemModal({
       merchantOrIssuer: merchantOrIssuer.trim(),
       status: nextStatus as VaultItem["status"],
       expiresAt: expiresAt || null,
-      tags: editingItem?.tags ?? [],
+      tags: finalTags,
       notes: notes.trim() || undefined,
       attachments: mergedAttachments,
       createdByName: editingItem?.createdByName ?? createdByName,
@@ -540,7 +612,7 @@ export function AddItemModal({
               ...base,
               itemType: "document",
               metadata: {
-                documentCategory,
+                documentCategory: resolvedDocumentCategory,
                 ownerName: ownerName.trim() || undefined,
                 referenceNumber: referenceNumber.trim() || undefined,
               },
@@ -1128,30 +1200,70 @@ export function AddItemModal({
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:items-end">
                   <div className="min-w-0">
                     <label
-                      htmlFor="input-doc-category"
+                      htmlFor={
+                        isCustomCategoryMode
+                          ? "input-custom-doc-category"
+                          : "input-doc-category"
+                      }
                       className="mb-1.5 block text-xs font-semibold text-ink-secondary"
                     >
                       קטגוריה
                     </label>
-                    <div className="relative">
-                      <select
-                        id="input-doc-category"
-                        value={documentCategory}
-                        onChange={(e) =>
-                          setDocumentCategory(
-                            e.target.value as DocumentCategory
-                          )
-                        }
-                        className={`${FIELD_CLASS} pl-9`}
-                      >
-                        {DOCUMENT_CATEGORIES.map((cat) => (
-                          <option key={cat} value={cat}>
-                            {cat}
+                    {isCustomCategoryMode ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          id="input-custom-doc-category"
+                          type="text"
+                          maxLength={MAX_CATEGORY_LENGTH}
+                          value={customCategoryInput}
+                          onChange={(e) => {
+                            setCustomCategoryInput(e.target.value);
+                            if (saveError) setSaveError(null);
+                          }}
+                          placeholder="למשל: חינוך, מיסים..."
+                          className={`${FIELD_CLASS} flex-1`}
+                        />
+                        <button
+                          id="cancel-custom-category-button"
+                          type="button"
+                          aria-label="חזרה לרשימת הקטגוריות"
+                          onClick={() => {
+                            setIsCustomCategoryMode(false);
+                            setCustomCategoryInput("");
+                            if (saveError) setSaveError(null);
+                          }}
+                          className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-subtle text-ink-secondary hover:bg-hairline hover:text-ink"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="relative">
+                        <select
+                          id="input-doc-category"
+                          value={documentCategory}
+                          onChange={(e) => {
+                            if (e.target.value === CUSTOM_CATEGORY_SENTINEL) {
+                              setIsCustomCategoryMode(true);
+                              setCustomCategoryInput("");
+                              return;
+                            }
+                            setDocumentCategory(e.target.value);
+                          }}
+                          className={`${FIELD_CLASS} pl-9`}
+                        >
+                          {categoryOptions.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                          <option value={CUSTOM_CATEGORY_SENTINEL}>
+                            + קטגוריה חדשה...
                           </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-                    </div>
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+                      </div>
+                    )}
                   </div>
                   <div className="min-w-0">
                     <label
@@ -1207,6 +1319,92 @@ export function AddItemModal({
                 </div>
               </>
             )}
+
+            {/* Tag Chip Editor (All Item Types) */}
+            <div id="tag-editor" className="min-w-0 space-y-2">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="input-tag-draft"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary"
+                >
+                  <Tag className="h-3.5 w-3.5 text-brand" />
+                  <span>תגיות (אופציונלי)</span>
+                </label>
+                <span className="text-[11px] text-ink-muted tabular-nums">
+                  {tags.length}/{MAX_TAGS_PER_ITEM}
+                </span>
+              </div>
+
+              {tags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1 rounded-full bg-brand-soft py-1 pr-2.5 pl-1.5 text-xs font-semibold text-brand"
+                    >
+                      <span>#{tag}</span>
+                      <button
+                        type="button"
+                        aria-label={`הסר תגית ${tag}`}
+                        onClick={() => handleRemoveTag(tag)}
+                        className="flex h-4 w-4 items-center justify-center rounded-full hover:bg-brand hover:text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {tags.length < MAX_TAGS_PER_ITEM && (
+                <div className="flex gap-2">
+                  <input
+                    id="input-tag-draft"
+                    type="text"
+                    maxLength={MAX_TAG_LENGTH}
+                    value={tagDraft}
+                    onChange={(e) => setTagDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === ",") {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (tagDraft.trim()) {
+                          handleAddTagsFromInput(tagDraft);
+                        }
+                      }
+                    }}
+                    placeholder="למשל: מתנה, ילדים, רכב"
+                    className={`${FIELD_CLASS} flex-1`}
+                  />
+                  <button
+                    id="add-tag-button"
+                    type="button"
+                    disabled={!tagDraft.trim()}
+                    onClick={() => handleAddTagsFromInput(tagDraft)}
+                    className="inline-flex h-11 shrink-0 items-center gap-1 rounded-xl border border-brand/30 bg-brand-soft px-3.5 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-45"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>הוסף</span>
+                  </button>
+                </div>
+              )}
+
+              {tags.length < MAX_TAGS_PER_ITEM && suggestedTags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span className="text-[11px] text-ink-muted">בחירה מהירה:</span>
+                  {suggestedTags.map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onClick={() => handleAddTagsFromInput(suggestion)}
+                      className="rounded-full border border-hairline bg-canvas px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:bg-brand-soft hover:text-brand"
+                    >
+                      + {suggestion}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <div className="min-w-0">
               <label

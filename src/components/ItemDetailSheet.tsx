@@ -17,6 +17,7 @@ import {
   Plus,
   ReceiptText,
   RotateCcw,
+  Tag,
   Trash2,
   X,
 } from "lucide-react";
@@ -69,6 +70,7 @@ interface ItemDetailSheetProps {
     itemId: string,
     attachmentId: string
   ) => Promise<{ error?: string } | void>;
+  onSelectTag?: (tag: string) => void;
   onNotify: (message: string) => void;
 }
 
@@ -86,6 +88,7 @@ export function ItemDetailSheet({
   onDelete,
   onAddAttachments,
   onDeleteAttachment,
+  onSelectTag,
   onNotify,
 }: ItemDetailSheetProps) {
   const quickFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -570,6 +573,31 @@ export function ItemDetailSheet({
                   הערות
                 </div>
                 <p className="whitespace-pre-wrap break-words">{item.notes}</p>
+              </div>
+            )}
+
+            {/* Tags */}
+            {item.tags.length > 0 && (
+              <div id="detail-sheet-tags">
+                <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+                  <Tag className="h-3.5 w-3.5" />
+                  <span>תגיות</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {item.tags.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => {
+                        onSelectTag?.(tag);
+                        onClose();
+                      }}
+                      className="inline-flex items-center rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 

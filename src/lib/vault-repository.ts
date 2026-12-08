@@ -1,14 +1,16 @@
 import type { FamilyMember } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type {
-  BalanceHistoryActionType,
-  BalanceHistoryEntry,
-  DocumentMetadata,
-  GiftCardMetadata,
-  StoreCreditMetadata,
-  VaultAttachment,
-  VaultItem,
-  VaultItemStatus,
+import {
+  normalizeDocumentCategory,
+  normalizeTags,
+  type BalanceHistoryActionType,
+  type BalanceHistoryEntry,
+  type DocumentMetadata,
+  type GiftCardMetadata,
+  type StoreCreditMetadata,
+  type VaultAttachment,
+  type VaultItem,
+  type VaultItemStatus,
 } from "@/types/vault";
 
 export const VAULT_STORAGE_BUCKET = "vault-files";
@@ -100,7 +102,7 @@ export function mapDbRowToVaultItem(
     merchantOrIssuer: row.merchant_or_issuer,
     status: row.status,
     expiresAt: row.expires_at,
-    tags: row.tags ?? [],
+    tags: normalizeTags(row.tags ?? []),
     notes: row.notes ?? undefined,
     attachments,
     createdByName: row.created_by_name,
@@ -162,10 +164,9 @@ export function mapDbRowToVaultItem(
   }
 
   const docMeta: DocumentMetadata = {
-    documentCategory:
-      typeof meta.documentCategory === "string"
-        ? (meta.documentCategory as DocumentMetadata["documentCategory"])
-        : "כללי",
+    documentCategory: normalizeDocumentCategory(
+      typeof meta.documentCategory === "string" ? meta.documentCategory : null
+    ),
     ownerName: typeof meta.ownerName === "string" ? meta.ownerName : undefined,
     referenceNumber:
       typeof meta.referenceNumber === "string"

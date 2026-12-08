@@ -22,16 +22,20 @@ interface VaultItemCardProps {
   item: VaultItem;
   todayIso: string | null;
   copiedItemId: string | null;
+  activeTagFilter?: string | null;
   onSelect: (item: VaultItem) => void;
   onCopyCode: (itemId: string, code: string) => void;
+  onSelectTag?: (tag: string) => void;
 }
 
 export function VaultItemCard({
   item,
   todayIso,
   copiedItemId,
+  activeTagFilter = null,
   onSelect,
   onCopyCode,
+  onSelectTag,
 }: VaultItemCardProps) {
   const typeConfig = VAULT_TYPE_REGISTRY[item.itemType];
   const daysLeft = getDaysUntilExpiry(item.expiresAt, todayIso);
@@ -59,24 +63,27 @@ export function VaultItemCard({
         )
       : 0;
 
+  const visibleTags = item.tags.slice(0, 3);
+  const hiddenTagsCount = Math.max(0, item.tags.length - visibleTags.length);
+
   return (
     <article
       id={`vault-card-${item.id}`}
-      className={`vault-card group relative rounded-2xl p-4 sm:p-5 ${
+      onClick={() => onSelect(item)}
+      className={`vault-card group relative cursor-pointer rounded-2xl p-4 sm:p-5 ${
         isUsedOrArchived ? "opacity-65" : ""
       }`}
     >
       <div
         role="button"
         tabIndex={0}
-        onClick={() => onSelect(item)}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             onSelect(item);
           }
         }}
-        className="cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+        className="rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
       >
         {/* Top Row: Icon + Title + Value / Category */}
         <div className="flex items-start justify-between gap-3">
@@ -152,7 +159,7 @@ export function VaultItemCard({
             </div>
           )}
 
-        {/* Meta Footer Row: Expiry + Attachments + Tags */}
+        {/* Meta Footer Row: Expiry + Attachments + Reference */}
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             {isUsedOrArchived ? (
@@ -198,6 +205,39 @@ export function VaultItemCard({
           )}
         </div>
       </div>
+
+      {/* Compact Tag Pills (clickable to filter workspace by tag) */}
+      {visibleTags.length > 0 && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          {visibleTags.map((tag) => {
+            const isActiveTag =
+              activeTagFilter !== null &&
+              activeTagFilter.toLowerCase() === tag.toLowerCase();
+            return (
+              <button
+                key={tag}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectTag?.(tag);
+                }}
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                  isActiveTag
+                    ? "bg-brand text-white"
+                    : "bg-subtle/80 text-ink-secondary hover:bg-brand-soft hover:text-brand"
+                }`}
+              >
+                #{tag}
+              </button>
+            );
+          })}
+          {hiddenTagsCount > 0 && (
+            <span className="text-[11px] font-medium text-ink-muted tabular-nums">
+              +{hiddenTagsCount}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Quick One-Tap Copy Code Bar for Vouchers & Credits */}
       {code && !isUsedOrArchived && (
