@@ -35,6 +35,7 @@ import {
   AddItemModal,
   type SaveVaultItemPayload,
 } from "@/components/AddItemModal";
+import { CashierCodeModal } from "@/components/CashierCodeModal";
 import { ExpiryRemindersModal } from "@/components/ExpiryRemindersModal";
 import { FamilyMembersModal } from "@/components/FamilyMembersModal";
 import { ItemDetailSheet } from "@/components/ItemDetailSheet";
@@ -129,6 +130,7 @@ export function VaultWorkspace({
   const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [cashierItemId, setCashierItemId] = useState<string | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<VaultItem | null>(null);
   const [isExpiryOpen, setIsExpiryOpen] = useState(false);
@@ -154,6 +156,13 @@ export function VaultWorkspace({
     () => items.find((item) => item.id === selectedItemId) ?? null,
     [items, selectedItemId]
   );
+
+  const cashierItem = useMemo(() => {
+    if (!cashierItemId) return null;
+    const found = items.find((item) => item.id === cashierItemId);
+    if (!found || !isBalanceItem(found) || !found.metadata.cardCode) return null;
+    return found;
+  }, [items, cashierItemId]);
 
   // Merge default document categories with any user-defined custom categories present in items
   const allDocumentCategories = useMemo(() => {
@@ -1388,6 +1397,7 @@ export function VaultWorkspace({
                   onSelect={(clicked) => setSelectedItemId(clicked.id)}
                   onCopyCode={handleCopyCode}
                   onSelectTag={handleToggleTagFilter}
+                  onShowCashierCode={(clicked) => setCashierItemId(clicked.id)}
                 />
               ))}
             </div>
@@ -1494,6 +1504,21 @@ export function VaultWorkspace({
           onDeleteAttachment={handleDeleteAttachment}
           onSelectTag={handleSelectTagFromSheet}
           onNotify={showToast}
+        />
+      )}
+
+      {cashierItem && cashierItem.metadata.cardCode && (
+        <CashierCodeModal
+          item={cashierItem}
+          code={cashierItem.metadata.cardCode}
+          pinCode={
+            cashierItem.itemType === "gift_card"
+              ? cashierItem.metadata.pinCode
+              : undefined
+          }
+          isCopied={copiedId === cashierItem.id}
+          onCopyCode={handleCopyCode}
+          onClose={() => setCashierItemId(null)}
         />
       )}
 
