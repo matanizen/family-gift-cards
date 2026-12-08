@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   Camera,
   CheckCircle2,
   ChevronDown,
@@ -13,6 +14,7 @@ import {
   Plus,
   ReceiptText,
   RotateCcw,
+  Smartphone,
   Sparkles,
   Tag,
   Trash2,
@@ -24,6 +26,7 @@ import {
   uploadTempScanFileToSupabase,
   validateClientFiles,
 } from "@/lib/direct-upload";
+import { findPotentialDuplicate } from "@/lib/duplicate-check";
 import { prepareImageForScan } from "@/lib/image-resize";
 import type { ScannedVaultItem } from "@/lib/scan-schema";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
@@ -37,6 +40,7 @@ import {
   MAX_TAG_LENGTH,
   VAULT_TYPE_REGISTRY,
   appendBalanceHistory,
+  formatMoney,
   inferMimeTypeFromName,
   isBalanceItem,
   isSafeHttpUrl,
@@ -66,9 +70,12 @@ interface AddItemModalProps {
   editingItem?: VaultItem | null;
   createdByName?: string;
   isLiveMode?: boolean;
+  existingItems?: VaultItem[];
   existingTags?: string[];
   existingDocumentCategories?: string[];
   onClose: () => void;
+  onOpenExistingItem?: (itemId: string) => void;
+  onOpenShortcutSetup?: () => void;
   onSave: (
     payload: SaveVaultItemPayload
   ) => Promise<{ error?: string } | void> | void;
@@ -94,9 +101,12 @@ export function AddItemModal({
   editingItem = null,
   createdByName = "מתן",
   isLiveMode = false,
+  existingItems = [],
   existingTags = [],
   existingDocumentCategories = [],
   onClose,
+  onOpenExistingItem,
+  onOpenShortcutSetup,
   onSave,
 }: AddItemModalProps) {
   const isEdit = Boolean(editingItem);
@@ -1534,6 +1544,59 @@ export function AddItemModal({
             </div>
           </div>
 
+          {/* Live Duplicate Voucher / Document Guard (Non-Blocking) */}
+          {(() => {
+            const dup = findPotentialDuplicate(
+              {
+                cardCode: itemType !== "document" ? cardCode : null,
+                receiptNumber:
+                  itemType === "store_credit" ? receiptNumber : null,
+                referenceNumber:
+                  itemType === "document" ? referenceNumber : null,
+                merchantOrIssuer,
+              },
+              existingItems,
+              editingItem?.id ?? null
+            );
+            if (!dup) return null;
+            return (
+              <div
+                id="duplicate-warning-banner"
+                role="status"
+                className="flex flex-col gap-2.5 rounded-2xl border border-warning/35 bg-warning-soft px-3.5 py-3 text-xs text-warning sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex min-w-0 items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-bold">
+                      שים לב — כבר קיים פריט עם {dup.reason} בכספת
+                    </div>
+                    <div className="mt-0.5 truncate text-[11px] opacity-90">
+                      {dup.item.title} · {dup.item.merchantOrIssuer}
+                      {isBalanceItem(dup.item)
+                        ? ` · יתרה ${formatMoney(
+                            dup.item.metadata.remainingBalance,
+                            dup.item.metadata.currency
+                          )}`
+                        : ""}
+                      {dup.item.status === "used" ? " (נוצל)" : ""}
+                    </div>
+                  </div>
+                </div>
+                {onOpenExistingItem && (
+                  <button
+                    id="open-duplicate-item-button"
+                    type="button"
+                    onClick={() => onOpenExistingItem(dup.item.id)}
+                    className="shrink-0 self-start rounded-xl bg-warning px-3 py-1.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 sm:self-center"
+                  >
+                    פתח פריט קיים
+                  </button>
+                )}
+              </div>
+            );
+          })()}
+
           {saveError && (
             <div
               role="alert"
@@ -1561,6 +1624,20 @@ export function AddItemModal({
                   : "שמור בכספת"}
             </span>
           </button>
+
+          {!isEdit && onOpenShortcutSetup && (
+            <button
+              id="open-ios-shortcut-guide"
+              type="button"
+              onClick={onOpenShortcutSetup}
+              className="flex w-full items-center justify-center gap-1.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:text-brand"
+            >
+              <Smartphone className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                רוצה לשלוח שוברים ישירות מוואטסאפ או SMS? הגדר קיצור דרך לאייפון
+              </span>
+            </button>
+          )}
         </form>
       </div>
     </div>
