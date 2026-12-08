@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import { z } from "zod";
 import { getAuthorizedFamilyMember, type FamilyMember } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -12,8 +13,10 @@ import {
 } from "@/lib/vault-repository";
 import {
   MAX_CATEGORY_LENGTH,
+  MAX_MONETARY_AMOUNT,
   appendBalanceHistory,
   isSafeHttpUrl,
+  isValidIsoDate,
   normalizeDocumentCategory,
   normalizeTags,
   type BalanceHistoryEntry,
@@ -33,6 +36,8 @@ const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
 ]);
 
 const uuidSchema = z.string().uuid("מזהה פריט לא תקין.");
+const STORAGE_FILENAME_RE =
+  /^[0-9a-zA-Z_-]+\.(jpg|jpeg|png|webp|heic|heif|pdf)$/;
 
 const baseItemFieldsSchema = z.object({
   title: z.string().trim().min(1, "יש להזין כותרת").max(160),
@@ -45,15 +50,24 @@ const baseItemFieldsSchema = z.object({
     .string()
     .trim()
     .optional()
-    .transform((v) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)),
+    .transform((v) => (isValidIsoDate(v) ? v : null)),
   notes: z
     .string()
     .trim()
     .max(1000)
     .optional()
     .transform((v) => (v ? v : null)),
-  amount: z.coerce.number().nonnegative().optional().default(0),
-  remainingBalance: z.coerce.number().nonnegative().optional(),
+  amount: z.coerce
+    .number()
+    .min(0, "הסכום אינו תקין.")
+    .max(MAX_MONETARY_AMOUNT, "הסכום גבוה מהמותר.")
+    .optional()
+    .default(0),
+  remainingBalance: z.coerce
+    .number()
+    .min(0, "היתרה אינה תקינה.")
+    .max(MAX_MONETARY_AMOUNT, "היתרה גבוהה מהמותר.")
+    .optional(),
   currency: z.enum(["ILS", "USD", "EUR"]).optional().default("ILS"),
   cardCode: z.string().trim().max(120).optional(),
   pinCode: z.string().trim().max(40).optional(),
@@ -79,9 +93,22 @@ const baseItemFieldsSchema = z.object({
   referenceNumber: z.string().trim().max(100).optional(),
 });
 
-const createItemInputSchema = baseItemFieldsSchema.extend({
-  itemType: z.enum(["gift_card", "store_credit", "document"]),
-});
+const createItemInputSchema = baseItemFieldsSchema
+  .extend({
+    itemType: z.enum(["gift_card", "store_credit", "document"]),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      (data.itemType === "gift_card" || data.itemType === "store_credit") &&
+      data.amount <= 0
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["amount"],
+        message: "יש להזין סכום מקורי חיובי עבור שובר או זיכוי.",
+      });
+    }
+  });
 
 const updateItemInputSchema = baseItemFieldsSchema.extend({
   id: uuidSchema,
@@ -112,106 +139,11 @@ function parseTagsFromFormData(formData: FormData): string[] {
   return normalizeTags(trimmed.split(","));
 }
 
-function sanitizeFileExt(fileName: string, mimeType: string): string {
-  const ext = fileName
-    .split(".")
-    .pop()
-    ?.toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-  if (ext && ext.length <= 5) return ext;
-  if (mimeType === "image/png") return "png";
-  if (mimeType === "image/webp") return "webp";
-  if (mimeType === "application/pdf") return "pdf";
-  return "jpg";
-}
-
-function extractUploadedFiles(formData: FormData): File[] {
-  const multi = formData.getAll("attachments");
-  const single = formData.get("attachment");
-  const raw = multi.length > 0 ? multi : single ? [single] : [];
-  return raw.filter((entry): entry is File => entry instanceof File && entry.size > 0);
-}
-
-function validateUploadedFiles(files: File[]): string | null {
-  if (files.length > MAX_FILES_PER_UPLOAD) {
-    return `ניתן לצרף עד ${MAX_FILES_PER_UPLOAD} קבצים בפעולה אחת.`;
-  }
-  for (const file of files) {
-    if (file.size > MAX_ATTACHMENT_BYTES) {
-      return `הקובץ "${file.name}" גדול מ-50MB.`;
-    }
-    const mimeType = file.type || "image/jpeg";
-    if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(mimeType)) {
-      return `פורמט הקובץ "${file.name}" לא נתמך. ניתן לצרף JPG, PNG, WebP, HEIC או PDF.`;
-    }
-  }
-  return null;
-}
-
-async function uploadFilesForItem(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
-  itemId: string,
-  files: File[]
-): Promise<{
-  attachments: AttachmentDbRow[];
-  signedUrlByPath: Map<string, string>;
-  failedCount: number;
-}> {
-  const attachments: AttachmentDbRow[] = [];
-  const signedUrlByPath = new Map<string, string>();
-  let failedCount = 0;
-
-  await Promise.all(
-    files.map(async (file) => {
-      const mimeType = file.type || "image/jpeg";
-      const ext = sanitizeFileExt(file.name, mimeType);
-      const storagePath = `${itemId}/${crypto.randomUUID()}.${ext}`;
-      const fileBuffer = Buffer.from(await file.arrayBuffer());
-
-      const { error: uploadError } = await supabase.storage
-        .from(VAULT_STORAGE_BUCKET)
-        .upload(storagePath, fileBuffer, {
-          contentType: mimeType,
-          upsert: false,
-        });
-
-      if (uploadError) {
-        console.error("[uploadFilesForItem] Storage upload failed:", uploadError);
-        failedCount += 1;
-        return;
-      }
-
-      const [attResult, signedResult] = await Promise.all([
-        supabase
-          .from("item_attachments")
-          .insert({
-            item_id: itemId,
-            storage_path: storagePath,
-            file_name: file.name || `attachment.${ext}`,
-            mime_type: mimeType,
-            file_size_bytes: file.size,
-          })
-          .select(
-            "id, item_id, storage_path, file_name, mime_type, file_size_bytes"
-          )
-          .single(),
-        supabase.storage
-          .from(VAULT_STORAGE_BUCKET)
-          .createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS),
-      ]);
-
-      if (attResult.data) {
-        attachments.push(attResult.data as AttachmentDbRow);
-      } else {
-        failedCount += 1;
-      }
-      if (signedResult.data?.signedUrl) {
-        signedUrlByPath.set(storagePath, signedResult.data.signedUrl);
-      }
-    })
-  );
-
-  return { attachments, signedUrlByPath, failedCount };
+function isValidItemStoragePath(itemId: string, storagePath: string): boolean {
+  const prefix = `${itemId}/`;
+  if (!storagePath.startsWith(prefix)) return false;
+  const relativeName = storagePath.slice(prefix.length);
+  return STORAGE_FILENAME_RE.test(relativeName);
 }
 
 export async function createVaultItemAction(
@@ -244,12 +176,6 @@ export async function createVaultItemAction(
     return {
       error: parsed.error.issues[0]?.message ?? "הפרטים שהוזנו אינם תקינים.",
     };
-  }
-
-  const files = extractUploadedFiles(formData);
-  const fileError = validateUploadedFiles(files);
-  if (fileError) {
-    return { error: fileError };
   }
 
   const input = parsed.data;
@@ -309,31 +235,12 @@ export async function createVaultItemAction(
     return { error: "שמירת הפריט נכשלה. נסה שוב." };
   }
 
-  let attachments: AttachmentDbRow[] = [];
-  let signedUrlByPath = new Map<string, string>();
-  let warning: string | undefined;
+  const item = mapDbRowToVaultItem({
+    ...(insertedItem as unknown as VaultItemDbRow),
+    item_attachments: [],
+  });
 
-  if (files.length > 0) {
-    const uploaded = await uploadFilesForItem(supabase, insertedItem.id, files);
-    attachments = uploaded.attachments;
-    signedUrlByPath = uploaded.signedUrlByPath;
-    if (uploaded.failedCount > 0) {
-      warning =
-        uploaded.failedCount === files.length
-          ? "הפריט נשמר, אך העלאת הקבצים המצורפים נכשלה."
-          : `הפריט נשמר, אך ${uploaded.failedCount} קבצים לא הועלו.`;
-    }
-  }
-
-  const item = mapDbRowToVaultItem(
-    {
-      ...(insertedItem as unknown as VaultItemDbRow),
-      item_attachments: attachments,
-    },
-    signedUrlByPath
-  );
-
-  return { item, warning };
+  return { item };
 }
 
 export async function updateVaultItemAction(
@@ -373,12 +280,6 @@ export async function updateVaultItemAction(
     };
   }
 
-  const newFiles = extractUploadedFiles(formData);
-  const fileError = validateUploadedFiles(newFiles);
-  if (fileError) {
-    return { error: fileError };
-  }
-
   let removedAttachmentIds: string[] = [];
   const rawRemoved = formData.get("removedAttachmentIds");
   if (typeof rawRemoved === "string" && rawRemoved.trim()) {
@@ -396,7 +297,7 @@ export async function updateVaultItemAction(
   const { data: existing, error: fetchError } = await supabase
     .from("vault_items")
     .select(
-      "id, item_type, status, metadata, created_by_name, created_at, item_attachments(id, item_id, storage_path, file_name, mime_type, file_size_bytes)"
+      "id, item_type, status, metadata, updated_at, created_by_name, created_at, item_attachments(id, item_id, storage_path, file_name, mime_type, file_size_bytes)"
     )
     .eq("id", input.id)
     .single();
@@ -408,16 +309,17 @@ export async function updateVaultItemAction(
   const itemType = existing.item_type as "gift_card" | "store_credit" | "document";
   const existingMeta = (existing.metadata ?? {}) as Record<string, unknown>;
   const prevBalance = Number(existingMeta.remainingBalance) || 0;
+  const existingPrevBalance =
+    typeof existingMeta.previousBalance === "number" &&
+    existingMeta.previousBalance > 0
+      ? existingMeta.previousBalance
+      : undefined;
   const existingHistory = Array.isArray(existingMeta.balanceHistory)
     ? (existingMeta.balanceHistory as BalanceHistoryEntry[])
     : undefined;
   const existingLastCheck =
     typeof existingMeta.lastBalanceCheckAt === "string"
       ? existingMeta.lastBalanceCheckAt
-      : undefined;
-  const existingCheckUrl =
-    typeof existingMeta.balanceCheckUrl === "string"
-      ? existingMeta.balanceCheckUrl
       : undefined;
 
   const effectiveRemaining =
@@ -449,16 +351,26 @@ export async function updateVaultItemAction(
         ? "used"
         : "active";
 
+  // Preserve previousBalance when editing a used card or transitioning active -> used
+  const nextPreviousBalance =
+    nextStatus === "used"
+      ? prevBalance > 0
+        ? prevBalance
+        : existingPrevBalance
+      : undefined;
+
   const metadata =
     itemType === "gift_card"
       ? {
           originalAmount: effectiveOriginal,
           remainingBalance: effectiveRemaining,
           currency: input.currency,
+          ...(nextPreviousBalance !== undefined
+            ? { previousBalance: nextPreviousBalance }
+            : {}),
           ...(input.cardCode ? { cardCode: input.cardCode } : {}),
           ...(input.pinCode ? { pinCode: input.pinCode } : {}),
           ...(input.redeemUrl ? { redeemUrl: input.redeemUrl } : {}),
-          ...(existingCheckUrl ? { balanceCheckUrl: existingCheckUrl } : {}),
           ...(nextLastCheck ? { lastBalanceCheckAt: nextLastCheck } : {}),
           ...(nextHistory ? { balanceHistory: nextHistory } : {}),
         }
@@ -467,6 +379,9 @@ export async function updateVaultItemAction(
             originalAmount: effectiveOriginal,
             remainingBalance: effectiveRemaining,
             currency: input.currency,
+            ...(nextPreviousBalance !== undefined
+              ? { previousBalance: nextPreviousBalance }
+              : {}),
             ...(input.cardCode ? { cardCode: input.cardCode } : {}),
             ...(input.branch ? { branch: input.branch } : {}),
             ...(input.receiptNumber
@@ -484,127 +399,73 @@ export async function updateVaultItemAction(
           };
 
   const tags = parseTagsFromFormData(formData);
+  const existingAttachments = (existing.item_attachments ?? []) as AttachmentDbRow[];
+  const removedSet = new Set(removedAttachmentIds);
+  const toRemove = existingAttachments.filter((att) => removedSet.has(att.id));
+  const idsToDelete = toRemove.map((a) => a.id);
+  const pathsToDelete = toRemove.map((a) => a.storage_path);
 
-  const { data: updatedRow, error: updateError } = await supabase
-    .from("vault_items")
-    .update({
-      title: input.title,
-      merchant_or_issuer: input.merchantOrIssuer,
-      status: nextStatus,
-      expires_at: input.expiresAt,
-      notes: input.notes,
-      tags,
-      metadata,
-    })
-    .eq("id", input.id)
-    .select(
-      "id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at"
-    )
-    .single();
+  // Run item update and removed-attachment DB cleanup concurrently
+  const [updateResult, delAttResult] = await Promise.all([
+    supabase
+      .from("vault_items")
+      .update({
+        title: input.title,
+        merchant_or_issuer: input.merchantOrIssuer,
+        status: nextStatus,
+        expires_at: input.expiresAt,
+        notes: input.notes,
+        tags,
+        metadata,
+      })
+      .eq("id", input.id)
+      .eq("updated_at", existing.updated_at)
+      .select(
+        "id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at"
+      ),
+    idsToDelete.length > 0
+      ? supabase
+          .from("item_attachments")
+          .delete()
+          .in("id", idsToDelete)
+          .eq("item_id", input.id)
+      : Promise.resolve({ error: null }),
+  ]);
 
-  if (updateError || !updatedRow) {
-    console.error("[updateVaultItemAction] Update failed:", updateError);
+  if (updateResult.error) {
+    console.error("[updateVaultItemAction] Update failed:", updateResult.error);
     return { error: "עדכון הפריט נכשל. נסה שוב." };
   }
 
-  const existingAttachments = (existing.item_attachments ?? []) as AttachmentDbRow[];
-  const removedSet = new Set(removedAttachmentIds);
+  const updatedRow = updateResult.data?.[0];
+  if (!updatedRow) {
+    return { error: "הפריט עודכן במקביל ממכשיר אחר. רענן ונסה שוב." };
+  }
 
-  // Remove selected attachments (DB rows first, then Storage objects)
-  let keptAttachments = existingAttachments;
-  if (removedSet.size > 0) {
-    const toRemove = existingAttachments.filter((att) => removedSet.has(att.id));
-    if (toRemove.length > 0) {
-      const idsToDelete = toRemove.map((a) => a.id);
-      const pathsToDelete = toRemove.map((a) => a.storage_path);
-      const { error: delAttError } = await supabase
-        .from("item_attachments")
-        .delete()
-        .in("id", idsToDelete)
-        .eq("item_id", input.id);
+  const keptAttachments =
+    idsToDelete.length > 0 && !delAttResult.error
+      ? existingAttachments.filter((att) => !removedSet.has(att.id))
+      : existingAttachments;
 
-      if (!delAttError) {
-        keptAttachments = existingAttachments.filter(
-          (att) => !removedSet.has(att.id)
-        );
+  if (pathsToDelete.length > 0 && !delAttResult.error) {
+    after(async () => {
+      try {
         await supabase.storage.from(VAULT_STORAGE_BUCKET).remove(pathsToDelete);
+      } catch (storageErr) {
+        console.error(
+          "[updateVaultItemAction] Deferred storage cleanup failed:",
+          storageErr
+        );
       }
-    }
+    });
   }
 
-  let newAttachments: AttachmentDbRow[] = [];
-  let signedUrlByPath = new Map<string, string>();
-  let warning: string | undefined;
+  const item = mapDbRowToVaultItem({
+    ...(updatedRow as unknown as VaultItemDbRow),
+    item_attachments: keptAttachments,
+  });
 
-  if (newFiles.length > 0) {
-    const uploaded = await uploadFilesForItem(supabase, input.id, newFiles);
-    newAttachments = uploaded.attachments;
-    signedUrlByPath = uploaded.signedUrlByPath;
-    if (uploaded.failedCount > 0) {
-      warning = `השינויים נשמרו, אך ${uploaded.failedCount} קבצים לא הועלו.`;
-    }
-  }
-
-  const item = mapDbRowToVaultItem(
-    {
-      ...(updatedRow as unknown as VaultItemDbRow),
-      item_attachments: [...keptAttachments, ...newAttachments],
-    },
-    signedUrlByPath
-  );
-
-  return { item, warning };
-}
-
-export async function addAttachmentsAction(
-  itemId: string,
-  formData: FormData
-): Promise<{
-  attachments?: VaultAttachment[];
-  warning?: string;
-  error?: string;
-}> {
-  const auth = await getAuthorizedFamilyMember();
-  if (auth.status !== "authorized") {
-    return { error: "אין הרשאה לצרף קבצים." };
-  }
-
-  if (!uuidSchema.safeParse(itemId).success) {
-    return { error: "מזהה פריט לא תקין." };
-  }
-
-  const files = extractUploadedFiles(formData);
-  if (files.length === 0) {
-    return { error: "לא נבחרו קבצים להעלאה." };
-  }
-  const fileError = validateUploadedFiles(files);
-  if (fileError) {
-    return { error: fileError };
-  }
-
-  const supabase = await createSupabaseServerClient();
-  const uploaded = await uploadFilesForItem(supabase, itemId, files);
-
-  if (uploaded.attachments.length === 0) {
-    return { error: "העלאת הקבצים נכשלה. נסה שוב." };
-  }
-
-  const mapped: VaultAttachment[] = uploaded.attachments.map((att) => ({
-    id: att.id,
-    fileName: att.file_name,
-    mimeType: att.mime_type,
-    fileSizeBytes: Number(att.file_size_bytes) || 0,
-    storagePath: att.storage_path,
-    previewUrl: uploaded.signedUrlByPath.get(att.storage_path),
-  }));
-
-  return {
-    attachments: mapped,
-    warning:
-      uploaded.failedCount > 0
-        ? `${uploaded.failedCount} קבצים לא הועלו.`
-        : undefined,
-  };
+  return { item };
 }
 
 const uploadedDescriptorSchema = z.object({
@@ -620,7 +481,8 @@ const uploadedDescriptorSchema = z.object({
 /**
  * Registers metadata rows in `item_attachments` for files already uploaded
  * directly from the browser to the private Supabase Storage bucket (bypassing
- * Vercel's 4.5 MB Serverless Function payload cap) and returns fresh Signed URLs.
+ * Vercel's 4.5 MB Serverless Function payload cap) and returns fresh Signed URLs
+ * concurrently in a single parallel round-trip.
  */
 export async function registerAttachmentsAction(
   itemId: string,
@@ -653,49 +515,47 @@ export async function registerAttachmentsAction(
     return { error: "פרטי הקבצים שהועלו אינם תקינים." };
   }
 
-  const expectedPrefix = `${itemId}/`;
   for (const desc of parsed.data) {
-    if (
-      !desc.storagePath.startsWith(expectedPrefix) ||
-      desc.storagePath.includes("..")
-    ) {
+    if (!isValidItemStoragePath(itemId, desc.storagePath)) {
       return { error: "נתיב קובץ לא תקין." };
     }
   }
 
   const supabase = await createSupabaseServerClient();
+  const paths = parsed.data.map((desc) => desc.storagePath);
 
-  const { data: insertedRows, error: insertError } = await supabase
-    .from("item_attachments")
-    .insert(
-      parsed.data.map((desc) => ({
-        item_id: itemId,
-        storage_path: desc.storagePath,
-        file_name: desc.fileName,
-        mime_type: desc.mimeType,
-        file_size_bytes: desc.fileSizeBytes,
-      }))
-    )
-    .select("id, item_id, storage_path, file_name, mime_type, file_size_bytes");
+  // Insert DB rows and mint fresh Signed URLs concurrently (saves 1 full RTT)
+  const [insertRes, signedRes] = await Promise.all([
+    supabase
+      .from("item_attachments")
+      .insert(
+        parsed.data.map((desc) => ({
+          item_id: itemId,
+          storage_path: desc.storagePath,
+          file_name: desc.fileName,
+          mime_type: desc.mimeType,
+          file_size_bytes: desc.fileSizeBytes,
+        }))
+      )
+      .select("id, item_id, storage_path, file_name, mime_type, file_size_bytes"),
+    supabase.storage
+      .from(VAULT_STORAGE_BUCKET)
+      .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS),
+  ]);
 
-  if (insertError || !insertedRows || insertedRows.length === 0) {
-    console.error("[registerAttachmentsAction] DB insert failed:", insertError);
+  if (insertRes.error || !insertRes.data || insertRes.data.length === 0) {
+    console.error("[registerAttachmentsAction] DB insert failed:", insertRes.error);
     return { error: "שמירת פרטי הקבצים נכשלה. נסה שוב." };
   }
 
-  const paths = insertedRows.map((row) => row.storage_path);
-  const { data: signedData } = await supabase.storage
-    .from(VAULT_STORAGE_BUCKET)
-    .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
-
   const signedByPath = new Map<string, string>();
-  for (const entry of signedData ?? []) {
+  for (const entry of signedRes.data ?? []) {
     if (entry.path && entry.signedUrl) {
       signedByPath.set(entry.path, entry.signedUrl);
     }
   }
 
-  const mapped: VaultAttachment[] = (insertedRows as AttachmentDbRow[]).map(
+  const mapped: VaultAttachment[] = (insertRes.data as AttachmentDbRow[]).map(
     (att) => ({
       id: att.id,
       fileName: att.file_name,
@@ -749,7 +609,17 @@ export async function deleteAttachmentAction(
   }
 
   if (row.storage_path) {
-    await supabase.storage.from(VAULT_STORAGE_BUCKET).remove([row.storage_path]);
+    const storagePath = row.storage_path;
+    after(async () => {
+      try {
+        await supabase.storage.from(VAULT_STORAGE_BUCKET).remove([storagePath]);
+      } catch (storageErr) {
+        console.error(
+          "[deleteAttachmentAction] Deferred storage cleanup failed:",
+          storageErr
+        );
+      }
+    });
   }
 
   return { ok: true };
@@ -828,8 +698,12 @@ export async function deductBalanceAction(
     return { error: "מזהה פריט לא תקין." };
   }
 
-  if (!Number.isFinite(amountSpent) || amountSpent <= 0) {
-    return { error: "יש להזין סכום חיובי." };
+  if (
+    !Number.isFinite(amountSpent) ||
+    amountSpent <= 0 ||
+    amountSpent > MAX_MONETARY_AMOUNT
+  ) {
+    return { error: "יש להזין סכום חיובי תקין." };
   }
 
   const supabase = await createSupabaseServerClient();
@@ -928,7 +802,11 @@ export async function setBalanceAction(
     return { error: "מזהה פריט לא תקין." };
   }
 
-  if (!Number.isFinite(newBalance) || newBalance < 0) {
+  if (
+    !Number.isFinite(newBalance) ||
+    newBalance < 0 ||
+    newBalance > MAX_MONETARY_AMOUNT
+  ) {
     return { error: "יש להזין יתרה תקינה (0 ומעלה)." };
   }
 
@@ -1154,15 +1032,21 @@ export async function deleteVaultItemAction(
   }
 
   if (paths.length > 0) {
-    const { error: storageError } = await supabase.storage
-      .from(VAULT_STORAGE_BUCKET)
-      .remove(paths);
-    if (storageError) {
-      console.error(
-        "[deleteVaultItemAction] Storage cleanup warning:",
-        storageError
-      );
-    }
+    after(async () => {
+      try {
+        const { error: storageError } = await supabase.storage
+          .from(VAULT_STORAGE_BUCKET)
+          .remove(paths);
+        if (storageError) {
+          console.error(
+            "[deleteVaultItemAction] Storage cleanup warning:",
+            storageError
+          );
+        }
+      } catch (err) {
+        console.error("[deleteVaultItemAction] Deferred cleanup error:", err);
+      }
+    });
   }
 
   return { ok: true };

@@ -58,7 +58,6 @@ export interface GiftCardMetadata {
   cardCode?: string;
   pinCode?: string;
   redeemUrl?: string;
-  balanceCheckUrl?: string;
   lastBalanceCheckAt?: string;
   balanceHistory?: BalanceHistoryEntry[];
 }
@@ -220,29 +219,103 @@ export function normalizeTags(raw: readonly string[]): string[] {
   return result;
 }
 
+export const MAX_MONETARY_AMOUNT = 10_000_000;
+
 export const CURRENCY_SYMBOLS: Record<CurrencyCode, string> = {
   ILS: "₪",
   USD: "$",
   EUR: "€",
 };
 
-export function formatMoney(amount: number, currency: CurrencyCode = "ILS") {
+const HEBREW_NUMBER_FORMATTER = new Intl.NumberFormat("he-IL", {
+  maximumFractionDigits: 2,
+});
+
+const HEBREW_DATE_FORMATTER = new Intl.DateTimeFormat("he-IL", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+const HEBREW_DATETIME_FORMATTER = new Intl.DateTimeFormat("he-IL", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+export function formatHebrewNumber(amount: number): string {
   const safeAmount = Number.isFinite(amount) ? amount : 0;
+  return HEBREW_NUMBER_FORMATTER.format(safeAmount);
+}
+
+export function formatMoney(amount: number, currency: CurrencyCode = "ILS") {
   const symbol = CURRENCY_SYMBOLS[currency] ?? currency;
-  const formatted = new Intl.NumberFormat("he-IL", {
-    maximumFractionDigits: 2,
-  }).format(safeAmount);
-  return `${symbol}\u2009${formatted}`;
+  return `${symbol}\u2009${formatHebrewNumber(amount)}`;
 }
 
 export function isSafeHttpUrl(value: string | undefined | null): value is string {
   if (!value) return false;
   try {
     const parsed = new URL(value);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return false;
+    }
+    return parsed.hostname.includes(".");
   } catch {
     return false;
   }
+}
+
+export function isSafeAttachmentUrl(
+  value: string | undefined | null
+): value is string {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return (
+      parsed.protocol === "https:" ||
+      parsed.protocol === "http:" ||
+      parsed.protocol === "blob:"
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validates that an ISO YYYY-MM-DD string represents a real calendar date
+ * (rejects "2026-02-31" or "2026-99-99" before reaching PostgreSQL `date`).
+ */
+export function isValidIsoDate(value: string | undefined | null): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  if (y < 1900 || y > 2200 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const probe = new Date(Date.UTC(y, m - 1, d));
+  return (
+    probe.getUTCFullYear() === y &&
+    probe.getUTCMonth() === m - 1 &&
+    probe.getUTCDate() === d
+  );
+}
+
+/**
+ * Shared MIME inference for iOS Safari / WebViews where `File.type` is often
+ * empty for `.pdf`, `.heic`, `.heif`, `.png`, or `.webp` attachments.
+ */
+export function inferMimeTypeFromName(
+  fileName: string,
+  mimeType?: string | null
+): string {
+  const cleanType = mimeType?.trim().toLowerCase();
+  if (cleanType) return cleanType;
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith(".pdf")) return "application/pdf";
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".webp")) return "image/webp";
+  if (lower.endsWith(".heic")) return "image/heic";
+  if (lower.endsWith(".heif")) return "image/heif";
+  return "image/jpeg";
 }
 
 /**
@@ -278,22 +351,13 @@ export function getDaysUntilExpiry(
 export function formatHebrewDate(isoDate: string): string {
   const [year, month, day] = isoDate.split("-").map(Number);
   if (!year || !month || !day) return isoDate;
-  return new Intl.DateTimeFormat("he-IL", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(year, month - 1, day));
+  return HEBREW_DATE_FORMATTER.format(new Date(year, month - 1, day));
 }
 
 export function formatHebrewDateTime(isoTimestamp: string): string {
   const parsed = new Date(isoTimestamp);
   if (Number.isNaN(parsed.getTime())) return isoTimestamp;
-  return new Intl.DateTimeFormat("he-IL", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(parsed);
+  return HEBREW_DATETIME_FORMATTER.format(parsed);
 }
 
 export function appendBalanceHistory(

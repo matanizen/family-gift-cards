@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import {
   Check,
   Clock,
@@ -23,7 +24,7 @@ import {
 interface VaultItemCardProps {
   item: VaultItem;
   todayIso: string | null;
-  copiedItemId: string | null;
+  isCopied: boolean;
   activeTagFilter?: string | null;
   onSelect: (item: VaultItem) => void;
   onCopyCode: (itemId: string, code: string) => void;
@@ -31,10 +32,10 @@ interface VaultItemCardProps {
   onShowCashierCode?: (item: BalanceVaultItem) => void;
 }
 
-export function VaultItemCard({
+export const VaultItemCard = memo(function VaultItemCard({
   item,
   todayIso,
-  copiedItemId,
+  isCopied,
   activeTagFilter = null,
   onSelect,
   onCopyCode,
@@ -53,7 +54,6 @@ export function VaultItemCard({
 
   const balanceItem = isBalanceItem(item);
   const code = balanceItem ? item.metadata.cardCode : undefined;
-  const isCopied = copiedItemId === item.id;
 
   const usagePercent =
     balanceItem && item.metadata.originalAmount > 0
@@ -298,4 +298,4 @@ export function VaultItemCard({
       )}
     </article>
   );
-}
+});

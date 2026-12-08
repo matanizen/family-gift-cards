@@ -1,12 +1,12 @@
 import { z } from "zod";
 import {
   MAX_CATEGORY_LENGTH,
+  MAX_MONETARY_AMOUNT,
   isSafeHttpUrl,
+  isValidIsoDate,
   normalizeDocumentCategory,
   normalizeTags,
 } from "@/types/vault";
-
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const optionalCleanString = (max: number) =>
   z
@@ -37,9 +37,7 @@ const optionalSafeUrl = z
       : `https://${cleaned}`;
     if (!isSafeHttpUrl(withProtocol)) return null;
     try {
-      const parsed = new URL(withProtocol);
-      if (!parsed.hostname.includes(".")) return null;
-      return parsed.toString();
+      return new URL(withProtocol).toString();
     } catch {
       return null;
     }
@@ -69,7 +67,7 @@ export const scannedVaultItemSchema = z.object({
     .trim()
     .nullable()
     .optional()
-    .transform((val) => (val && ISO_DATE_RE.test(val) ? val : null)),
+    .transform((val) => (isValidIsoDate(val) ? val : null)),
   amount: z
     .union([z.number(), z.string()])
     .nullable()
@@ -80,7 +78,9 @@ export const scannedVaultItemSchema = z.object({
         typeof val === "number"
           ? val
           : Number(String(val).replace(/[^\d.-]/g, ""));
-      return Number.isFinite(num) && num >= 0 ? num : null;
+      return Number.isFinite(num) && num >= 0 && num <= MAX_MONETARY_AMOUNT
+        ? num
+        : null;
     }),
   currency: z
     .enum(["ILS", "USD", "EUR"])

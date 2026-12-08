@@ -1,12 +1,14 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
   AlertTriangle,
@@ -31,14 +33,7 @@ import {
   toggleUsedAction,
   updateVaultItemAction,
 } from "@/app/actions/vault";
-import {
-  AddItemModal,
-  type SaveVaultItemPayload,
-} from "@/components/AddItemModal";
-import { CashierCodeModal } from "@/components/CashierCodeModal";
-import { ExpiryRemindersModal } from "@/components/ExpiryRemindersModal";
-import { FamilyMembersModal } from "@/components/FamilyMembersModal";
-import { ItemDetailSheet } from "@/components/ItemDetailSheet";
+import type { SaveVaultItemPayload } from "@/components/AddItemModal";
 import { SignOutButton } from "@/components/SignOutButton";
 import { VaultItemCard } from "@/components/VaultItemCard";
 import type { FamilyMember } from "@/lib/auth";
@@ -52,13 +47,91 @@ import {
   formatMoney,
   getDaysUntilExpiry,
   getLocalTodayIso,
+  inferMimeTypeFromName,
   isBalanceItem,
+  type BalanceVaultItem,
   type CurrencyCode,
   type DocumentCategory,
   type VaultAttachment,
   type VaultItem,
   type VaultItemType,
 } from "@/types/vault";
+
+function ModalLoadingBackdrop() {
+  return (
+    <div
+      aria-busy="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 backdrop-blur-[2px]"
+    >
+      <div className="h-9 w-9 animate-spin rounded-full border-3 border-card/40 border-t-card" />
+    </div>
+  );
+}
+
+async function retryDynamicImport<T>(loader: () => Promise<T>): Promise<T> {
+  try {
+    return await loader();
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    return loader();
+  }
+}
+
+// Lazy-load heavy modals on demand so initial mobile PWA load stays ultra-fast
+const AddItemModal = dynamic(
+  () =>
+    retryDynamicImport(() =>
+      import("@/components/AddItemModal").then((m) => m.AddItemModal)
+    ),
+  { ssr: false, loading: ModalLoadingBackdrop }
+);
+const ItemDetailSheet = dynamic(
+  () =>
+    retryDynamicImport(() =>
+      import("@/components/ItemDetailSheet").then((m) => m.ItemDetailSheet)
+    ),
+  { ssr: false, loading: ModalLoadingBackdrop }
+);
+const CashierCodeModal = dynamic(
+  () =>
+    retryDynamicImport(() =>
+      import("@/components/CashierCodeModal").then((m) => m.CashierCodeModal)
+    ),
+  { ssr: false, loading: ModalLoadingBackdrop }
+);
+const ExpiryRemindersModal = dynamic(
+  () =>
+    retryDynamicImport(() =>
+      import("@/components/ExpiryRemindersModal").then(
+        (m) => m.ExpiryRemindersModal
+      )
+    ),
+  { ssr: false, loading: ModalLoadingBackdrop }
+);
+const FamilyMembersModal = dynamic(
+  () =>
+    retryDynamicImport(() =>
+      import("@/components/FamilyMembersModal").then(
+        (m) => m.FamilyMembersModal
+      )
+    ),
+  { ssr: false, loading: ModalLoadingBackdrop }
+);
+
+function createLocalId(prefix: string): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function revokeDemoBlobUrls(attachments: VaultAttachment[]) {
+  for (const att of attachments) {
+    if (att.previewUrl?.startsWith("blob:")) {
+      URL.revokeObjectURL(att.previewUrl);
+    }
+  }
+}
 
 type NavTab = "home" | "vouchers" | "documents";
 type VoucherFilter = "all" | "gift_card" | "store_credit" | "used";
@@ -197,7 +270,7 @@ export function VaultWorkspace({
       .map((entry) => entry.label);
   }, [items]);
 
-  const showToast = (message: string) => {
+  const showToast = useCallback((message: string) => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
@@ -206,7 +279,7 @@ export function VaultWorkspace({
       setToastMessage(null);
       toastTimerRef.current = null;
     }, 2600);
-  };
+  }, []);
 
   // Aggregate summary metrics for the Family Wallet Hero
   const summary = useMemo(() => {
@@ -261,6 +334,15 @@ export function VaultWorkspace({
     };
   }, [items, todayIso]);
 
+  // Auto-recover if the last document under a custom category was deleted or recategorized
+  const effectiveDocCategoryFilter = useMemo(() => {
+    if (docCategoryFilter === "הכל") return "הכל";
+    const key = docCategoryFilter.toLowerCase();
+    return allDocumentCategories.some((c) => c.toLowerCase() === key)
+      ? docCategoryFilter
+      : "הכל";
+  }, [allDocumentCategories, docCategoryFilter]);
+
   // Base tab-scoped items (before tag filtering), used to populate relevant tag pills
   const tabScopedItems = useMemo(() => {
     return items.filter((item) => {
@@ -282,14 +364,15 @@ export function VaultWorkspace({
       }
       if (item.itemType !== "document") return false;
       if (
-        docCategoryFilter !== "הכל" &&
-        item.metadata.documentCategory !== docCategoryFilter
+        effectiveDocCategoryFilter !== "הכל" &&
+        item.metadata.documentCategory.toLowerCase() !==
+          effectiveDocCategoryFilter.toLowerCase()
       ) {
         return false;
       }
       return true;
     });
-  }, [items, activeTab, voucherFilter, docCategoryFilter]);
+  }, [items, activeTab, voucherFilter, effectiveDocCategoryFilter]);
 
   const tabScopedTags = useMemo(() => {
     const counts = new Map<string, { label: string; count: number }>();
@@ -357,35 +440,65 @@ export function VaultWorkspace({
     });
   }, [items, tabScopedItems, activeTagFilter, searchQuery]);
 
-  const handleCopyCode = async (id: string, value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
+  const handleCopyCode = useCallback(
+    async (id: string, value: string) => {
+      let copied = false;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(value);
+          copied = true;
+        }
+      } catch {
+        // Fallback below
       }
-      setCopiedId(id);
-      showToast("הקוד הועתק ללוח");
-      copyTimerRef.current = window.setTimeout(() => {
-        setCopiedId(null);
-        copyTimerRef.current = null;
-      }, 1800);
-    } catch {
-      showToast("לא ניתן להעתיק אוטומטית בדפדפן זה");
-    }
-  };
+
+      if (!copied && typeof document !== "undefined") {
+        try {
+          const textarea = document.createElement("textarea");
+          textarea.value = value;
+          textarea.setAttribute("readonly", "");
+          textarea.style.position = "fixed";
+          textarea.style.opacity = "0";
+          document.body.appendChild(textarea);
+          textarea.select();
+          copied = document.execCommand("copy");
+          document.body.removeChild(textarea);
+        } catch {
+          copied = false;
+        }
+      }
+
+      if (copied) {
+        if (copyTimerRef.current !== null) {
+          window.clearTimeout(copyTimerRef.current);
+        }
+        setCopiedId(id);
+        showToast("הקוד הועתק ללוח");
+        copyTimerRef.current = window.setTimeout(() => {
+          setCopiedId(null);
+          copyTimerRef.current = null;
+        }, 1800);
+      } else {
+        showToast("לא ניתן להעתיק אוטומטית בדפדפן זה");
+      }
+    },
+    [showToast]
+  );
 
   const actorName = currentMember?.displayName ?? "מתן";
 
   /**
-   * Optimistic UI for balance deduction: updates UI in 0ms for instant feel,
-   * syncs to Supabase in background, and rolls back cleanly if server fails.
+   * Targeted single-item Optimistic UI for balance deduction: updates UI in 0ms,
+   * syncs to Supabase in background, and rolls back ONLY the affected item on error
+   * so concurrent mutations on other items are never clobbered.
    */
   const handleDeductBalance = async (
     id: string,
     amountSpent: number,
     note?: string
   ): Promise<{ error?: string } | void> => {
-    const previousItems = items;
+    const previousItem = items.find((item) => item.id === id);
+    if (!previousItem || !isBalanceItem(previousItem)) return;
     const nowIso = new Date().toISOString();
 
     setItems((prev) =>
@@ -396,9 +509,10 @@ export function VaultWorkspace({
           0,
           Number((currentBalance - amountSpent).toFixed(2))
         );
-        const nextStatus = nextBalance === 0 ? "used" : item.status;
+        const nextStatus: "active" | "used" =
+          nextBalance === 0 ? "used" : "active";
         const nextHistory = appendBalanceHistory(item.metadata.balanceHistory, {
-          id: `bh-local-${Date.now()}`,
+          id: createLocalId("bh-local"),
           timestamp: nowIso,
           type: "deduct",
           previousBalance: currentBalance,
@@ -428,42 +542,54 @@ export function VaultWorkspace({
       return;
     }
 
-    const res = await deductBalanceAction(id, amountSpent, note);
-    if (res.error) {
-      setItems(previousItems);
-      showToast(res.error);
-      return { error: res.error };
-    }
+    try {
+      const res = await deductBalanceAction(id, amountSpent, note);
+      if (res.error) {
+        setItems((prev) =>
+          prev.map((item) => (item.id === id ? previousItem : item))
+        );
+        showToast(res.error);
+        return { error: res.error };
+      }
 
-    setItems((prev) =>
-      prev.map((item) => {
-        if (item.id !== id || !isBalanceItem(item)) return item;
-        return {
-          ...item,
-          status: res.status ?? item.status,
-          metadata: {
-            ...item.metadata,
-            remainingBalance:
-              res.remainingBalance ?? item.metadata.remainingBalance,
-            balanceHistory: res.balanceHistory ?? item.metadata.balanceHistory,
-            lastBalanceCheckAt:
-              res.lastBalanceCheckAt ?? item.metadata.lastBalanceCheckAt,
-          },
-        };
-      })
-    );
-    showToast("היתרה עודכנה ונשמרה בענן");
+      setItems((prev) =>
+        prev.map((item) => {
+          if (item.id !== id || !isBalanceItem(item)) return item;
+          return {
+            ...item,
+            status: res.status ?? item.status,
+            metadata: {
+              ...item.metadata,
+              remainingBalance:
+                res.remainingBalance ?? item.metadata.remainingBalance,
+              balanceHistory: res.balanceHistory ?? item.metadata.balanceHistory,
+              lastBalanceCheckAt:
+                res.lastBalanceCheckAt ?? item.metadata.lastBalanceCheckAt,
+            },
+          };
+        })
+      );
+      showToast("היתרה עודכנה ונשמרה בענן");
+    } catch {
+      setItems((prev) =>
+        prev.map((item) => (item.id === id ? previousItem : item))
+      );
+      const errMsg = "שגיאת תקשורת בעדכון היתרה. בדוק חיבור לאינטרנט ונסה שוב.";
+      showToast(errMsg);
+      return { error: errMsg };
+    }
   };
 
   /**
-   * Optimistic UI for direct balance update or AI SMS/screenshot balance sync.
+   * Targeted single-item Optimistic UI for direct balance update or AI balance sync.
    */
   const handleSetBalance = async (
     id: string,
     newBalance: number,
     options?: { note?: string; source?: "set" | "ai_sync" }
   ): Promise<{ error?: string } | void> => {
-    const previousItems = items;
+    const previousItem = items.find((item) => item.id === id);
+    if (!previousItem || !isBalanceItem(previousItem)) return;
     const nowIso = new Date().toISOString();
     const safeBalance = Number(Math.max(0, newBalance).toFixed(2));
     const entryType = options?.source === "ai_sync" ? "ai_sync" : "set";
@@ -477,7 +603,7 @@ export function VaultWorkspace({
         );
         const nextStatus = safeBalance === 0 ? "used" : "active";
         const nextHistory = appendBalanceHistory(item.metadata.balanceHistory, {
-          id: `bh-local-${Date.now()}`,
+          id: createLocalId("bh-local"),
           timestamp: nowIso,
           type: entryType,
           previousBalance: currentBalance,
@@ -513,46 +639,60 @@ export function VaultWorkspace({
       return;
     }
 
-    const res = await setBalanceAction(id, safeBalance, options);
-    if (res.error) {
-      setItems(previousItems);
-      showToast(res.error);
-      return { error: res.error };
-    }
+    try {
+      const res = await setBalanceAction(id, safeBalance, options);
+      if (res.error) {
+        setItems((prev) =>
+          prev.map((item) => (item.id === id ? previousItem : item))
+        );
+        showToast(res.error);
+        return { error: res.error };
+      }
 
-    setItems((prev) =>
-      prev.map((item) => {
-        if (item.id !== id || !isBalanceItem(item)) return item;
-        return {
-          ...item,
-          status: res.status ?? item.status,
-          metadata: {
-            ...item.metadata,
-            originalAmount: res.originalAmount ?? item.metadata.originalAmount,
-            remainingBalance:
-              res.remainingBalance ?? item.metadata.remainingBalance,
-            balanceHistory: res.balanceHistory ?? item.metadata.balanceHistory,
-            lastBalanceCheckAt:
-              res.lastBalanceCheckAt ?? item.metadata.lastBalanceCheckAt,
-          },
-        };
-      })
-    );
-    showToast(
-      entryType === "ai_sync"
-        ? "היתרה סונכרנה ונשמרה בענן"
-        : "היתרה עודכנה ונשמרה בענן"
-    );
+      setItems((prev) =>
+        prev.map((item) => {
+          if (item.id !== id || !isBalanceItem(item)) return item;
+          return {
+            ...item,
+            status: res.status ?? item.status,
+            metadata: {
+              ...item.metadata,
+              originalAmount:
+                res.originalAmount ?? item.metadata.originalAmount,
+              remainingBalance:
+                res.remainingBalance ?? item.metadata.remainingBalance,
+              balanceHistory:
+                res.balanceHistory ?? item.metadata.balanceHistory,
+              lastBalanceCheckAt:
+                res.lastBalanceCheckAt ?? item.metadata.lastBalanceCheckAt,
+            },
+          };
+        })
+      );
+      showToast(
+        entryType === "ai_sync"
+          ? "היתרה סונכרנה ונשמרה בענן"
+          : "היתרה עודכנה ונשמרה בענן"
+      );
+    } catch {
+      setItems((prev) =>
+        prev.map((item) => (item.id === id ? previousItem : item))
+      );
+      const errMsg = "שגיאת תקשורת בעדכון היתרה. בדוק חיבור לאינטרנט ונסה שוב.";
+      showToast(errMsg);
+      return { error: errMsg };
+    }
   };
 
   /**
-   * Optimistic UI for marking used / reactivating, preserving exact prior
-   * partial balance (`previousBalance`) so undo never wipes prior redemptions.
+   * Targeted single-item Optimistic UI for marking used / reactivating, preserving
+   * exact prior partial balance (`previousBalance`) so undo never wipes redemptions.
    */
   const handleToggleUsed = async (
     id: string
   ): Promise<{ error?: string } | void> => {
-    const previousItems = items;
+    const previousItem = items.find((item) => item.id === id);
+    if (!previousItem || !isBalanceItem(previousItem)) return;
     const nowIso = new Date().toISOString();
 
     setItems((prev) =>
@@ -572,7 +712,7 @@ export function VaultWorkspace({
             : restoredBalance;
 
         const nextHistory = appendBalanceHistory(item.metadata.balanceHistory, {
-          id: `bh-local-${Date.now()}`,
+          id: createLocalId("bh-local"),
           timestamp: nowIso,
           type: nextUsed ? "mark_used" : "reactivate",
           previousBalance: currentBalance,
@@ -604,63 +744,92 @@ export function VaultWorkspace({
       return;
     }
 
-    const res = await toggleUsedAction(id);
-    if (res.error) {
-      setItems(previousItems);
-      showToast(res.error);
-      return { error: res.error };
-    }
+    try {
+      const res = await toggleUsedAction(id);
+      if (res.error) {
+        setItems((prev) =>
+          prev.map((item) => (item.id === id ? previousItem : item))
+        );
+        showToast(res.error);
+        return { error: res.error };
+      }
 
-    setItems((prev) =>
-      prev.map((item) => {
-        if (item.id !== id || !isBalanceItem(item)) return item;
-        return {
-          ...item,
-          status: res.status ?? item.status,
-          metadata: {
-            ...item.metadata,
-            remainingBalance:
-              res.remainingBalance ?? item.metadata.remainingBalance,
-            previousBalance: res.previousBalance,
-            balanceHistory: res.balanceHistory ?? item.metadata.balanceHistory,
-            lastBalanceCheckAt:
-              res.lastBalanceCheckAt ?? item.metadata.lastBalanceCheckAt,
-          },
-        };
-      })
-    );
-    showToast("הסטטוס עודכן ונשמר בענן");
+      setItems((prev) =>
+        prev.map((item) => {
+          if (item.id !== id || !isBalanceItem(item)) return item;
+          return {
+            ...item,
+            status: res.status ?? item.status,
+            metadata: {
+              ...item.metadata,
+              remainingBalance:
+                res.remainingBalance ?? item.metadata.remainingBalance,
+              previousBalance: res.previousBalance,
+              balanceHistory:
+                res.balanceHistory ?? item.metadata.balanceHistory,
+              lastBalanceCheckAt:
+                res.lastBalanceCheckAt ?? item.metadata.lastBalanceCheckAt,
+            },
+          };
+        })
+      );
+      showToast("הסטטוס עודכן ונשמר בענן");
+    } catch {
+      setItems((prev) =>
+        prev.map((item) => (item.id === id ? previousItem : item))
+      );
+      const errMsg = "שגיאת תקשורת בעדכון הסטטוס. נסה שוב.";
+      showToast(errMsg);
+      return { error: errMsg };
+    }
   };
 
   const handleDelete = async (
     id: string
   ): Promise<{ error?: string } | void> => {
-    const previousItems = items;
+    const previousIndex = items.findIndex((item) => item.id === id);
+    const previousItem = previousIndex >= 0 ? items[previousIndex] : null;
+    if (!previousItem) return;
+
     setItems((prev) => prev.filter((item) => item.id !== id));
-    setSelectedItemId(null);
+    setSelectedItemId((prev) => (prev === id ? null : prev));
+    setCashierItemId((prev) => (prev === id ? null : prev));
 
     if (!isLiveMode) {
+      revokeDemoBlobUrls(previousItem.attachments);
       showToast("הפריט הוסר");
       return;
     }
 
-    const res = await deleteVaultItemAction(id);
-    if (res.error) {
-      setItems(previousItems);
-      showToast(res.error);
-      return { error: res.error };
-    }
+    const restoreDeletedItem = () => {
+      setItems((prev) => {
+        if (prev.some((i) => i.id === previousItem.id)) return prev;
+        const copy = [...prev];
+        copy.splice(Math.min(previousIndex, copy.length), 0, previousItem);
+        return copy;
+      });
+    };
 
-    showToast("הפריט נמחק מהכספת");
+    try {
+      const res = await deleteVaultItemAction(id);
+      if (res.error) {
+        restoreDeletedItem();
+        showToast(res.error);
+        return { error: res.error };
+      }
+      showToast("הפריט נמחק מהכספת");
+    } catch {
+      restoreDeletedItem();
+      const errMsg = "שגיאת תקשורת במחיקת הפריט. נסה שוב.";
+      showToast(errMsg);
+      return { error: errMsg };
+    }
   };
 
-  const uploadAndRegisterFiles = async (
+  const registerUploadedFiles = async (
     itemId: string,
-    files: File[]
+    directRes: Awaited<ReturnType<typeof uploadFilesDirectToSupabase>>
   ): Promise<{ attachments: VaultAttachment[]; warning?: string }> => {
-    if (files.length === 0) return { attachments: [] };
-
-    const directRes = await uploadFilesDirectToSupabase(itemId, files);
     if (directRes.uploaded.length === 0) {
       return {
         attachments: [],
@@ -670,21 +839,44 @@ export function VaultWorkspace({
       };
     }
 
-    const regRes = await registerAttachmentsAction(itemId, directRes.uploaded);
-    if (regRes.error || !regRes.attachments) {
+    try {
+      const regRes = await registerAttachmentsAction(itemId, directRes.uploaded);
+      if (regRes.error || !regRes.attachments) {
+        return {
+          attachments: [],
+          warning: regRes.error ?? "הפריט נשמר, אך רישום הקבצים נכשל.",
+        };
+      }
+
+      const warning =
+        directRes.failedCount > 0
+          ? directRes.errorMessage ??
+            `הפריט נשמר, אך ${directRes.failedCount} קבצים לא הועלו.`
+          : undefined;
+
+      return { attachments: regRes.attachments, warning };
+    } catch {
       return {
         attachments: [],
-        warning: regRes.error ?? "הפריט נשמר, אך רישום הקבצים נכשל.",
+        warning: "הפריט נשמר, אך שגיאת תקשורת מנעה את רישום הקבצים.",
       };
     }
+  };
 
-    const warning =
-      directRes.failedCount > 0
-        ? directRes.errorMessage ??
-          `הפריט נשמר, אך ${directRes.failedCount} קבצים לא הועלו.`
-        : undefined;
-
-    return { attachments: regRes.attachments, warning };
+  const uploadAndRegisterFiles = async (
+    itemId: string,
+    files: File[]
+  ): Promise<{ attachments: VaultAttachment[]; warning?: string }> => {
+    if (files.length === 0) return { attachments: [] };
+    try {
+      const directRes = await uploadFilesDirectToSupabase(itemId, files);
+      return registerUploadedFiles(itemId, directRes);
+    } catch {
+      return {
+        attachments: [],
+        warning: "שגיאת תקשורת בהעלאת הקבצים. ניתן לצרף אותם שוב בעריכה.",
+      };
+    }
   };
 
   const handleSaveItem = async (
@@ -701,6 +893,13 @@ export function VaultWorkspace({
 
     if (!isLiveMode) {
       if (isEdit) {
+        const existingItem = items.find((i) => i.id === draftItem.id);
+        if (existingItem && removedAttachmentIds.length > 0) {
+          const removedSet = new Set(removedAttachmentIds);
+          revokeDemoBlobUrls(
+            existingItem.attachments.filter((att) => removedSet.has(att.id))
+          );
+        }
         setItems((prev) =>
           prev.map((existing) =>
             existing.id === draftItem.id ? draftItem : existing
@@ -778,56 +977,78 @@ export function VaultWorkspace({
         );
       }
 
-      const res = await updateVaultItemAction(formData);
+      try {
+        // Because draftItem.id is already known on edit, upload new files to Storage
+        // concurrently with the DB metadata update to cut latency nearly in half!
+        const [res, directUploadRes] = await Promise.all([
+          updateVaultItemAction(formData),
+          newFiles.length > 0
+            ? uploadFilesDirectToSupabase(draftItem.id, newFiles).catch(() => ({
+                uploaded: [],
+                failedCount: newFiles.length,
+                errorMessage: "שגיאת תקשורת בהעלאת הקבצים.",
+              }))
+            : Promise.resolve(null),
+        ]);
+
+        if (res.error || !res.item) {
+          return { error: res.error ?? "עדכון הפריט נכשל." };
+        }
+
+        const { attachments: uploadedAttachments, warning: uploadWarning } =
+          directUploadRes
+            ? await registerUploadedFiles(res.item.id, directUploadRes)
+            : { attachments: [] as VaultAttachment[], warning: undefined };
+
+        const updatedFromServer = {
+          ...res.item,
+          attachments: [...res.item.attachments, ...uploadedAttachments],
+        };
+
+        setItems((prev) =>
+          prev.map((existing) => {
+            if (existing.id !== updatedFromServer.id) return existing;
+            // Preserve already-signed preview URLs on untouched attachments
+            const cachedUrlById = new Map(
+              existing.attachments
+                .filter((att) => att.previewUrl)
+                .map((att) => [att.id, att.previewUrl!])
+            );
+            return {
+              ...updatedFromServer,
+              attachments: updatedFromServer.attachments.map((att) => ({
+                ...att,
+                previewUrl: att.previewUrl ?? cachedUrlById.get(att.id),
+              })),
+            };
+          })
+        );
+        showToast(uploadWarning ?? res.warning ?? "השינויים נשמרו בכספת בענן");
+        return;
+      } catch {
+        return { error: "שגיאת תקשורת בשמירת השינויים. בדוק חיבור ונסה שוב." };
+      }
+    }
+
+    try {
+      const res = await createVaultItemAction(formData);
       if (res.error || !res.item) {
-        return { error: res.error ?? "עדכון הפריט נכשל." };
+        return { error: res.error ?? "שמירת הפריט נכשלה." };
       }
 
       const { attachments: uploadedAttachments, warning: uploadWarning } =
         await uploadAndRegisterFiles(res.item.id, newFiles);
 
-      const updatedFromServer = {
+      const createdItem: VaultItem = {
         ...res.item,
         attachments: [...res.item.attachments, ...uploadedAttachments],
       };
 
-      setItems((prev) =>
-        prev.map((existing) => {
-          if (existing.id !== updatedFromServer.id) return existing;
-          // Preserve already-signed preview URLs on untouched attachments
-          const cachedUrlById = new Map(
-            existing.attachments
-              .filter((att) => att.previewUrl)
-              .map((att) => [att.id, att.previewUrl!])
-          );
-          return {
-            ...updatedFromServer,
-            attachments: updatedFromServer.attachments.map((att) => ({
-              ...att,
-              previewUrl: att.previewUrl ?? cachedUrlById.get(att.id),
-            })),
-          };
-        })
-      );
-      showToast(uploadWarning ?? res.warning ?? "השינויים נשמרו בכספת בענן");
-      return;
+      setItems((prev) => [createdItem, ...prev]);
+      showToast(uploadWarning ?? res.warning ?? "נשמר בכספת המשפחתית בענן");
+    } catch {
+      return { error: "שגיאת תקשורת בשמירת הפריט. בדוק חיבור ונסה שוב." };
     }
-
-    const res = await createVaultItemAction(formData);
-    if (res.error || !res.item) {
-      return { error: res.error ?? "שמירת הפריט נכשלה." };
-    }
-
-    const { attachments: uploadedAttachments, warning: uploadWarning } =
-      await uploadAndRegisterFiles(res.item.id, newFiles);
-
-    const createdItem: VaultItem = {
-      ...res.item,
-      attachments: [...res.item.attachments, ...uploadedAttachments],
-    };
-
-    setItems((prev) => [createdItem, ...prev]);
-    showToast(uploadWarning ?? res.warning ?? "נשמר בכספת המשפחתית בענן");
   };
 
   const handleAddAttachments = async (
@@ -843,10 +1064,10 @@ export function VaultWorkspace({
     }
 
     if (!isLiveMode) {
-      const localAttachments: VaultAttachment[] = files.map((file, idx) => ({
-        id: `att-local-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      const localAttachments: VaultAttachment[] = files.map((file) => ({
+        id: createLocalId("att-local"),
         fileName: file.name,
-        mimeType: file.type || "image/jpeg",
+        mimeType: inferMimeTypeFromName(file.name, file.type),
         fileSizeBytes: file.size,
         previewUrl: URL.createObjectURL(file),
       }));
@@ -895,7 +1116,12 @@ export function VaultWorkspace({
     itemId: string,
     attachmentId: string
   ): Promise<{ error?: string } | void> => {
-    const previousItems = items;
+    const parentItem = items.find((item) => item.id === itemId);
+    const removedAtt = parentItem?.attachments.find(
+      (att) => att.id === attachmentId
+    );
+    if (!parentItem || !removedAtt) return;
+
     setItems((prev) =>
       prev.map((item) =>
         item.id === itemId
@@ -910,18 +1136,40 @@ export function VaultWorkspace({
     );
 
     if (!isLiveMode) {
+      revokeDemoBlobUrls([removedAtt]);
       showToast("הקובץ הוסר");
       return;
     }
 
-    const res = await deleteAttachmentAction(itemId, attachmentId);
-    if (res.error) {
-      setItems(previousItems);
-      showToast(res.error);
-      return { error: res.error };
-    }
+    const restoreAttachment = () => {
+      setItems((prev) =>
+        prev.map((item) => {
+          if (item.id !== itemId) return item;
+          if (item.attachments.some((att) => att.id === removedAtt.id)) {
+            return item;
+          }
+          return {
+            ...item,
+            attachments: [...item.attachments, removedAtt],
+          };
+        })
+      );
+    };
 
-    showToast("הקובץ נמחק מהכספת");
+    try {
+      const res = await deleteAttachmentAction(itemId, attachmentId);
+      if (res.error) {
+        restoreAttachment();
+        showToast(res.error);
+        return { error: res.error };
+      }
+      showToast("הקובץ נמחק מהכספת");
+    } catch {
+      restoreAttachment();
+      const errMsg = "שגיאת תקשורת במחיקת הקובץ. נסה שוב.";
+      showToast(errMsg);
+      return { error: errMsg };
+    }
   };
 
   /**
@@ -944,16 +1192,24 @@ export function VaultWorkspace({
     });
   };
 
-  const handleToggleTagFilter = (tag: string) => {
+  const handleToggleTagFilter = useCallback((tag: string) => {
     setActiveTagFilter((prev) =>
       prev !== null && prev.toLowerCase() === tag.toLowerCase() ? null : tag
     );
-  };
+  }, []);
 
-  const handleSelectTagFromSheet = (tag: string) => {
+  const handleSelectTagFromSheet = useCallback((tag: string) => {
     setSearchQuery("");
     setActiveTagFilter(tag);
-  };
+  }, []);
+
+  const handleSelectCard = useCallback((clicked: VaultItem) => {
+    setSelectedItemId(clicked.id);
+  }, []);
+
+  const handleShowCashierCard = useCallback((clicked: BalanceVaultItem) => {
+    setCashierItemId(clicked.id);
+  }, []);
 
   const defaultAddType: VaultItemType =
     activeTab === "documents" ? "document" : "gift_card";
@@ -974,7 +1230,11 @@ export function VaultWorkspace({
         : "מסמכים חשובים";
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink lg:flex">
+    <div
+      id="vault-workspace"
+      data-hydrated={todayIso ? "true" : undefined}
+      className="min-h-dvh bg-canvas text-ink lg:flex"
+    >
       {/* Desktop Right-Side Navigation Rail (RTL) */}
       <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-68 lg:shrink-0 lg:flex-col lg:justify-between lg:border-l lg:border-hairline lg:bg-card lg:p-6">
         <div>
@@ -1289,7 +1549,9 @@ export function VaultWorkspace({
           {!searchQuery && activeTab === "documents" && (
             <div className="mb-4 flex flex-wrap items-center gap-2">
               {["הכל", ...allDocumentCategories].map((cat) => {
-                const active = docCategoryFilter === cat;
+                const active =
+                  effectiveDocCategoryFilter.toLowerCase() ===
+                  cat.toLowerCase();
                 return (
                   <button
                     key={cat}
@@ -1392,12 +1654,12 @@ export function VaultWorkspace({
                   key={item.id}
                   item={item}
                   todayIso={todayIso}
-                  copiedItemId={copiedId}
+                  isCopied={copiedId === item.id}
                   activeTagFilter={activeTagFilter}
-                  onSelect={(clicked) => setSelectedItemId(clicked.id)}
+                  onSelect={handleSelectCard}
                   onCopyCode={handleCopyCode}
                   onSelectTag={handleToggleTagFilter}
-                  onShowCashierCode={(clicked) => setCashierItemId(clicked.id)}
+                  onShowCashierCode={handleShowCashierCard}
                 />
               ))}
             </div>
@@ -1486,9 +1748,10 @@ export function VaultWorkspace({
         </div>
       </nav>
 
-      {/* Modals & Sheets */}
+      {/* Modals & Sheets (Lazy-loaded via next/dynamic) */}
       {selectedItem && !editingItem && (
         <ItemDetailSheet
+          key={selectedItem.id}
           item={selectedItem}
           todayIso={todayIso}
           isLiveMode={isLiveMode}

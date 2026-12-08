@@ -41,6 +41,7 @@ import {
   generateVaultItemIcs,
 } from "@/lib/ics-calendar";
 import { prepareImageForScan } from "@/lib/image-resize";
+import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import {
   VAULT_TYPE_REGISTRY,
   formatHebrewDate,
@@ -49,6 +50,9 @@ import {
   isSafeHttpUrl,
   type VaultItem,
 } from "@/types/vault";
+
+/** Re-mint 30-minute Signed URLs proactively once older than 25 minutes */
+const SIGNED_URL_STALE_MS = 25 * 60 * 1000;
 
 interface ItemDetailSheetProps {
   item: VaultItem;
@@ -114,6 +118,7 @@ export function ItemDetailSheet({
   // Lazy-loaded & auto-refreshable Signed URLs for Private Storage attachments
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
   const [urlsFetchedForId, setUrlsFetchedForId] = useState<string | null>(null);
+  const signedAtRef = useRef<number>(0);
   const refreshedOnceRef = useRef<Set<string>>(new Set());
 
   const typeConfig = VAULT_TYPE_REGISTRY[item.itemType];
@@ -138,6 +143,8 @@ export function ItemDetailSheet({
   const effectiveCodeFormat: CheckoutCodeFormat =
     codeFormat === "barcode" && cardCodeSupportsBarcode ? "barcode" : "qr";
 
+  const hasPrivateAttachments =
+    isLiveMode && item.attachments.some((att) => Boolean(att.storagePath));
   const needsSigning =
     isLiveMode &&
     item.attachments.some(
@@ -165,11 +172,10 @@ export function ItemDetailSheet({
     return list;
   }, [item.attachments, signedUrls]);
 
-  // Lock background scroll and support Escape key dismissal
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+  useBodyScrollLock(true);
 
+  // Support Escape key dismissal (respecting nested overlays & busy actions)
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !isBusy && viewerIndex === null && !cashierOpen) {
         onClose();
@@ -178,7 +184,6 @@ export function ItemDetailSheet({
     window.addEventListener("keydown", onKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [onClose, isBusy, viewerIndex, cashierOpen]);
@@ -192,7 +197,12 @@ export function ItemDetailSheet({
       .then((res) => {
         if (!cancelled && res.urlsById) {
           setSignedUrls((prev) => ({ ...prev, ...res.urlsById }));
+          signedAtRef.current = new Date().getTime();
+          refreshedOnceRef.current.clear();
         }
+      })
+      .catch(() => {
+        // Ignore transient network errors; image onError will retry
       })
       .finally(() => {
         if (!cancelled) setUrlsFetchedForId(item.id);
@@ -203,12 +213,45 @@ export function ItemDetailSheet({
     };
   }, [item.id, needsSigning]);
 
+  // Refresh Signed URLs automatically if an iOS PWA resumes after >25 min suspension
+  useEffect(() => {
+    if (!hasPrivateAttachments) return;
+
+    const handleVisibility = () => {
+      if (document.visibilityState !== "visible") return;
+      const nowMs = new Date().getTime();
+      if (signedAtRef.current > 0 && nowMs - signedAtRef.current < SIGNED_URL_STALE_MS) {
+        return;
+      }
+      getItemSignedUrlsAction(item.id)
+        .then((res) => {
+          if (res.urlsById) {
+            setSignedUrls((prev) => ({ ...prev, ...res.urlsById }));
+            signedAtRef.current = new Date().getTime();
+            refreshedOnceRef.current.clear();
+          }
+        })
+        .catch(() => {});
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [hasPrivateAttachments, item.id]);
+
   const handleAttachmentImageError = async (attachmentId: string) => {
     if (!isLiveMode || refreshedOnceRef.current.has(attachmentId)) return;
     refreshedOnceRef.current.add(attachmentId);
-    const res = await getItemSignedUrlsAction(item.id);
-    if (res.urlsById) {
-      setSignedUrls((prev) => ({ ...prev, ...res.urlsById }));
+    try {
+      const res = await getItemSignedUrlsAction(item.id);
+      if (res.urlsById) {
+        setSignedUrls((prev) => ({ ...prev, ...res.urlsById }));
+        signedAtRef.current = new Date().getTime();
+      }
+    } catch {
+      // Allow retry if network recovers
+      refreshedOnceRef.current.delete(attachmentId);
     }
   };
 
@@ -221,19 +264,21 @@ export function ItemDetailSheet({
 
     setUploadingFiles(true);
     try {
-      const preparedFiles: File[] = [];
-      for (const file of selected.slice(0, 6)) {
-        const isPdf =
-          file.type === "application/pdf" ||
-          file.name.toLowerCase().endsWith(".pdf");
-        if (isPdf) {
-          preparedFiles.push(file);
-        } else {
-          const { file: compressed } = await prepareImageForScan(file);
-          preparedFiles.push(compressed);
-        }
-      }
+      const preparedFiles = await Promise.all(
+        selected.slice(0, 6).map(async (file) => {
+          const isPdf =
+            file.type === "application/pdf" ||
+            file.name.toLowerCase().endsWith(".pdf");
+          if (isPdf) return file;
+          const { file: compressed } = await prepareImageForScan(file, {
+            createPreview: false,
+          });
+          return compressed;
+        })
+      );
       await onAddAttachments(item.id, preparedFiles);
+    } catch {
+      onNotify("שגיאה בצירוף הקבצים. נסה שוב.");
     } finally {
       setUploadingFiles(false);
     }
@@ -242,23 +287,32 @@ export function ItemDetailSheet({
   const handleDeleteAttachmentClick = async (attachmentId: string) => {
     if (deletingAttId) return;
     setDeletingAttId(attachmentId);
-    await onDeleteAttachment(item.id, attachmentId);
-    setDeletingAttId(null);
+    try {
+      await onDeleteAttachment(item.id, attachmentId);
+    } finally {
+      setDeletingAttId(null);
+    }
   };
 
   const handleToggleUsedClick = async () => {
     if (isToggling) return;
     setConfirmDelete(false);
     setIsToggling(true);
-    await onToggleUsed(item.id);
-    setIsToggling(false);
+    try {
+      await onToggleUsed(item.id);
+    } finally {
+      setIsToggling(false);
+    }
   };
 
   const handleConfirmDelete = async () => {
     if (isDeleting) return;
     setIsDeleting(true);
-    await onDelete(item.id);
-    setIsDeleting(false);
+    try {
+      await onDelete(item.id);
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const openLightboxForId = (attachmentId: string) => {
@@ -344,7 +398,7 @@ export function ItemDetailSheet({
             {/* Smart Balance Suite (One-Tap Brand Check + Deduct / Set / AI Sync + History) */}
             {balanceItem && (
               <SmartBalancePanel
-                key={`${item.id}-${item.status}`}
+                key={item.id}
                 item={item}
                 isUsed={isUsed}
                 isBusy={isBusy}

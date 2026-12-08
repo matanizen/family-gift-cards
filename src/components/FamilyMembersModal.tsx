@@ -15,6 +15,7 @@ import {
   removeFamilyMemberAction,
 } from "@/app/actions/vault";
 import type { FamilyMember } from "@/lib/auth";
+import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 
 interface FamilyMembersModalProps {
   currentMember: FamilyMember;
@@ -44,10 +45,9 @@ export function FamilyMembersModal({
 
   const isBusy = submitting || removingId !== null;
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+  useBodyScrollLock(true);
 
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !isBusy) {
         onClose();
@@ -56,7 +56,6 @@ export function FamilyMembersModal({
     window.addEventListener("keydown", onKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [onClose, isBusy]);
@@ -67,35 +66,43 @@ export function FamilyMembersModal({
     setError(null);
     setSubmitting(true);
 
-    const res = await addFamilyMemberAction({ email, displayName, role });
-    setSubmitting(false);
+    try {
+      const res = await addFamilyMemberAction({ email, displayName, role });
+      if (res.error || !res.member) {
+        setError(res.error ?? "לא ניתן להוסיף את המשתמש.");
+        return;
+      }
 
-    if (res.error || !res.member) {
-      setError(res.error ?? "לא ניתן להוסיף את המשתמש.");
-      return;
+      onMembersChange([...members, res.member]);
+      setEmail("");
+      setDisplayName("");
+      setRole("member");
+      onNotify(`${res.member.displayName} נוסף למשפחה`);
+    } catch {
+      setError("שגיאת תקשורת בעת הוספת המשתמש. בדוק את החיבור ונסה שוב.");
+    } finally {
+      setSubmitting(false);
     }
-
-    onMembersChange([...members, res.member]);
-    setEmail("");
-    setDisplayName("");
-    setRole("member");
-    onNotify(`${res.member.displayName} נוסף למשפחה`);
   };
 
   const handleRemove = async (member: FamilyMember) => {
     if (removingId) return;
     setError(null);
     setRemovingId(member.id);
-    const res = await removeFamilyMemberAction(member.id);
-    setRemovingId(null);
-    setConfirmRemoveId(null);
-
-    if (res.error) {
-      setError(res.error);
-      return;
+    try {
+      const res = await removeFamilyMemberAction(member.id);
+      if (res.error) {
+        setError(res.error);
+        return;
+      }
+      onMembersChange(members.filter((m) => m.id !== member.id));
+      onNotify(`${member.displayName} הוסר מהרשימה המאושרת`);
+    } catch {
+      setError("שגיאת תקשורת בעת הסרת המשתמש. נסה שוב.");
+    } finally {
+      setRemovingId(null);
+      setConfirmRemoveId(null);
     }
-    onMembersChange(members.filter((m) => m.id !== member.id));
-    onNotify(`${member.displayName} הוסר מהרשימה המאושרת`);
   };
 
   return (

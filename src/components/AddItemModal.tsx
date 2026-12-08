@@ -20,21 +20,26 @@ import {
 } from "lucide-react";
 import {
   DIRECT_SCAN_MAX_BYTES,
+  deleteTempScanFileFromSupabase,
   uploadTempScanFileToSupabase,
   validateClientFiles,
 } from "@/lib/direct-upload";
 import { prepareImageForScan } from "@/lib/image-resize";
 import type { ScannedVaultItem } from "@/lib/scan-schema";
+import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import {
   CURRENCY_SYMBOLS,
   DEFAULT_TAG_SUGGESTIONS,
   DOCUMENT_CATEGORIES,
   MAX_CATEGORY_LENGTH,
+  MAX_MONETARY_AMOUNT,
   MAX_TAGS_PER_ITEM,
   MAX_TAG_LENGTH,
   VAULT_TYPE_REGISTRY,
   appendBalanceHistory,
+  inferMimeTypeFromName,
   isBalanceItem,
+  isSafeHttpUrl,
   normalizeDocumentCategory,
   normalizeTags,
   type CurrencyCode,
@@ -44,7 +49,7 @@ import {
   type VaultItemType,
 } from "@/types/vault";
 
-export interface QueuedAttachment {
+interface QueuedAttachment {
   attachment: VaultAttachment;
   file: File;
 }
@@ -77,6 +82,13 @@ const FIELD_CLASS =
 
 const MONO_FIELD_CLASS = `${FIELD_CLASS} font-mono text-left`;
 
+function createLocalId(prefix: string): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export function AddItemModal({
   defaultType = "gift_card",
   editingItem = null,
@@ -90,7 +102,9 @@ export function AddItemModal({
   const isEdit = Boolean(editingItem);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const scanAbortRef = useRef<AbortController | null>(null);
-  const blobUrlsRef = useRef<string[]>([]);
+  const blobUrlsRef = useRef<Set<string>>(new Set());
+  const preservedDemoUrlsRef = useRef<Set<string>>(new Set());
+  const dirtyFieldsRef = useRef<Set<string>>(new Set());
 
   const initialBalance =
     editingItem && isBalanceItem(editingItem) ? editingItem.metadata : null;
@@ -165,6 +179,7 @@ export function AddItemModal({
   const [queuedAttachments, setQueuedAttachments] = useState<
     QueuedAttachment[]
   >([]);
+  const [preparingFiles, setPreparingFiles] = useState(false);
   const [scanStatus, setScanStatus] = useState<
     "idle" | "scanning" | "success" | "error"
   >("idle");
@@ -208,10 +223,9 @@ export function AddItemModal({
     setTags((prev) => prev.filter((t) => t !== tagToRemove));
   };
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+  useBodyScrollLock(true);
 
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !saving) {
         onClose();
@@ -220,49 +234,72 @@ export function AddItemModal({
     window.addEventListener("keydown", onKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [onClose, saving]);
 
   useEffect(() => {
+    const urls = blobUrlsRef.current;
+    const preserved = preservedDemoUrlsRef.current;
     return () => {
       scanAbortRef.current?.abort();
+      // Free all allocated blob: URLs (including up to 50 MB PDFs) except URLs handed to demo state
+      for (const url of urls) {
+        if (!preserved.has(url)) {
+          URL.revokeObjectURL(url);
+        }
+      }
+      urls.clear();
     };
   }, []);
 
+  /**
+   * Populates form fields from Gemini Smart Scan while strictly preserving any
+   * field the user manually edited while the scan was in flight.
+   */
   const applyScannedItem = (scanned: ScannedVaultItem) => {
-    if (!isEdit) {
+    const dirty = dirtyFieldsRef.current;
+    const targetType = dirty.has("itemType") ? itemType : scanned.itemType;
+
+    if (!dirty.has("itemType")) {
       setItemType(scanned.itemType);
     }
-    setTitle(scanned.title);
-    setMerchantOrIssuer(scanned.merchantOrIssuer);
-    setExpiresAt(scanned.expiresAt ?? "");
-    setNotes(scanned.notes ?? "");
+    if (!dirty.has("title")) setTitle(scanned.title);
+    if (!dirty.has("merchantOrIssuer")) {
+      setMerchantOrIssuer(scanned.merchantOrIssuer);
+    }
+    if (!dirty.has("expiresAt")) setExpiresAt(scanned.expiresAt ?? "");
+    if (!dirty.has("notes")) setNotes(scanned.notes ?? "");
     if (scanned.tags && scanned.tags.length > 0) {
       setTags((prev) => normalizeTags([...prev, ...scanned.tags]));
     }
 
-    const targetType = isEdit ? itemType : scanned.itemType;
     if (targetType === "gift_card" || targetType === "store_credit") {
       const amountStr = scanned.amount !== null ? String(scanned.amount) : "";
-      setAmount(amountStr);
-      if (isEdit) setRemainingBalance(amountStr);
-      setCurrency(scanned.currency);
-      setCardCode(scanned.cardCode ?? "");
-      setPinCode(scanned.pinCode ?? "");
-      setRedeemUrl(scanned.redeemUrl ?? "");
-      setBranch(scanned.branch ?? "");
-      setReceiptNumber(scanned.receiptNumber ?? "");
+      if (!dirty.has("amount")) setAmount(amountStr);
+      if (!dirty.has("currency")) setCurrency(scanned.currency);
+      if (!dirty.has("cardCode")) setCardCode(scanned.cardCode ?? "");
+      if (!dirty.has("pinCode")) setPinCode(scanned.pinCode ?? "");
+      if (!dirty.has("redeemUrl")) setRedeemUrl(scanned.redeemUrl ?? "");
+      if (!dirty.has("branch")) setBranch(scanned.branch ?? "");
+      if (!dirty.has("receiptNumber")) {
+        setReceiptNumber(scanned.receiptNumber ?? "");
+      }
     } else {
-      const matchedCategory = normalizeDocumentCategory(
-        scanned.documentCategory
-      );
-      setIsCustomCategoryMode(false);
-      setCustomCategoryInput("");
-      setDocumentCategory(matchedCategory);
-      setOwnerName(scanned.ownerName ?? "משפחתי");
-      setReferenceNumber(scanned.referenceNumber ?? "");
+      if (!dirty.has("documentCategory")) {
+        const matchedCategory = normalizeDocumentCategory(
+          scanned.documentCategory
+        );
+        setIsCustomCategoryMode(false);
+        setCustomCategoryInput("");
+        setDocumentCategory(matchedCategory);
+      }
+      if (!dirty.has("ownerName")) {
+        setOwnerName(scanned.ownerName ?? "משפחתי");
+      }
+      if (!dirty.has("referenceNumber")) {
+        setReferenceNumber(scanned.referenceNumber ?? "");
+      }
     }
   };
 
@@ -271,7 +308,7 @@ export function AddItemModal({
   ) => {
     const selectedFiles = Array.from(e.target.files ?? []);
     e.target.value = "";
-    if (selectedFiles.length === 0) return;
+    if (selectedFiles.length === 0 || preparingFiles) return;
 
     const remainingSlots = MAX_FILES_PER_SAVE - queuedAttachments.length;
     if (remainingSlots <= 0) {
@@ -291,45 +328,74 @@ export function AddItemModal({
     const shouldAutoScanFirstFile =
       !isEdit && !title.trim() && queuedAttachments.length === 0;
 
+    setPreparingFiles(true);
+    let newlyQueued: QueuedAttachment[] = [];
     let firstFileForScan: { file: File; isPdf: boolean } | null = null;
-    const newlyQueued: QueuedAttachment[] = [];
+    let firstWasPdf = false;
 
-    for (const rawFile of filesToProcess) {
-      const isPdf =
-        rawFile.type === "application/pdf" ||
-        rawFile.name.toLowerCase().endsWith(".pdf");
-      if (isPdf) {
-        const pdfUrl = URL.createObjectURL(rawFile);
-        blobUrlsRef.current.push(pdfUrl);
-        if (!firstFileForScan) firstFileForScan = { file: rawFile, isPdf: true };
-        newlyQueued.push({
-          file: rawFile,
-          attachment: {
-            id: `att-local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            fileName: rawFile.name,
-            mimeType: "application/pdf",
-            fileSizeBytes: rawFile.size,
-            previewUrl: pdfUrl,
-          },
-        });
-        if (!isEdit && queuedAttachments.length === 0 && !title.trim()) {
-          setItemType("document");
-        }
-      } else {
-        const { file, previewUrl } = await prepareImageForScan(rawFile);
-        blobUrlsRef.current.push(previewUrl);
-        if (!firstFileForScan) firstFileForScan = { file, isPdf: false };
-        newlyQueued.push({
-          file,
-          attachment: {
-            id: `att-local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            fileName: file.name,
-            mimeType: file.type || "image/jpeg",
-            fileSizeBytes: file.size,
-            previewUrl,
-          },
-        });
+    try {
+      const preparedEntries = await Promise.all(
+        filesToProcess.map(async (rawFile) => {
+          const inferredMime = inferMimeTypeFromName(rawFile.name, rawFile.type);
+          const isPdf = inferredMime === "application/pdf";
+          if (isPdf) {
+            const pdfUrl = URL.createObjectURL(rawFile);
+            blobUrlsRef.current.add(pdfUrl);
+            return {
+              isPdf: true,
+              queued: {
+                file: rawFile,
+                attachment: {
+                  id: createLocalId("att-local"),
+                  fileName: rawFile.name,
+                  mimeType: "application/pdf",
+                  fileSizeBytes: rawFile.size,
+                  previewUrl: pdfUrl,
+                },
+              } as QueuedAttachment,
+            };
+          }
+
+          const { file, previewUrl } = await prepareImageForScan(rawFile, {
+            createPreview: true,
+          });
+          if (previewUrl) blobUrlsRef.current.add(previewUrl);
+          return {
+            isPdf: false,
+            queued: {
+              file,
+              attachment: {
+                id: createLocalId("att-local"),
+                fileName: file.name,
+                mimeType: inferMimeTypeFromName(file.name, file.type),
+                fileSizeBytes: file.size,
+                previewUrl,
+              },
+            } as QueuedAttachment,
+          };
+        })
+      );
+
+      newlyQueued = preparedEntries.map((entry) => entry.queued);
+      if (preparedEntries.length > 0) {
+        firstFileForScan = {
+          file: preparedEntries[0].queued.file,
+          isPdf: preparedEntries[0].isPdf,
+        };
+        firstWasPdf = preparedEntries[0].isPdf;
       }
+    } finally {
+      setPreparingFiles(false);
+    }
+
+    if (
+      firstWasPdf &&
+      !isEdit &&
+      queuedAttachments.length === 0 &&
+      !title.trim() &&
+      !dirtyFieldsRef.current.has("itemType")
+    ) {
+      setItemType("document");
     }
 
     setQueuedAttachments((prev) => [...prev, ...newlyQueued]);
@@ -372,7 +438,12 @@ export function AddItemModal({
 
       if (scanFile.size > DIRECT_SCAN_MAX_BYTES) {
         const staged = await uploadTempScanFileToSupabase(scanFile);
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          if (staged.storagePath) {
+            void deleteTempScanFileFromSupabase(staged.storagePath);
+          }
+          return;
+        }
         if (staged.error || !staged.storagePath) {
           setScanStatus("error");
           setScanMessage(
@@ -389,7 +460,7 @@ export function AddItemModal({
             storagePath: staged.storagePath,
             mimeType: scanningPdf
               ? "application/pdf"
-              : scanFile.type || "image/jpeg",
+              : inferMimeTypeFromName(scanFile.name, scanFile.type),
           }),
           signal: controller.signal,
         });
@@ -437,8 +508,10 @@ export function AddItemModal({
   const handleRemoveQueued = (attId: string) => {
     setQueuedAttachments((prev) => {
       const target = prev.find((q) => q.attachment.id === attId);
-      if (target?.attachment.previewUrl?.startsWith("blob:")) {
-        URL.revokeObjectURL(target.attachment.previewUrl);
+      const url = target?.attachment.previewUrl;
+      if (url?.startsWith("blob:")) {
+        URL.revokeObjectURL(url);
+        blobUrlsRef.current.delete(url);
       }
       const next = prev.filter((q) => q.attachment.id !== attId);
       if (next.length === 0) {
@@ -457,7 +530,7 @@ export function AddItemModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (saving) return;
+    if (saving || preparingFiles) return;
 
     if (!title.trim() || !merchantOrIssuer.trim()) {
       setSaveError("יש למלא כותרת ושם חנות / גורם מנפיק.");
@@ -480,20 +553,37 @@ export function AddItemModal({
       if (
         !amount.trim() ||
         !Number.isFinite(parsedOriginal) ||
-        parsedOriginal <= 0
+        parsedOriginal <= 0 ||
+        parsedOriginal > MAX_MONETARY_AMOUNT
       ) {
-        setSaveError("יש להזין סכום מקורי חיובי עבור שובר או זיכוי.");
+        setSaveError("יש להזין סכום מקורי חיובי תקין עבור שובר או זיכוי.");
         return;
       }
       if (
         isEdit &&
         (!remainingBalance.trim() ||
           !Number.isFinite(parsedRemaining) ||
-          parsedRemaining < 0)
+          parsedRemaining < 0 ||
+          parsedRemaining > MAX_MONETARY_AMOUNT)
       ) {
         setSaveError("יש להזין יתרה תקינה (0 ומעלה).");
         return;
       }
+    }
+
+    let normalizedRedeemUrl: string | undefined;
+    if (itemType === "gift_card" && redeemUrl.trim()) {
+      const trimmedUrl = redeemUrl.trim();
+      const candidate = /^https?:\/\//i.test(trimmedUrl)
+        ? trimmedUrl
+        : `https://${trimmedUrl}`;
+      if (!isSafeHttpUrl(candidate)) {
+        setSaveError(
+          "קישור המימוש אינו תקין. יש להזין כתובת אתר תקינה (למשל https://buyme.co.il)."
+        );
+        return;
+      }
+      normalizedRedeemUrl = candidate;
     }
 
     setSaving(true);
@@ -507,12 +597,6 @@ export function AddItemModal({
       itemType === "gift_card" || itemType === "store_credit"
         ? Number(Math.max(parsedOriginal, safeRemaining).toFixed(2))
         : 0;
-
-    const normalizedRedeemUrl = redeemUrl.trim()
-      ? /^https?:\/\//i.test(redeemUrl.trim())
-        ? redeemUrl.trim()
-        : `https://${redeemUrl.trim()}`
-      : undefined;
 
     const resolvedDocumentCategory = isCustomCategoryMode
       ? normalizeDocumentCategory(customCategoryInput)
@@ -538,7 +622,7 @@ export function AddItemModal({
           : "active";
 
     const base = {
-      id: editingItem?.id ?? `local-${Date.now()}`,
+      id: editingItem?.id ?? createLocalId("local"),
       title: title.trim(),
       merchantOrIssuer: merchantOrIssuer.trim(),
       status: nextStatus as VaultItem["status"],
@@ -552,6 +636,17 @@ export function AddItemModal({
 
     const existingHistory = initialBalance?.balanceHistory;
     const prevRemaining = initialBalance?.remainingBalance ?? safeRemaining;
+    const existingPrevBalance =
+      initialBalance?.previousBalance && initialBalance.previousBalance > 0
+        ? initialBalance.previousBalance
+        : undefined;
+    const nextPreviousBalance =
+      nextStatus === "used"
+        ? prevRemaining > 0
+          ? prevRemaining
+          : existingPrevBalance
+        : undefined;
+
     const nowIso = new Date().toISOString();
     const editBalanceChanged =
       isEdit &&
@@ -559,7 +654,7 @@ export function AddItemModal({
       Math.abs(safeRemaining - prevRemaining) > 0.001;
     const nextHistory = editBalanceChanged
       ? appendBalanceHistory(existingHistory, {
-          id: `bh-local-${Date.now()}`,
+          id: createLocalId("bh-local"),
           timestamp: nowIso,
           type: "set",
           previousBalance: prevRemaining,
@@ -581,14 +676,11 @@ export function AddItemModal({
             metadata: {
               originalAmount: safeOriginal,
               remainingBalance: safeRemaining,
+              previousBalance: nextPreviousBalance,
               currency,
               cardCode: cardCode.trim() || undefined,
               pinCode: pinCode.trim() || undefined,
               redeemUrl: normalizedRedeemUrl,
-              balanceCheckUrl:
-                editingItem?.itemType === "gift_card"
-                  ? editingItem.metadata.balanceCheckUrl
-                  : undefined,
               lastBalanceCheckAt: nextLastCheck,
               balanceHistory: nextHistory,
             },
@@ -600,6 +692,7 @@ export function AddItemModal({
               metadata: {
                 originalAmount: safeOriginal,
                 remainingBalance: safeRemaining,
+                previousBalance: nextPreviousBalance,
                 currency,
                 cardCode: cardCode.trim() || undefined,
                 branch: branch.trim() || undefined,
@@ -629,6 +722,14 @@ export function AddItemModal({
         setSaveError(result.error);
         setSaving(false);
         return;
+      }
+      // In demo mode, keep saved attachment blob URLs alive so detail viewer can open them
+      if (!isLiveMode) {
+        for (const q of queuedAttachments) {
+          if (q.attachment.previewUrl?.startsWith("blob:")) {
+            preservedDemoUrlsRef.current.add(q.attachment.previewUrl);
+          }
+        }
       }
       onClose();
     } catch {
@@ -714,12 +815,12 @@ export function AddItemModal({
               <button
                 id="smart-scan-trigger"
                 type="button"
-                disabled={scanStatus === "scanning"}
+                disabled={scanStatus === "scanning" || preparingFiles}
                 onClick={() => fileInputRef.current?.click()}
                 className="flex w-full items-center gap-3 text-right transition-opacity disabled:opacity-60"
               >
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-xs">
-                  {scanStatus === "scanning" ? (
+                  {scanStatus === "scanning" || preparingFiles ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
                   ) : (
                     <Camera className="h-5 w-5" />
@@ -755,7 +856,7 @@ export function AddItemModal({
                     <button
                       id="add-more-files-button"
                       type="button"
-                      disabled={scanStatus === "scanning" || saving}
+                      disabled={scanStatus === "scanning" || preparingFiles || saving}
                       onClick={() => fileInputRef.current?.click()}
                       className="inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-card px-2.5 py-1 text-xs font-semibold text-brand hover:bg-brand-soft disabled:opacity-50"
                     >
@@ -919,6 +1020,7 @@ export function AddItemModal({
                     id={`pick-type-${type}`}
                     type="button"
                     onClick={() => {
+                      dirtyFieldsRef.current.add("itemType");
                       setItemType(type);
                       if (saveError) setSaveError(null);
                     }}
@@ -952,9 +1054,11 @@ export function AddItemModal({
               <input
                 id="input-title"
                 type="text"
+                maxLength={160}
                 required
                 value={title}
                 onChange={(e) => {
+                  dirtyFieldsRef.current.add("title");
                   setTitle(e.target.value);
                   if (saveError) setSaveError(null);
                 }}
@@ -975,9 +1079,11 @@ export function AddItemModal({
               <input
                 id="input-merchant"
                 type="text"
+                maxLength={120}
                 required
                 value={merchantOrIssuer}
                 onChange={(e) => {
+                  dirtyFieldsRef.current.add("merchantOrIssuer");
                   setMerchantOrIssuer(e.target.value);
                   if (saveError) setSaveError(null);
                 }}
@@ -1416,8 +1522,12 @@ export function AddItemModal({
               <textarea
                 id="input-notes"
                 rows={2}
+                maxLength={1000}
                 value={notes}
-                onChange={(e) => setNotes(e.target.value)}
+                onChange={(e) => {
+                  dirtyFieldsRef.current.add("notes");
+                  setNotes(e.target.value);
+                }}
                 placeholder="איפה מממשים, פרטים נוספים..."
                 className="block w-full min-w-0 max-w-full rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none"
               />
@@ -1437,7 +1547,7 @@ export function AddItemModal({
           <button
             id="submit-add-item"
             type="submit"
-            disabled={scanStatus === "scanning" || saving}
+            disabled={scanStatus === "scanning" || preparingFiles || saving}
             className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover disabled:opacity-60"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
