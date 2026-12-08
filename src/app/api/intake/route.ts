@@ -189,25 +189,43 @@ export async function POST(request: NextRequest) {
     allowDuplicate = formData.get("allowDuplicate") === "true";
 
     const uploaded = formData.get("file") ?? formData.get("image");
-    if (uploaded instanceof File && uploaded.size > 0) {
-      if (uploaded.size > MAX_INTAKE_FILE_BYTES) {
-        return NextResponse.json(
-          { error: "גודל הקובץ לשליחה מהירה מוגבל ל-4.5MB." },
-          { status: 400 }
-        );
+    if (typeof uploaded === "string" && uploaded.trim().length > 0) {
+      sharedText = sharedText
+        ? `${sharedText}\n${uploaded.trim()}`
+        : uploaded.trim();
+    } else if (uploaded instanceof File && uploaded.size > 0) {
+      const lowerType = (uploaded.type || "").toLowerCase();
+      const lowerName = (uploaded.name || "").toLowerCase();
+      const isPlainTextFile =
+        lowerType.startsWith("text/") || lowerName.endsWith(".txt");
+
+      if (isPlainTextFile && uploaded.size <= 100 * 1024) {
+        const textFromFile = (await uploaded.text()).trim();
+        if (textFromFile) {
+          sharedText = sharedText
+            ? `${sharedText}\n${textFromFile}`
+            : textFromFile;
+        }
+      } else {
+        if (uploaded.size > MAX_INTAKE_FILE_BYTES) {
+          return NextResponse.json(
+            { error: "גודל הקובץ לשליחה מהירה מוגבל ל-4.5MB." },
+            { status: 400 }
+          );
+        }
+        mimeType = inferMimeTypeFromName(uploaded.name, uploaded.type);
+        if (!ALLOWED_SCAN_MIME_TYPES.has(mimeType)) {
+          return NextResponse.json(
+            {
+              error:
+                "פורמט קובץ לא נתמך. ניתן לשלוח תמונות (JPG/PNG/WebP/HEIC), קבצי PDF או טקסט.",
+            },
+            { status: 400 }
+          );
+        }
+        fileName = uploaded.name || `shared.${MIME_TO_EXT[mimeType] ?? "jpg"}`;
+        fileBuffer = Buffer.from(await uploaded.arrayBuffer());
       }
-      mimeType = inferMimeTypeFromName(uploaded.name, uploaded.type);
-      if (!ALLOWED_SCAN_MIME_TYPES.has(mimeType)) {
-        return NextResponse.json(
-          {
-            error:
-              "פורמט קובץ לא נתמך. ניתן לשלוח תמונות (JPG/PNG/WebP/HEIC) או PDF.",
-          },
-          { status: 400 }
-        );
-      }
-      fileName = uploaded.name || `shared.${MIME_TO_EXT[mimeType] ?? "jpg"}`;
-      fileBuffer = Buffer.from(await uploaded.arrayBuffer());
     }
   }
 

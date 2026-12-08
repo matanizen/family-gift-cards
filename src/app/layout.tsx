@@ -52,16 +52,25 @@ export const viewport: Viewport = {
   // viewportFit: "cover" lets content extend behind the iPhone notch & home bar
   // while our safe-area classes pad interactive controls cleanly inside.
   viewportFit: "cover",
-  themeColor: "#0F4C4C",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#0F4C4C" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f1616" },
+  ],
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("family-vault-theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="he"
       dir="rtl"
+      suppressHydrationWarning
       className={`${heebo.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full bg-canvas text-ink selection:bg-brand-soft selection:text-brand">
         {children}
       </body>
