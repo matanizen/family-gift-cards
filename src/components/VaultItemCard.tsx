@@ -8,6 +8,7 @@ import {
   Gift,
   Paperclip,
   ReceiptText,
+  ScanBarcode,
 } from "lucide-react";
 import {
   VAULT_TYPE_REGISTRY,
@@ -15,6 +16,7 @@ import {
   formatMoney,
   getDaysUntilExpiry,
   isBalanceItem,
+  type BalanceVaultItem,
   type VaultItem,
 } from "@/types/vault";
 
@@ -26,6 +28,7 @@ interface VaultItemCardProps {
   onSelect: (item: VaultItem) => void;
   onCopyCode: (itemId: string, code: string) => void;
   onSelectTag?: (tag: string) => void;
+  onShowCashierCode?: (item: BalanceVaultItem) => void;
 }
 
 export function VaultItemCard({
@@ -36,6 +39,7 @@ export function VaultItemCard({
   onSelect,
   onCopyCode,
   onSelectTag,
+  onShowCashierCode,
 }: VaultItemCardProps) {
   const typeConfig = VAULT_TYPE_REGISTRY[item.itemType];
   const daysLeft = getDaysUntilExpiry(item.expiresAt, todayIso);
@@ -239,8 +243,8 @@ export function VaultItemCard({
         </div>
       )}
 
-      {/* Quick One-Tap Copy Code Bar for Vouchers & Credits */}
-      {code && !isUsedOrArchived && (
+      {/* Quick One-Tap Barcode & Copy Code Bar for Vouchers & Credits */}
+      {code && balanceItem && !isUsedOrArchived && (
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-hairline pt-3">
           <span
             dir="ltr"
@@ -248,31 +252,48 @@ export function VaultItemCard({
           >
             {code}
           </span>
-          <button
-            id={`copy-code-${item.id}`}
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onCopyCode(item.id, code);
-            }}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-              isCopied
-                ? "bg-success-soft text-success"
-                : "bg-subtle text-ink-secondary hover:bg-brand-soft hover:text-brand"
-            }`}
-          >
-            {isCopied ? (
-              <>
-                <Check className="h-3.5 w-3.5" />
-                הועתק
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5" />
-                העתק קוד
-              </>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onShowCashierCode && (
+              <button
+                id={`quick-barcode-${item.id}`}
+                type="button"
+                aria-label="הצג ברקוד לקופאי"
+                title="הצג ברקוד / QR לקופאי"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onShowCashierCode(item);
+                }}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-brand-soft text-brand transition-colors hover:bg-brand hover:text-white"
+              >
+                <ScanBarcode className="h-3.5 w-3.5" />
+              </button>
             )}
-          </button>
+            <button
+              id={`copy-code-${item.id}`}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCopyCode(item.id, code);
+              }}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                isCopied
+                  ? "bg-success-soft text-success"
+                  : "bg-subtle text-ink-secondary hover:bg-brand-soft hover:text-brand"
+              }`}
+            >
+              {isCopied ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  הועתק
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  העתק קוד
+                </>
+              )}
+            </button>
+          </div>
         </div>
       )}
     </article>

@@ -632,4 +632,72 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await expect(page.getByText("אישור רישום לצהרון עירוני")).toBeVisible();
     await expect(page.getByText("ביטוח דירה ותכולה")).toHaveCount(0);
   });
+
+  test("Phase 3E: Scannable Code 128 Barcode & QR Code display, 1-tap Cashier Mode, separator toggle, and Escape layering", async ({
+    page,
+  }) => {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+
+    // 1. One-tap Cashier Mode straight from Home card (#quick-barcode-demo-fox-2)
+    await page.locator("#quick-barcode-demo-fox-2").click();
+    const cashierModal = page.locator("#cashier-code-modal");
+    await expect(cashierModal).toBeVisible();
+    await expect(page.locator("#cashier-active-code")).toHaveText(
+      "6392-0184-5520-1190"
+    );
+    await expect(page.locator("#cashier-pin-box")).toContainText("8024");
+
+    // Verify crisp client-side Code 128 SVG path rendered
+    const barcodePath = cashierModal
+      .locator('svg[role="img"][aria-label*="ברקוד"] path')
+      .first();
+    const initialPathD = await barcodePath.getAttribute("d");
+    expect(initialPathD).toBeTruthy();
+    expect(initialPathD!.length).toBeGreaterThan(50);
+
+    // 2. Toggle "ללא מקפים" -> strips dashes live and re-encodes barcode
+    await page.locator("#cashier-strip-separators-toggle").click();
+    await expect(page.locator("#cashier-active-code")).toHaveText(
+      "6392018455201190"
+    );
+    const strippedPathD = await barcodePath.getAttribute("d");
+    expect(strippedPathD).toBeTruthy();
+    expect(strippedPathD).not.toBe(initialPathD);
+
+    // 3. Switch to QR Code mode -> renders square ISO QR SVG path
+    await page.locator("#cashier-mode-qr").click();
+    const qrPath = cashierModal
+      .locator('svg[role="img"][aria-label*="QR"] path')
+      .first();
+    const qrPathD = await qrPath.getAttribute("d");
+    expect(qrPathD).toBeTruthy();
+    expect(qrPathD!.length).toBeGreaterThan(50);
+
+    await page.locator("#close-cashier-modal").click();
+    await expect(cashierModal).toHaveCount(0);
+
+    // 4. Inside ItemDetailSheet: inline preview card, QR switch, and Escape layering
+    await page.locator("#vault-card-demo-buyme-1").click();
+    await expect(page.locator("#checkout-code-card")).toBeVisible();
+    await expect(
+      page.locator('#checkout-code-card svg[role="img"][aria-label*="ברקוד"]')
+    ).toBeVisible();
+
+    await page.locator("#sheet-code-format-qr").click();
+    await expect(
+      page.locator('#checkout-code-card svg[role="img"][aria-label*="QR"]')
+    ).toBeVisible();
+
+    // Open Cashier Mode from detail sheet -> inherits QR format
+    await page.locator("#open-cashier-mode-button").click();
+    await expect(cashierModal).toBeVisible();
+    await expect(
+      cashierModal.locator('svg[role="img"][aria-label*="QR"]')
+    ).toBeVisible();
+
+    // Pressing Escape closes ONLY CashierCodeModal while keeping ItemDetailSheet open
+    await page.keyboard.press("Escape");
+    await expect(cashierModal).toHaveCount(0);
+    await expect(page.locator("#detail-sheet-title")).toBeVisible();
+  });
 });

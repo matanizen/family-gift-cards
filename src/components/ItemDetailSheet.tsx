@@ -15,8 +15,10 @@ import {
   Paperclip,
   Pencil,
   Plus,
+  QrCode,
   ReceiptText,
   RotateCcw,
+  ScanBarcode,
   Tag,
   Trash2,
   X,
@@ -26,7 +28,13 @@ import {
   AttachmentViewerModal,
   type ViewableAttachment,
 } from "@/components/AttachmentViewerModal";
+import { CashierCodeModal } from "@/components/CashierCodeModal";
+import {
+  CheckoutCodeSvg,
+  type CheckoutCodeFormat,
+} from "@/components/CheckoutCodeSvg";
 import { SmartBalancePanel } from "@/components/SmartBalancePanel";
+import { canEncodeCode128 } from "@/lib/checkout-codes";
 import {
   buildSafeIcsFileName,
   downloadIcsFile,
@@ -100,6 +108,8 @@ export function ItemDetailSheet({
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [deletingAttId, setDeletingAttId] = useState<string | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [codeFormat, setCodeFormat] = useState<CheckoutCodeFormat>("barcode");
+  const [cashierOpen, setCashierOpen] = useState(false);
 
   // Lazy-loaded & auto-refreshable Signed URLs for Private Storage attachments
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
@@ -123,6 +133,10 @@ export function ItemDetailSheet({
   const isExpired =
     !isUsed &&
     (item.status === "expired" || (daysLeft !== null && daysLeft < 0));
+
+  const cardCodeSupportsBarcode = Boolean(cardCode && canEncodeCode128(cardCode));
+  const effectiveCodeFormat: CheckoutCodeFormat =
+    codeFormat === "barcode" && cardCodeSupportsBarcode ? "barcode" : "qr";
 
   const needsSigning =
     isLiveMode &&
@@ -157,7 +171,7 @@ export function ItemDetailSheet({
     document.body.style.overflow = "hidden";
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isBusy && viewerIndex === null) {
+      if (e.key === "Escape" && !isBusy && viewerIndex === null && !cashierOpen) {
         onClose();
       }
     };
@@ -167,7 +181,7 @@ export function ItemDetailSheet({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [onClose, isBusy, viewerIndex]);
+  }, [onClose, isBusy, viewerIndex, cashierOpen]);
 
   // Fetch fresh Signed URLs lazily when opening a live item that has private attachments
   useEffect(() => {
@@ -378,6 +392,77 @@ export function ItemDetailSheet({
                           העתק
                         </>
                       )}
+                    </button>
+                  </div>
+                )}
+
+                {/* Scannable Barcode / QR Code Preview Card for Store Checkout */}
+                {cardCode && balanceItem && !isUsed && (
+                  <div
+                    id="checkout-code-card"
+                    className="rounded-2xl border border-hairline bg-card p-3.5"
+                  >
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="inline-flex rounded-xl bg-subtle p-0.5">
+                        <button
+                          id="sheet-code-format-barcode"
+                          type="button"
+                          disabled={!cardCodeSupportsBarcode}
+                          onClick={() => setCodeFormat("barcode")}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-40 ${
+                            effectiveCodeFormat === "barcode"
+                              ? "bg-card text-ink shadow-xs"
+                              : "text-ink-muted hover:text-ink"
+                          }`}
+                        >
+                          <ScanBarcode className="h-3.5 w-3.5" />
+                          ברקוד
+                        </button>
+                        <button
+                          id="sheet-code-format-qr"
+                          type="button"
+                          onClick={() => setCodeFormat("qr")}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                            effectiveCodeFormat === "qr"
+                              ? "bg-card text-ink shadow-xs"
+                              : "text-ink-muted hover:text-ink"
+                          }`}
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          QR
+                        </button>
+                      </div>
+
+                      <button
+                        id="open-cashier-mode-button"
+                        type="button"
+                        onClick={() => setCashierOpen(true)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover"
+                      >
+                        <Expand className="h-3.5 w-3.5" />
+                        <span>הצג לקופאי</span>
+                      </button>
+                    </div>
+
+                    <button
+                      id="checkout-code-preview-trigger"
+                      type="button"
+                      onClick={() => setCashierOpen(true)}
+                      aria-label="הגדל ברקוד או קוד QR לסריקה בקופה"
+                      className="block w-full rounded-xl border border-neutral-200 bg-white px-3 py-3.5 transition-colors hover:border-brand/50"
+                    >
+                      <CheckoutCodeSvg
+                        value={cardCode}
+                        format={effectiveCodeFormat}
+                        barcodeHeight={64}
+                        qrSize={138}
+                      />
+                      <span
+                        dir="ltr"
+                        className="mt-2 block truncate text-center font-mono text-[11px] font-semibold tracking-wider text-neutral-700"
+                      >
+                        {cardCode}
+                      </span>
                     </button>
                   </div>
                 )}
@@ -815,6 +900,19 @@ export function ItemDetailSheet({
           attachments={viewableAttachments}
           initialIndex={viewerIndex}
           onClose={() => setViewerIndex(null)}
+        />
+      )}
+
+      {/* Full-Screen High-Contrast Cashier Barcode / QR Modal */}
+      {cashierOpen && balanceItem && cardCode && (
+        <CashierCodeModal
+          item={item}
+          code={cardCode}
+          pinCode={pinCode}
+          initialFormat={effectiveCodeFormat}
+          isCopied={copiedItemId === item.id}
+          onCopyCode={onCopyCode}
+          onClose={() => setCashierOpen(false)}
         />
       )}
     </>
