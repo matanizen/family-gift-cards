@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { DOCUMENT_CATEGORIES, isSafeHttpUrl } from "@/types/vault";
+import {
+  MAX_CATEGORY_LENGTH,
+  isSafeHttpUrl,
+  normalizeDocumentCategory,
+  normalizeTags,
+} from "@/types/vault";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -89,14 +94,22 @@ export const scannedVaultItemSchema = z.object({
   branch: optionalCleanString(120),
   receiptNumber: optionalCleanString(80),
   documentCategory: z
-    .enum(DOCUMENT_CATEGORIES as [string, ...string[]])
+    .string()
+    .trim()
+    .max(MAX_CATEGORY_LENGTH)
     .nullable()
     .optional()
     .catch("כללי")
-    .transform((val) => val ?? "כללי"),
+    .transform((val) => normalizeDocumentCategory(val)),
   ownerName: optionalCleanString(80),
   referenceNumber: optionalCleanString(100),
   notes: optionalCleanString(500),
+  tags: z
+    .array(z.string())
+    .nullable()
+    .optional()
+    .catch([])
+    .transform((val) => normalizeTags(val ?? []).slice(0, 3)),
   confidence: z.enum(["high", "medium", "low"]).catch("medium"),
 });
 

@@ -11,9 +11,11 @@ import {
   type VaultItemDbRow,
 } from "@/lib/vault-repository";
 import {
-  DOCUMENT_CATEGORIES,
+  MAX_CATEGORY_LENGTH,
   appendBalanceHistory,
   isSafeHttpUrl,
+  normalizeDocumentCategory,
+  normalizeTags,
   type BalanceHistoryEntry,
   type VaultAttachment,
   type VaultItem,
@@ -68,9 +70,11 @@ const baseItemFieldsSchema = z.object({
   branch: z.string().trim().max(120).optional(),
   receiptNumber: z.string().trim().max(80).optional(),
   documentCategory: z
-    .enum(DOCUMENT_CATEGORIES as [string, ...string[]])
+    .string()
+    .trim()
+    .max(MAX_CATEGORY_LENGTH)
     .optional()
-    .default("כללי"),
+    .transform((v) => normalizeDocumentCategory(v)),
   ownerName: z.string().trim().max(80).optional(),
   referenceNumber: z.string().trim().max(100).optional(),
 });
@@ -88,6 +92,25 @@ const addMemberSchema = z.object({
   displayName: z.string().trim().min(1, "יש להזין שם").max(60),
   role: z.enum(["admin", "member"]).default("member"),
 });
+
+function parseTagsFromFormData(formData: FormData): string[] {
+  const raw = formData.get("tags");
+  if (typeof raw !== "string" || !raw.trim()) return [];
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return normalizeTags(
+          parsed.filter((v): v is string => typeof v === "string")
+        );
+      }
+    } catch {
+      // Fallback to comma-separated parsing below
+    }
+  }
+  return normalizeTags(trimmed.split(","));
+}
 
 function sanitizeFileExt(fileName: string, mimeType: string): string {
   const ext = fileName
@@ -230,6 +253,7 @@ export async function createVaultItemAction(
   }
 
   const input = parsed.data;
+  const tags = parseTagsFromFormData(formData);
   const metadata =
     input.itemType === "gift_card"
       ? {
@@ -270,7 +294,7 @@ export async function createVaultItemAction(
       status: "active",
       expires_at: input.expiresAt,
       notes: input.notes,
-      tags: [],
+      tags,
       metadata,
       created_by_email: auth.member.email,
       created_by_name: auth.member.displayName,
@@ -459,6 +483,8 @@ export async function updateVaultItemAction(
               : {}),
           };
 
+  const tags = parseTagsFromFormData(formData);
+
   const { data: updatedRow, error: updateError } = await supabase
     .from("vault_items")
     .update({
@@ -467,6 +493,7 @@ export async function updateVaultItemAction(
       status: nextStatus,
       expires_at: input.expiresAt,
       notes: input.notes,
+      tags,
       metadata,
     })
     .eq("id", input.id)

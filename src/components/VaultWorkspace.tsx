@@ -17,6 +17,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Tag,
   Users,
   X,
 } from "lucide-react";
@@ -125,6 +126,7 @@ export function VaultWorkspace({
   const [docCategoryFilter, setDocCategoryFilter] = useState<
     DocumentCategory | "הכל"
   >("הכל");
+  const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -152,6 +154,39 @@ export function VaultWorkspace({
     () => items.find((item) => item.id === selectedItemId) ?? null,
     [items, selectedItemId]
   );
+
+  // Merge default document categories with any user-defined custom categories present in items
+  const allDocumentCategories = useMemo(() => {
+    const list: string[] = [...DOCUMENT_CATEGORIES];
+    const seen = new Set(list.map((c) => c.toLowerCase()));
+    for (const item of items) {
+      if (item.itemType !== "document") continue;
+      const cat = item.metadata.documentCategory?.trim();
+      if (!cat) continue;
+      const key = cat.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        list.push(cat);
+      }
+    }
+    return list;
+  }, [items]);
+
+  // Unique tags across the whole vault, ordered by frequency (for AddItemModal quick-pick)
+  const allTags = useMemo(() => {
+    const counts = new Map<string, { label: string; count: number }>();
+    for (const item of items) {
+      for (const tag of item.tags) {
+        const key = tag.toLowerCase();
+        const prev = counts.get(key);
+        if (prev) prev.count += 1;
+        else counts.set(key, { label: tag, count: 1 });
+      }
+    }
+    return Array.from(counts.values())
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "he"))
+      .map((entry) => entry.label);
+  }, [items]);
 
   const showToast = (message: string) => {
     if (toastTimerRef.current !== null) {
@@ -217,35 +252,69 @@ export function VaultWorkspace({
     };
   }, [items, todayIso]);
 
-  // Filtered list based on active navigation tab, sub-filters, and global search
+  // Base tab-scoped items (before tag filtering), used to populate relevant tag pills
+  const tabScopedItems = useMemo(() => {
+    return items.filter((item) => {
+      if (activeTab === "home") {
+        return item.status === "active";
+      }
+      if (activeTab === "vouchers") {
+        if (!isBalanceItem(item)) return false;
+        if (voucherFilter === "used") {
+          return item.status === "used";
+        }
+        if (item.status === "used" || item.status === "archived") {
+          return false;
+        }
+        if (voucherFilter !== "all" && item.itemType !== voucherFilter) {
+          return false;
+        }
+        return true;
+      }
+      if (item.itemType !== "document") return false;
+      if (
+        docCategoryFilter !== "הכל" &&
+        item.metadata.documentCategory !== docCategoryFilter
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [items, activeTab, voucherFilter, docCategoryFilter]);
+
+  const tabScopedTags = useMemo(() => {
+    const counts = new Map<string, { label: string; count: number }>();
+    for (const item of tabScopedItems) {
+      for (const tag of item.tags) {
+        const key = tag.toLowerCase();
+        const prev = counts.get(key);
+        if (prev) prev.count += 1;
+        else counts.set(key, { label: tag, count: 1 });
+      }
+    }
+    if (activeTagFilter && !counts.has(activeTagFilter.toLowerCase())) {
+      counts.set(activeTagFilter.toLowerCase(), {
+        label: activeTagFilter,
+        count: 0,
+      });
+    }
+    return Array.from(counts.values())
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "he"))
+      .map((entry) => entry.label);
+  }, [tabScopedItems, activeTagFilter]);
+
+  // Filtered list based on active navigation tab, sub-filters, tag filter, and global search
   const visibleItems = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
+    const tagFilterKey = activeTagFilter?.toLowerCase() ?? null;
+    const pool = query ? items : tabScopedItems;
 
-    return items.filter((item) => {
-      if (!query) {
-        if (activeTab === "home") {
-          if (item.status !== "active") return false;
-        } else if (activeTab === "vouchers") {
-          if (!isBalanceItem(item)) return false;
-          if (voucherFilter === "used") {
-            if (item.status !== "used") return false;
-          } else {
-            if (item.status === "used" || item.status === "archived") {
-              return false;
-            }
-            if (voucherFilter !== "all" && item.itemType !== voucherFilter) {
-              return false;
-            }
-          }
-        } else if (activeTab === "documents") {
-          if (item.itemType !== "document") return false;
-          if (
-            docCategoryFilter !== "הכל" &&
-            item.metadata.documentCategory !== docCategoryFilter
-          ) {
-            return false;
-          }
-        }
+    return pool.filter((item) => {
+      if (
+        tagFilterKey &&
+        !item.tags.some((t) => t.toLowerCase() === tagFilterKey)
+      ) {
+        return false;
       }
 
       if (!query) return true;
@@ -277,7 +346,7 @@ export function VaultWorkspace({
 
       return searchable.includes(query);
     });
-  }, [items, activeTab, voucherFilter, docCategoryFilter, searchQuery]);
+  }, [items, tabScopedItems, activeTagFilter, searchQuery]);
 
   const handleCopyCode = async (id: string, value: string) => {
     try {
@@ -641,6 +710,7 @@ export function VaultWorkspace({
     formData.set("itemType", draftItem.itemType);
     formData.set("title", draftItem.title);
     formData.set("merchantOrIssuer", draftItem.merchantOrIssuer);
+    formData.set("tags", JSON.stringify(draftItem.tags));
     if (draftItem.expiresAt) formData.set("expiresAt", draftItem.expiresAt);
     if (draftItem.notes) formData.set("notes", draftItem.notes);
 
@@ -850,9 +920,10 @@ export function VaultWorkspace({
    * smooth when tapping the already-active tab, matching native iOS behavior).
    */
   const handleNavigateTab = (id: NavTab) => {
-    const isSameTab = activeTab === id && !searchQuery;
+    const isSameTab = activeTab === id && !searchQuery && !activeTagFilter;
     setActiveTab(id);
     setSearchQuery("");
+    setActiveTagFilter(null);
     if (!isSameTab) {
       setVoucherFilter("all");
       setDocCategoryFilter("הכל");
@@ -862,6 +933,17 @@ export function VaultWorkspace({
       left: 0,
       behavior: isSameTab ? "smooth" : "instant",
     });
+  };
+
+  const handleToggleTagFilter = (tag: string) => {
+    setActiveTagFilter((prev) =>
+      prev !== null && prev.toLowerCase() === tag.toLowerCase() ? null : tag
+    );
+  };
+
+  const handleSelectTagFromSheet = (tag: string) => {
+    setSearchQuery("");
+    setActiveTagFilter(tag);
   };
 
   const defaultAddType: VaultItemType =
@@ -1196,8 +1278,8 @@ export function VaultWorkspace({
           )}
 
           {!searchQuery && activeTab === "documents" && (
-            <div className="mb-5 flex flex-wrap items-center gap-2">
-              {(["הכל", ...DOCUMENT_CATEGORIES] as const).map((cat) => {
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              {["הכל", ...allDocumentCategories].map((cat) => {
                 const active = docCategoryFilter === cat;
                 return (
                   <button
@@ -1218,18 +1300,77 @@ export function VaultWorkspace({
             </div>
           )}
 
+          {/* Tag Filter Strip */}
+          {!searchQuery && tabScopedTags.length > 0 && (
+            <div
+              id="tag-filter-bar"
+              className="mb-5 flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
+            >
+              <span className="inline-flex shrink-0 items-center gap-1 pl-1 text-[11px] font-medium text-ink-muted">
+                <Tag className="h-3 w-3" />
+                תגיות:
+              </span>
+              {activeTagFilter && (
+                <button
+                  id="clear-tag-filter"
+                  type="button"
+                  onClick={() => setActiveTagFilter(null)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-brand/30 bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+                >
+                  <X className="h-3 w-3" />
+                  נקה
+                </button>
+              )}
+              {tabScopedTags.map((tag) => {
+                const active =
+                  activeTagFilter !== null &&
+                  activeTagFilter.toLowerCase() === tag.toLowerCase();
+                return (
+                  <button
+                    key={tag}
+                    id={`tag-filter-${tag}`}
+                    type="button"
+                    onClick={() => handleToggleTagFilter(tag)}
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      active
+                        ? "bg-brand text-white shadow-xs"
+                        : "border border-hairline bg-card text-ink-secondary hover:border-brand/40 hover:text-brand"
+                    }`}
+                  >
+                    #{tag}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Section Heading */}
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-ink-secondary">
-              {searchQuery
-                ? `נמצאו ${visibleItems.length} תוצאות`
-                : activeTab === "home"
-                  ? "פריטים פעילים בכספת"
-                  : activeTab === "vouchers"
-                    ? "שוברים וזיכויים"
-                    : "מסמכים חשובים"}
-            </h2>
-            <span className="text-xs text-ink-muted tabular-nums">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-ink-secondary">
+                {searchQuery
+                  ? `נמצאו ${visibleItems.length} תוצאות`
+                  : activeTab === "home"
+                    ? "פריטים פעילים בכספת"
+                    : activeTab === "vouchers"
+                      ? "שוברים וזיכויים"
+                      : "מסמכים חשובים"}
+              </h2>
+              {activeTagFilter && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand">
+                  #{activeTagFilter}
+                  <button
+                    type="button"
+                    aria-label={`הסר סינון תגית ${activeTagFilter}`}
+                    onClick={() => setActiveTagFilter(null)}
+                    className="hover:text-ink"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+            </div>
+            <span className="shrink-0 text-xs text-ink-muted tabular-nums">
               {visibleItems.length} פריטים
             </span>
           </div>
@@ -1243,8 +1384,10 @@ export function VaultWorkspace({
                   item={item}
                   todayIso={todayIso}
                   copiedItemId={copiedId}
+                  activeTagFilter={activeTagFilter}
                   onSelect={(clicked) => setSelectedItemId(clicked.id)}
                   onCopyCode={handleCopyCode}
+                  onSelectTag={handleToggleTagFilter}
                 />
               ))}
             </div>
@@ -1270,6 +1413,17 @@ export function VaultWorkspace({
                   >
                     <X className="h-3.5 w-3.5" />
                     נקה חיפוש
+                  </button>
+                )}
+                {activeTagFilter && (
+                  <button
+                    id="empty-clear-tag"
+                    type="button"
+                    onClick={() => setActiveTagFilter(null)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-card px-4 py-2 text-xs font-semibold text-ink-secondary hover:bg-subtle"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    נקה סינון תגית
                   </button>
                 )}
                 <button
@@ -1338,6 +1492,7 @@ export function VaultWorkspace({
           onDelete={handleDelete}
           onAddAttachments={handleAddAttachments}
           onDeleteAttachment={handleDeleteAttachment}
+          onSelectTag={handleSelectTagFromSheet}
           onNotify={showToast}
         />
       )}
@@ -1349,6 +1504,8 @@ export function VaultWorkspace({
           editingItem={editingItem}
           createdByName={currentMember?.displayName ?? "מתן"}
           isLiveMode={isLiveMode}
+          existingTags={allTags}
+          existingDocumentCategories={allDocumentCategories}
           onClose={() => {
             setIsAddOpen(false);
             setEditingItem(null);
