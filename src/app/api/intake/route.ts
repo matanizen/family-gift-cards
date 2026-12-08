@@ -73,44 +73,45 @@ function extractRawToken(request: NextRequest): string | null {
   return null;
 }
 
+function intakeError(message: string, status: number) {
+  return NextResponse.json(
+    { ok: false, error: message, message },
+    { status }
+  );
+}
+
 /**
  * Authenticated 1-Tap iOS Share-to-Vault Intake Endpoint.
  * Accepts an image, PDF, or WhatsApp/SMS text (multipart/form-data or JSON),
  * extracts structured fields with Gemini Flash, guards against duplicates,
- * saves directly into the family vault, and returns a concise Hebrew message
- * suitable for Apple Shortcuts' "Show Notification" action.
+ * saves directly into the family vault, and returns a concise Hebrew `message`
+ * on BOTH success and error suitable for Apple Shortcuts' "Show Notification".
  */
 export async function POST(request: NextRequest) {
   const rawToken = extractRawToken(request);
   if (!rawToken) {
-    return NextResponse.json(
-      { error: "חסר טוקן אימות (Authorization: Bearer <token>)." },
-      { status: 401 }
-    );
+    return intakeError("חסר טוקן אימות (X-Vault-Token או Bearer).", 401);
   }
 
   const publicConfig = getSupabaseConfig();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!publicConfig || !serviceRoleKey) {
-    return NextResponse.json(
-      { error: "השרת אינו מוגדר לחיבור Supabase (חסר SUPABASE_SERVICE_ROLE_KEY)." },
-      { status: 503 }
+    return intakeError(
+      "השרת אינו מוגדר לחיבור Supabase (חסר SUPABASE_SERVICE_ROLE_KEY).",
+      503
     );
   }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
-    return NextResponse.json(
-      { error: "סריקת AI אינה מוגדרת בשרת (חסר GEMINI_API_KEY)." },
-      { status: 503 }
-    );
+    return intakeError("סריקת AI אינה מוגדרת בשרת (חסר GEMINI_API_KEY).", 503);
   }
 
   const tokenHash = createHash("sha256").update(rawToken).digest("hex");
   if (isRateLimited(tokenHash)) {
-    return NextResponse.json(
-      { error: "נשלחו יותר מדי בקשות בדקה האחרונה. נסה שוב בעוד רגע." },
-      { status: 429 }
+    return intakeError(
+      "נשלחו יותר מדי בקשות בדקה האחרונה. נסה שוב בעוד רגע.",
+      429
     );
   }
 
@@ -126,23 +127,18 @@ export async function POST(request: NextRequest) {
     .maybeSingle();
 
   if (tokenErr || !tokenRow) {
-    return NextResponse.json(
-      { error: "טוקן האימות אינו תקין או שבוטל." },
-      { status: 401 }
-    );
+    return intakeError("טוקן האימות אינו תקין או שבוטל.", 401);
   }
 
+  const memberEmail = (tokenRow.member_email as string).toLowerCase();
   const { data: memberRow, error: memberErr } = await supabase
     .from("family_members")
     .select("email, display_name")
-    .eq("email", (tokenRow.member_email as string).toLowerCase())
+    .eq("email", memberEmail)
     .maybeSingle();
 
   if (memberErr || !memberRow) {
-    return NextResponse.json(
-      { error: "החשבון אינו משויך עוד לכספת המשפחתית." },
-      { status: 403 }
-    );
+    return intakeError("החשבון אינו משויך עוד לכספת המשפחתית.", 403);
   }
 
   const memberDisplayName =
@@ -164,10 +160,7 @@ export async function POST(request: NextRequest) {
         allowDuplicate?: unknown;
       };
     } catch {
-      return NextResponse.json(
-        { error: "גוף הבקשה אינו JSON תקין." },
-        { status: 400 }
-      );
+      return intakeError("גוף הבקשה אינו JSON תקין.", 400);
     }
     sharedText = typeof body.text === "string" ? body.text.trim() : "";
     allowDuplicate = body.allowDuplicate === true;
@@ -176,10 +169,7 @@ export async function POST(request: NextRequest) {
     try {
       formData = await request.formData();
     } catch {
-      return NextResponse.json(
-        { error: "לא ניתן לקרוא את הנתונים שנשלחו." },
-        { status: 400 }
-      );
+      return intakeError("לא ניתן לקרוא את הנתונים שנשלחו.", 400);
     }
 
     const rawText = formData.get("text") ?? formData.get("message");
@@ -208,19 +198,13 @@ export async function POST(request: NextRequest) {
         }
       } else {
         if (uploaded.size > MAX_INTAKE_FILE_BYTES) {
-          return NextResponse.json(
-            { error: "גודל הקובץ לשליחה מהירה מוגבל ל-4.5MB." },
-            { status: 400 }
-          );
+          return intakeError("גודל הקובץ לשליחה מהירה מוגבל ל-4.5MB.", 400);
         }
         mimeType = inferMimeTypeFromName(uploaded.name, uploaded.type);
         if (!ALLOWED_SCAN_MIME_TYPES.has(mimeType)) {
-          return NextResponse.json(
-            {
-              error:
-                "פורמט קובץ לא נתמך. ניתן לשלוח תמונות (JPG/PNG/WebP/HEIC), קבצי PDF או טקסט.",
-            },
-            { status: 400 }
+          return intakeError(
+            "פורמט קובץ לא נתמך. ניתן לשלוח תמונות (JPG/PNG/WebP/HEIC), קבצי PDF או טקסט.",
+            400
           );
         }
         fileName = uploaded.name || `shared.${MIME_TO_EXT[mimeType] ?? "jpg"}`;
@@ -230,10 +214,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (!fileBuffer && sharedText.length < 3) {
-    return NextResponse.json(
-      { error: "יש לשלוח תמונה, קובץ PDF או הודעת טקסט/קישור לשמירה." },
-      { status: 400 }
-    );
+    return intakeError("יש לשלוח תמונה, קובץ PDF או הודעת טקסט/קישור לשמירה.", 400);
   }
 
   let geminiFileName: string | null = null;
@@ -248,10 +229,7 @@ export async function POST(request: NextRequest) {
     geminiFileName = extracted.geminiUploadedFileName;
 
     if (!extracted.ok) {
-      return NextResponse.json(
-        { error: extracted.error },
-        { status: extracted.status }
-      );
+      return intakeError(extracted.error, extracted.status);
     }
 
     const scanned = extracted.item;
@@ -284,11 +262,13 @@ export async function POST(request: NextRequest) {
       );
 
       if (dup) {
+        const dupMsg = `כבר קיים בכספת (${dup.reason}): ${dup.item.title}`;
         return NextResponse.json(
           {
             ok: false,
             duplicate: true,
-            message: `כבר קיים בכספת (${dup.reason}): ${dup.item.title}`,
+            error: dupMsg,
+            message: dupMsg,
             existingItem: {
               id: dup.item.id,
               title: dup.item.title,
@@ -359,6 +339,7 @@ export async function POST(request: NextRequest) {
         notes: scanned.notes ?? null,
         tags,
         metadata,
+        created_by_email: memberEmail,
         created_by_name: memberDisplayName,
       })
       .select("id")
@@ -366,10 +347,7 @@ export async function POST(request: NextRequest) {
 
     if (insertErr || !inserted) {
       console.error("[/api/intake] Insert failed:", insertErr);
-      return NextResponse.json(
-        { error: "שמירת הפריט בכספת נכשלה." },
-        { status: 500 }
-      );
+      return intakeError("שמירת הפריט בכספת נכשלה.", 500);
     }
 
     const newItemId = inserted.id as string;

@@ -1112,11 +1112,18 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await page.locator("#close-ios-shortcut-modal").click();
     await expect(shortcutModal).toHaveCount(0);
 
-    // 5. /api/intake rejects unauthenticated requests with 401
+    // 5. /api/intake rejects unauthenticated requests with 401 and returns Hebrew message for Shortcuts
     const unauthRes = await request.post("/api/intake", {
       data: { text: "שובר BUYME 200 ש״ח" },
     });
     expect(unauthRes.status()).toBe(401);
+    const unauthJson = (await unauthRes.json()) as {
+      ok?: boolean;
+      error?: string;
+      message?: string;
+    };
+    expect(unauthJson.ok).toBe(false);
+    expect(unauthJson.message).toContain("טוקן");
   });
 
   test("Phase 4D Backup Export (UTF-8 BOM CSV & JSON) and Dark Mode with pure-white Cashier Mode scanner guarantee", async ({
