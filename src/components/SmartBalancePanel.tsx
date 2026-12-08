@@ -327,7 +327,7 @@ export function SmartBalancePanel({
   return (
     <div className="space-y-4">
       {/* Main Balance Summary + Interactive Modes */}
-      <div className="rounded-2xl border border-hairline bg-canvas p-4">
+      <div className="rounded-[24px] border border-hairline/80 bg-card/75 p-4 backdrop-blur-sm">
         <div className="flex items-baseline justify-between gap-2">
           <div>
             <span className="text-xs font-medium text-ink-muted">
@@ -356,10 +356,12 @@ export function SmartBalancePanel({
           {formatMoney(remainingBalance, currency)}
         </div>
 
-        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-subtle">
+        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-subtle/90">
           <div
             className={`h-full rounded-full transition-all ${
-              isUsed ? "bg-ink-muted" : "bg-brand"
+              isUsed
+                ? "bg-ink-muted"
+                : "bg-gradient-to-l from-brand to-[#38bdf8]"
             }`}
             style={{ width: `${progressPct}%` }}
           />
@@ -373,7 +375,7 @@ export function SmartBalancePanel({
               type="button"
               onClick={handleOneTapCheckBalance}
               data-url={redeemWebsiteUrl}
-              className="flex w-full items-center justify-between gap-2 rounded-xl border border-brand/20 bg-brand-soft px-3.5 py-2.5 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+              className="flex w-full items-center justify-between gap-2 rounded-full border border-brand/20 bg-brand-soft px-4 py-2.5 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
             >
               <span className="flex min-w-0 items-center gap-2">
                 {cardCode ? (
@@ -393,7 +395,7 @@ export function SmartBalancePanel({
         )}
 
         {isOffline ? (
-          <div className="mt-3.5 flex items-center gap-2 rounded-xl border border-warning/25 bg-warning-soft/70 px-3 py-2 text-xs text-warning">
+          <div className="mt-3.5 flex items-center gap-2 rounded-2xl border border-warning/25 bg-warning-soft/75 px-3.5 py-2.5 text-xs text-warning">
             <WifiOff className="h-3.5 w-3.5 shrink-0" />
             <span>
               מצב לא מקוון — ניתן להציג ברקוד וקודים לקופאי. עדכון יתרה יתאפשר
@@ -402,312 +404,312 @@ export function SmartBalancePanel({
           </div>
         ) : (
           <>
-            {/* 3-Tab Smart Balance Switcher */}
+            {/* 3-Tab Smart Balance Pill Switcher */}
             <div
               role="tablist"
               aria-label="אפשרויות עדכון יתרה"
-              className="mt-4 grid grid-cols-3 gap-1 rounded-xl border border-hairline bg-card p-1"
+              className="mt-4 grid grid-cols-3 gap-1 rounded-full bg-subtle/85 p-1"
             >
-          <button
-            id="balance-tab-deduct"
-            type="button"
-            role="tab"
-            aria-selected={effectiveTab === "deduct"}
-            disabled={isUsed}
-            onClick={() => {
-              setActiveTab("deduct");
-              setDeductError(null);
-            }}
-            className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition-colors disabled:opacity-40 sm:px-2 sm:text-xs ${
-              effectiveTab === "deduct"
-                ? "bg-brand text-white shadow-2xs"
-                : "text-ink-secondary hover:bg-subtle hover:text-ink"
-            }`}
-          >
-            <Minus className="h-3.5 w-3.5 shrink-0" />
-            <span>ניכוי</span>
-          </button>
-
-          <button
-            id="balance-tab-set"
-            type="button"
-            role="tab"
-            aria-selected={effectiveTab === "set"}
-            onClick={() => {
-              setActiveTab("set");
-              setSetError(null);
-            }}
-            className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-2 sm:text-xs ${
-              effectiveTab === "set"
-                ? "bg-brand text-white shadow-2xs"
-                : "text-ink-secondary hover:bg-subtle hover:text-ink"
-            }`}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-            <span>יתרה</span>
-          </button>
-
-          <button
-            id="balance-tab-ai"
-            type="button"
-            role="tab"
-            aria-selected={effectiveTab === "ai"}
-            onClick={() => {
-              setActiveTab("ai");
-              setAiError(null);
-            }}
-            className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-2 sm:text-xs ${
-              effectiveTab === "ai"
-                ? "bg-brand text-white shadow-2xs"
-                : "text-ink-secondary hover:bg-subtle hover:text-ink"
-            }`}
-          >
-            <Sparkles className="h-3.5 w-3.5 shrink-0" />
-            <span>סנכרון AI</span>
-          </button>
-        </div>
-
-        {/* Tab 1: Deduct Spend (default for active cards) */}
-        {effectiveTab === "deduct" && !isUsed && (
-          <form onSubmit={handleDeductSubmit} noValidate className="mt-3">
-            <div className="flex gap-2">
-              <div className="relative min-w-0 flex-1">
-                <input
-                  id="deduct-balance-input"
-                  type="number"
-                  inputMode="decimal"
-                  min="0.01"
-                  max={remainingBalance}
-                  step="0.01"
-                  value={spendInput}
-                  onChange={(e) => {
-                    setSpendInput(e.target.value);
-                    if (deductError) setDeductError(null);
-                  }}
-                  placeholder={`כמה השתמשת? (${symbol})`}
-                  className="h-10 w-full rounded-xl border border-hairline bg-card px-3 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
-                />
-              </div>
               <button
-                id="deduct-balance-submit"
-                type="submit"
-                disabled={isSubmittingDeduct || isBusy}
-                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 text-xs font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
-              >
-                {isSubmittingDeduct ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Minus className="h-3.5 w-3.5" />
-                )}
-                עדכן יתרה
-              </button>
-            </div>
-            {deductError && (
-              <p
-                id="deduct-balance-error"
-                role="alert"
-                className="mt-1.5 flex items-center gap-1 text-xs font-medium text-danger"
-              >
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                <span>{deductError}</span>
-              </p>
-            )}
-          </form>
-        )}
-
-        {/* Tab 2: Direct Set Remaining Balance */}
-        {effectiveTab === "set" && (
-          <form onSubmit={handleSetSubmit} noValidate className="mt-3 space-y-2">
-            <div className="flex gap-2">
-              <input
-                id="set-balance-input"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="0.01"
-                value={setInput}
-                onChange={(e) => {
-                  setSetInput(e.target.value);
-                  if (setError) setSetError(null);
+                id="balance-tab-deduct"
+                type="button"
+                role="tab"
+                aria-selected={effectiveTab === "deduct"}
+                disabled={isUsed}
+                onClick={() => {
+                  setActiveTab("deduct");
+                  setDeductError(null);
                 }}
-                placeholder={`יתרה נוכחית (${symbol})`}
-                className="h-10 min-w-0 flex-1 rounded-xl border border-hairline bg-card px-3 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
-              />
-              <button
-                id="set-balance-submit"
-                type="submit"
-                disabled={isSubmittingSet || isBusy}
-                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 text-xs font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
+                className={`flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-all disabled:opacity-40 sm:px-2 sm:text-xs ${
+                  effectiveTab === "deduct"
+                    ? "liquid-pill-active"
+                    : "text-ink-secondary hover:text-ink"
+                }`}
               >
-                {isSubmittingSet ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Check className="h-3.5 w-3.5" />
-                )}
-                שמור יתרה
+                <Minus className="h-3.5 w-3.5 shrink-0" />
+                <span>ניכוי</span>
               </button>
-            </div>
-            <input
-              id="set-balance-note"
-              type="text"
-              maxLength={120}
-              value={setNote}
-              onChange={(e) => setSetNote(e.target.value)}
-              placeholder="הערה אופציונלית (למשל: אתר BUYME)"
-              className="h-9 w-full rounded-xl border border-hairline bg-card px-3 text-base sm:text-xs text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
-            />
-            {setError && (
-              <p
-                id="set-balance-error"
-                role="alert"
-                className="flex items-center gap-1 text-xs font-medium text-danger"
-              >
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                <span>{setError}</span>
-              </p>
-            )}
-          </form>
-        )}
-
-        {/* Tab 3: AI Sync from SMS / WhatsApp / Balance Screenshot */}
-        {effectiveTab === "ai" && (
-          <form onSubmit={handleAiAnalyze} className="mt-3 space-y-2.5">
-            <input
-              ref={aiFileInputRef}
-              id="ai-sync-image-input"
-              type="file"
-              accept="image/*"
-              onChange={handleAiFileSelected}
-              className="hidden"
-            />
-
-            <textarea
-              id="ai-sync-text"
-              rows={3}
-              maxLength={2000}
-              value={aiText}
-              onChange={(e) => {
-                setAiText(e.target.value);
-                if (aiError) setAiError(null);
-              }}
-              placeholder="הדבק הודעת SMS/וואטסאפ עם יתרה או חיוב..."
-              className="block w-full resize-none rounded-xl border border-hairline bg-card px-3 py-2 text-base sm:text-xs text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
-            />
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <button
-                  id="ai-sync-upload-button"
-                  type="button"
-                  disabled={aiAnalyzing}
-                  onClick={() => aiFileInputRef.current?.click()}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-hairline bg-card px-3 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:text-brand"
-                >
-                  <Camera className="h-3.5 w-3.5 shrink-0" />
-                  <span>{aiFile ? "החלף צילום מסך" : "צרף צילום מסך"}</span>
-                </button>
-                {aiFile && (
-                  <span className="inline-flex max-w-[140px] items-center gap-1 rounded-lg bg-subtle px-2 py-1 text-[11px] text-ink-secondary">
-                    <span dir="ltr" className="truncate font-mono">
-                      {aiFile.name}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="הסר צילום מסך"
-                      onClick={() => setAiFile(null)}
-                      className="text-ink-muted hover:text-danger"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                )}
-              </div>
 
               <button
-                id="ai-sync-analyze"
-                type="submit"
-                disabled={aiAnalyzing || (!aiText.trim() && !aiFile)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-50"
+                id="balance-tab-set"
+                type="button"
+                role="tab"
+                aria-selected={effectiveTab === "set"}
+                onClick={() => {
+                  setActiveTab("set");
+                  setSetError(null);
+                }}
+                className={`flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-all sm:px-2 sm:text-xs ${
+                  effectiveTab === "set"
+                    ? "liquid-pill-active"
+                    : "text-ink-secondary hover:text-ink"
+                }`}
               >
-                {aiAnalyzing ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5" />
-                )}
-                <span>{aiAnalyzing ? "מנתח..." : "נתח יתרה"}</span>
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                <span>יתרה</span>
+              </button>
+
+              <button
+                id="balance-tab-ai"
+                type="button"
+                role="tab"
+                aria-selected={effectiveTab === "ai"}
+                onClick={() => {
+                  setActiveTab("ai");
+                  setAiError(null);
+                }}
+                className={`flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-all sm:px-2 sm:text-xs ${
+                  effectiveTab === "ai"
+                    ? "liquid-pill-active"
+                    : "text-ink-secondary hover:text-ink"
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <span>סנכרון AI</span>
               </button>
             </div>
 
-            {aiError && (
-              <p
-                id="ai-sync-error"
-                role="alert"
-                className="flex items-start gap-1.5 text-xs font-medium text-danger"
-              >
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>{aiError}</span>
-              </p>
-            )}
-
-            {aiSuggestion && (
-              <div
-                id="ai-sync-preview"
-                className="rounded-xl border border-brand/25 bg-brand-soft/60 p-3 text-xs"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="font-semibold text-brand">
-                    {aiSuggestion.summaryHebrew}
+            {/* Tab 1: Deduct Spend (default for active cards) */}
+            {effectiveTab === "deduct" && !isUsed && (
+              <form onSubmit={handleDeductSubmit} noValidate className="mt-3">
+                <div className="flex gap-2">
+                  <div className="relative min-w-0 flex-1">
+                    <input
+                      id="deduct-balance-input"
+                      type="number"
+                      inputMode="decimal"
+                      min="0.01"
+                      max={remainingBalance}
+                      step="0.01"
+                      value={spendInput}
+                      onChange={(e) => {
+                        setSpendInput(e.target.value);
+                        if (deductError) setDeductError(null);
+                      }}
+                      placeholder={`כמה השתמשת? (${symbol})`}
+                      className="h-10 w-full rounded-full border border-hairline bg-card/90 px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none sm:text-sm"
+                    />
                   </div>
-                  <span className="shrink-0 rounded-full bg-card px-2 py-0.5 text-[10px] font-medium text-ink-muted">
-                    {aiSuggestion.usedAi ? "Gemini AI" : "זיהוי מהיר"}
-                  </span>
-                </div>
-
-                <div className="mt-2 flex items-center justify-between gap-2 text-ink-secondary tabular-nums">
-                  <span>
-                    יתרה נוכחית: {formatMoney(remainingBalance, currency)}
-                  </span>
-                  <span className="font-bold text-ink">
-                    חדשה:{" "}
-                    {formatMoney(aiSuggestion.suggestedNewBalance, currency)}
-                  </span>
-                </div>
-
-                <div className="mt-3 flex items-center gap-2">
                   <button
-                    id="ai-sync-apply"
-                    type="button"
-                    disabled={aiApplying || isBusy}
-                    onClick={handleApplyAiSuggestion}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-60"
+                    id="deduct-balance-submit"
+                    type="submit"
+                    disabled={isSubmittingDeduct || isBusy}
+                    className="liquid-brand-btn inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-60"
                   >
-                    {aiApplying ? (
+                    {isSubmittingDeduct ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Minus className="h-3.5 w-3.5" />
+                    )}
+                    עדכן יתרה
+                  </button>
+                </div>
+                {deductError && (
+                  <p
+                    id="deduct-balance-error"
+                    role="alert"
+                    className="mt-1.5 flex items-center gap-1 text-xs font-medium text-danger"
+                  >
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                    <span>{deductError}</span>
+                  </p>
+                )}
+              </form>
+            )}
+
+            {/* Tab 2: Direct Set Remaining Balance */}
+            {effectiveTab === "set" && (
+              <form onSubmit={handleSetSubmit} noValidate className="mt-3 space-y-2">
+                <div className="flex gap-2">
+                  <input
+                    id="set-balance-input"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    value={setInput}
+                    onChange={(e) => {
+                      setSetInput(e.target.value);
+                      if (setError) setSetError(null);
+                    }}
+                    placeholder={`יתרה נוכחית (${symbol})`}
+                    className="h-10 min-w-0 flex-1 rounded-full border border-hairline bg-card/90 px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none sm:text-sm"
+                  />
+                  <button
+                    id="set-balance-submit"
+                    type="submit"
+                    disabled={isSubmittingSet || isBusy}
+                    className="liquid-brand-btn inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-60"
+                  >
+                    {isSubmittingSet ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <Check className="h-3.5 w-3.5" />
                     )}
-                    אשר ועדכן יתרה
-                  </button>
-                  <button
-                    type="button"
-                    disabled={aiApplying}
-                    onClick={() => setAiSuggestion(null)}
-                    className="rounded-xl border border-hairline bg-card px-3 py-2 text-xs font-semibold text-ink-secondary hover:bg-subtle"
-                  >
-                    ביטול
+                    שמור יתרה
                   </button>
                 </div>
-              </div>
+                <input
+                  id="set-balance-note"
+                  type="text"
+                  maxLength={120}
+                  value={setNote}
+                  onChange={(e) => setSetNote(e.target.value)}
+                  placeholder="הערה אופציונלית (למשל: אתר BUYME)"
+                  className="h-9 w-full rounded-full border border-hairline bg-card/90 px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none sm:text-xs"
+                />
+                {setError && (
+                  <p
+                    id="set-balance-error"
+                    role="alert"
+                    className="flex items-center gap-1 text-xs font-medium text-danger"
+                  >
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                    <span>{setError}</span>
+                  </p>
+                )}
+              </form>
             )}
-          </form>
-        )}
+
+            {/* Tab 3: AI Sync from SMS / WhatsApp / Balance Screenshot */}
+            {effectiveTab === "ai" && (
+              <form onSubmit={handleAiAnalyze} className="mt-3 space-y-2.5">
+                <input
+                  ref={aiFileInputRef}
+                  id="ai-sync-image-input"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAiFileSelected}
+                  className="hidden"
+                />
+
+                <textarea
+                  id="ai-sync-text"
+                  rows={3}
+                  maxLength={2000}
+                  value={aiText}
+                  onChange={(e) => {
+                    setAiText(e.target.value);
+                    if (aiError) setAiError(null);
+                  }}
+                  placeholder="הדבק הודעת SMS/וואטסאפ עם יתרה או חיוב..."
+                  className="block w-full resize-none rounded-2xl border border-hairline bg-card/90 px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none sm:text-xs"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <button
+                      id="ai-sync-upload-button"
+                      type="button"
+                      disabled={aiAnalyzing}
+                      onClick={() => aiFileInputRef.current?.click()}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-hairline bg-card/90 px-3.5 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:text-brand"
+                    >
+                      <Camera className="h-3.5 w-3.5 shrink-0" />
+                      <span>{aiFile ? "החלף צילום מסך" : "צרף צילום מסך"}</span>
+                    </button>
+                    {aiFile && (
+                      <span className="inline-flex max-w-[140px] items-center gap-1 rounded-full bg-subtle px-2.5 py-1 text-[11px] text-ink-secondary">
+                        <span dir="ltr" className="truncate font-mono">
+                          {aiFile.name}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="הסר צילום מסך"
+                          onClick={() => setAiFile(null)}
+                          className="text-ink-muted hover:text-danger"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    id="ai-sync-analyze"
+                    type="submit"
+                    disabled={aiAnalyzing || (!aiText.trim() && !aiFile)}
+                    className="liquid-brand-btn inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-50"
+                  >
+                    {aiAnalyzing ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" />
+                    )}
+                    <span>{aiAnalyzing ? "מנתח..." : "נתח יתרה"}</span>
+                  </button>
+                </div>
+
+                {aiError && (
+                  <p
+                    id="ai-sync-error"
+                    role="alert"
+                    className="flex items-start gap-1.5 text-xs font-medium text-danger"
+                  >
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{aiError}</span>
+                  </p>
+                )}
+
+                {aiSuggestion && (
+                  <div
+                    id="ai-sync-preview"
+                    className="rounded-2xl border border-brand/25 bg-brand-soft/65 p-3.5 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="font-semibold text-brand">
+                        {aiSuggestion.summaryHebrew}
+                      </div>
+                      <span className="shrink-0 rounded-full bg-card/90 px-2.5 py-0.5 text-[10px] font-medium text-ink-muted">
+                        {aiSuggestion.usedAi ? "Gemini AI" : "זיהוי מהיר"}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between gap-2 text-ink-secondary tabular-nums">
+                      <span>
+                        יתרה נוכחית: {formatMoney(remainingBalance, currency)}
+                      </span>
+                      <span className="font-bold text-ink">
+                        חדשה:{" "}
+                        {formatMoney(aiSuggestion.suggestedNewBalance, currency)}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-2">
+                      <button
+                        id="ai-sync-apply"
+                        type="button"
+                        disabled={aiApplying || isBusy}
+                        onClick={handleApplyAiSuggestion}
+                        className="liquid-brand-btn inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold disabled:opacity-60"
+                      >
+                        {aiApplying ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Check className="h-3.5 w-3.5" />
+                        )}
+                        אשר ועדכן יתרה
+                      </button>
+                      <button
+                        type="button"
+                        disabled={aiApplying}
+                        onClick={() => setAiSuggestion(null)}
+                        className="rounded-full border border-hairline bg-card/90 px-3.5 py-2 text-xs font-semibold text-ink-secondary hover:bg-subtle"
+                      >
+                        ביטול
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </form>
+            )}
           </>
         )}
       </div>
 
       {/* Collapsible Usage & Balance History Timeline */}
       {history.length > 0 && (
-        <div className="rounded-2xl border border-hairline bg-canvas/70">
+        <div className="rounded-[22px] border border-hairline/80 bg-card/65 backdrop-blur-sm">
           <button
             id="balance-history-toggle"
             type="button"

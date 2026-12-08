@@ -53,8 +53,8 @@ export const viewport: Viewport = {
   // while our safe-area classes pad interactive controls cleanly inside.
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0F4C4C" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f1616" },
+    { media: "(prefers-color-scheme: light)", color: "#edf2f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1018" },
   ],
 };
 

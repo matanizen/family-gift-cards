@@ -152,15 +152,19 @@ export function IosShortcutModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="ios-shortcut-modal-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="animate-sheet-up flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
+        className="liquid-sheet animate-sheet-up pb-safe flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="flex justify-center pt-2.5 sm:hidden">
+          <div className="h-1 w-10 rounded-full bg-ink-muted/30" />
+        </div>
+
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline/80 px-5 py-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
               <Smartphone className="h-5 w-5" />
@@ -168,7 +172,7 @@ export function IosShortcutModal({
             <div className="min-w-0">
               <h2
                 id="ios-shortcut-modal-title"
-                className="truncate text-base font-bold text-ink"
+                className="truncate text-base font-bold tracking-tight text-ink"
               >
                 שיתוף ישיר לאייפון (WhatsApp / SMS)
               </h2>
@@ -183,16 +187,16 @@ export function IosShortcutModal({
             type="button"
             onClick={onClose}
             aria-label="סגור"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle text-ink-secondary transition-colors hover:bg-hairline hover:text-ink"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary transition-colors hover:bg-hairline hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
           {/* Endpoint URL Card */}
-          <div className="rounded-2xl border border-hairline bg-canvas p-3.5">
+          <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-3.5 backdrop-blur-sm">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-ink-secondary">
                 כתובת ה-API לקיצור הדרך
@@ -201,7 +205,7 @@ export function IosShortcutModal({
                 id="copy-intake-url-button"
                 type="button"
                 onClick={() => handleCopy("url", endpointUrl)}
-                className="inline-flex items-center gap-1 rounded-lg bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+                className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
               >
                 {copiedKey === "url" ? (
                   <>
@@ -218,14 +222,14 @@ export function IosShortcutModal({
             </div>
             <div
               dir="ltr"
-              className="mt-2 select-all break-all rounded-xl border border-hairline bg-card px-3 py-2 font-mono text-xs text-ink"
+              className="mt-2 select-all break-all rounded-2xl border border-hairline bg-card/90 px-3 py-2 font-mono text-xs text-ink"
             >
               {endpointUrl}
             </div>
           </div>
 
           {/* Personal Intake Token Manager */}
-          <div className="rounded-2xl border border-hairline bg-canvas p-4">
+          <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
             <div className="flex items-center gap-2 text-xs font-bold text-ink">
               <KeyRound className="h-4 w-4 text-brand" />
               <span>טוקן אישי מאובטח</span>
@@ -239,7 +243,7 @@ export function IosShortcutModal({
             ) : (
               <>
                 {migrationRequired && (
-                  <div className="mt-3 flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft p-3 text-xs text-warning">
+                  <div className="mt-3 flex items-start gap-2 rounded-2xl border border-warning/30 bg-warning-soft p-3 text-xs text-warning">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>
                       יש להריץ את קובץ המיגרציה{" "}
@@ -254,14 +258,14 @@ export function IosShortcutModal({
                 {error && (
                   <div
                     role="alert"
-                    className="mt-3 rounded-xl border border-danger/25 bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
+                    className="mt-3 rounded-2xl border border-danger/25 bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
                   >
                     {error}
                   </div>
                 )}
 
                 {revealedSecret && (
-                  <div className="mt-3 rounded-xl border border-success/30 bg-success-soft p-3">
+                  <div className="mt-3 rounded-2xl border border-success/30 bg-success-soft p-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-success">
                         הטוקן החדש שלך (מוצג פעם אחת בלבד!):
@@ -269,7 +273,7 @@ export function IosShortcutModal({
                       <button
                         type="button"
                         onClick={() => handleCopy("token", revealedSecret)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-success px-2.5 py-1 text-[11px] font-semibold text-white"
+                        className="inline-flex items-center gap-1 rounded-full bg-success px-3 py-1 text-[11px] font-semibold text-white"
                       >
                         {copiedKey === "token" ? (
                           <>
@@ -286,7 +290,7 @@ export function IosShortcutModal({
                     </div>
                     <div
                       dir="ltr"
-                      className="mt-2 select-all break-all rounded-lg bg-card px-2.5 py-2 font-mono text-xs font-semibold text-ink"
+                      className="mt-2 select-all break-all rounded-xl bg-card/90 px-3 py-2 font-mono text-xs font-semibold text-ink"
                     >
                       {revealedSecret}
                     </div>
@@ -304,13 +308,13 @@ export function IosShortcutModal({
                     onChange={(e) => setLabelInput(e.target.value)}
                     placeholder="שם המכשיר (למשל: אייפון של מתן)"
                     maxLength={60}
-                    className="h-9 min-w-0 flex-1 rounded-xl border border-hairline bg-card px-3 text-xs text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+                    className="h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card/90 px-3.5 text-xs text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
                   />
                   <button
                     id="create-intake-token-button"
                     type="submit"
                     disabled={creating}
-                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
+                    className="liquid-brand-btn inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-60"
                   >
                     {creating ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -331,7 +335,7 @@ export function IosShortcutModal({
                     {tokens.map((token) => (
                       <li
                         key={token.id}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-hairline bg-card px-3 py-2 text-xs"
+                        className="flex items-center justify-between gap-2 rounded-2xl border border-hairline/80 bg-card/90 px-3.5 py-2.5 text-xs"
                       >
                         <div className="min-w-0">
                           <div className="truncate font-semibold text-ink">
@@ -353,7 +357,7 @@ export function IosShortcutModal({
                           disabled={revokingId === token.id}
                           onClick={() => handleRevoke(token.id)}
                           aria-label={`בטל טוקן ${token.label}`}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-danger-soft hover:text-danger disabled:opacity-50"
                         >
                           {revokingId === token.id ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -381,7 +385,7 @@ export function IosShortcutModal({
               <span>הגדרה מהירה ב-Apple Shortcuts (פעם אחת, דקה אחת)</span>
             </div>
             <ol className="space-y-2 text-xs leading-relaxed text-ink-secondary">
-              <li className="flex gap-2.5 rounded-xl bg-subtle/60 p-3">
+              <li className="flex gap-2.5 rounded-2xl bg-subtle/65 p-3">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-white">
                   1
                 </span>
@@ -393,7 +397,7 @@ export function IosShortcutModal({
                   עבור תמונות, קבצי PDF וטקסט.
                 </span>
               </li>
-              <li className="flex gap-2.5 rounded-xl bg-subtle/60 p-3">
+              <li className="flex gap-2.5 rounded-2xl bg-subtle/65 p-3">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-white">
                   2
                 </span>
@@ -402,14 +406,14 @@ export function IosShortcutModal({
                   שלמעלה, שיטה <strong dir="ltr">POST</strong>, וכותרת (Header):{" "}
                   <code
                     dir="ltr"
-                    className="rounded bg-card px-1.5 py-0.5 font-mono text-[11px]"
+                    className="rounded-md bg-card px-1.5 py-0.5 font-mono text-[11px]"
                   >
                     X-Vault-Token
                   </code>{" "}
                   עם הטוקן האישי שלך.
                 </span>
               </li>
-              <li className="flex gap-2.5 rounded-xl bg-subtle/60 p-3">
+              <li className="flex gap-2.5 rounded-2xl bg-subtle/65 p-3">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-white">
                   3
                 </span>
@@ -417,7 +421,7 @@ export function IosShortcutModal({
                   ב-Request Body בחר <strong>Form</strong> והוסף שדה אחד{" "}
                   <code
                     dir="ltr"
-                    className="rounded bg-card px-1.5 py-0.5 font-mono text-[11px]"
+                    className="rounded-md bg-card px-1.5 py-0.5 font-mono text-[11px]"
                   >
                     file
                   </code>{" "}
@@ -426,7 +430,7 @@ export function IosShortcutModal({
                   קבצי PDF וגם הודעות וואטסאפ/SMS!
                 </span>
               </li>
-              <li className="flex gap-2.5 rounded-xl bg-subtle/60 p-3">
+              <li className="flex gap-2.5 rounded-2xl bg-subtle/65 p-3">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-white">
                   4
                 </span>
@@ -434,7 +438,7 @@ export function IosShortcutModal({
                   הוסף <strong>Get Dictionary Value</strong> לשדה{" "}
                   <code
                     dir="ltr"
-                    className="rounded bg-card px-1.5 py-0.5 font-mono text-[11px]"
+                    className="rounded-md bg-card px-1.5 py-0.5 font-mono text-[11px]"
                   >
                     message
                   </code>{" "}

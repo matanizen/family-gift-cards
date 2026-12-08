@@ -189,7 +189,7 @@ export function ExpiryRemindersModal({
     return (
       <li
         key={item.id}
-        className="flex items-center justify-between gap-2.5 rounded-2xl border border-hairline bg-card p-3 transition-colors hover:border-border-strong"
+        className="flex items-center justify-between gap-2.5 rounded-[22px] border border-hairline/80 bg-card/75 p-3 backdrop-blur-sm transition-colors hover:border-border-strong"
       >
         <button
           type="button"
@@ -199,7 +199,7 @@ export function ExpiryRemindersModal({
           }}
           className="flex min-w-0 flex-1 items-start gap-2.5 text-right"
         >
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-subtle text-brand">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-subtle/85 text-brand">
             {item.itemType === "gift_card" && <Gift className="h-4 w-4" />}
             {item.itemType === "store_credit" && (
               <ReceiptText className="h-4 w-4" />
@@ -226,7 +226,7 @@ export function ExpiryRemindersModal({
               )}
             </div>
             <span
-              className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${badgeClasses}`}
+              className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badgeClasses}`}
             >
               <Clock className="h-3 w-3" />
               {badgeLabel}
@@ -239,7 +239,7 @@ export function ExpiryRemindersModal({
             type="button"
             onClick={() => handleExportSingle(item)}
             aria-label={`הוסף תזכורת ליומן עבור ${item.title}`}
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border border-hairline bg-canvas px-2.5 text-xs font-semibold text-brand transition-colors hover:border-brand hover:bg-brand hover:text-white"
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-hairline bg-card/90 px-3 text-xs font-semibold text-brand transition-colors hover:border-brand hover:bg-brand hover:text-white"
           >
             <CalendarPlus className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">ליומן</span>
@@ -258,19 +258,19 @@ export function ExpiryRemindersModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="expiry-modal-title"
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-ink/40 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-black/45 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="animate-sheet-up pb-safe flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
+        className="liquid-sheet animate-sheet-up pb-safe flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Pinned Header */}
         <div className="shrink-0">
-          <div className="flex justify-center pt-3 sm:hidden">
-            <div className="h-1.5 w-10 rounded-full bg-hairline" />
+          <div className="flex justify-center pt-2.5 sm:hidden">
+            <div className="h-1 w-10 rounded-full bg-ink-muted/30" />
           </div>
-          <div className="flex items-center justify-between gap-3 border-b border-hairline px-5 py-4">
+          <div className="flex items-center justify-between gap-3 border-b border-hairline/80 px-5 py-4">
             <div className="flex items-center gap-2.5">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gold-soft text-gold">
                 <Bell className="h-5 w-5" />
@@ -278,7 +278,7 @@ export function ExpiryRemindersModal({
               <div>
                 <h2
                   id="expiry-modal-title"
-                  className="text-base font-bold text-ink"
+                  className="text-base font-bold tracking-tight text-ink"
                 >
                   תזכורות ותאריכי תפוגה
                 </h2>
@@ -292,7 +292,7 @@ export function ExpiryRemindersModal({
               type="button"
               onClick={onClose}
               aria-label="סגור"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle text-ink-secondary hover:bg-hairline hover:text-ink"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary hover:bg-hairline hover:text-ink"
             >
               <X className="h-4 w-4" />
             </button>
@@ -306,7 +306,7 @@ export function ExpiryRemindersModal({
 
           {/* Batch Apple/Google Calendar Export Banner */}
           {allFutureExpiring.length > 0 && (
-            <div className="rounded-2xl border border-hairline bg-canvas p-3.5">
+            <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-brand">
@@ -321,7 +321,7 @@ export function ExpiryRemindersModal({
                   id="export-all-calendar-button"
                   type="button"
                   onClick={handleExportAll}
-                  className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-hover"
+                  className="liquid-brand-btn inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold"
                 >
                   <CalendarPlus className="h-4 w-4" />
                   <span>ייצא הכל ({allFutureExpiring.length})</span>
@@ -369,7 +369,7 @@ export function ExpiryRemindersModal({
               )}
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-hairline bg-canvas px-5 py-8 text-center">
+            <div className="rounded-[22px] border border-dashed border-hairline bg-card/55 px-5 py-8 text-center">
               <CheckCircle2 className="mx-auto h-8 w-8 text-success" />
               <p className="mt-2.5 text-sm font-semibold text-ink">
                 הכל רגוע!
@@ -381,7 +381,7 @@ export function ExpiryRemindersModal({
           )}
 
           {/* Automated Daily Email Reminders Info / Admin Test */}
-          <div className="rounded-2xl border border-hairline bg-canvas p-4">
+          <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
             <div className="flex items-start gap-2.5">
               <Mail className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
               <div className="min-w-0 flex-1">
@@ -400,7 +400,7 @@ export function ExpiryRemindersModal({
                       type="button"
                       disabled={sendingTest}
                       onClick={handleSendTestEmail}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-hairline bg-card px-3 text-xs font-semibold text-ink-secondary transition-colors hover:border-brand hover:text-brand disabled:opacity-50"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-hairline bg-card/90 px-3.5 text-xs font-semibold text-ink-secondary transition-colors hover:border-brand hover:text-brand disabled:opacity-50"
                     >
                       {sendingTest ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />

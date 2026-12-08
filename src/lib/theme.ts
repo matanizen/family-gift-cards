@@ -34,7 +34,7 @@ export function applyThemePreference(pref: ThemePreference): void {
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-color-scheme: dark)").matches;
   const resolvedDark = pref === "dark" || (pref === "system" && prefersDark);
-  const metaColor = resolvedDark ? "#0f1616" : "#0F4C4C";
+  const metaColor = resolvedDark ? "#0a1018" : "#edf2f8";
   const metaTag = document.querySelector<HTMLMetaElement>(
     'meta[name="theme-color"]:not([media])'
   );

@@ -1,103 +1,143 @@
 @import "tailwindcss";
 
 :root {
-  /* Core warm alabaster & deep emerald-teal palette */
-  --surface-canvas: #f7f6f2;
-  --surface-card: #ffffff;
-  --surface-subtle: #f0ede6;
-  --border-hairline: #e6e1d6;
-  --border-strong: #d5cec0;
+  /* Apple iOS 26 Liquid Glass — Silver Mist & Ocean Blue (Light Mode) */
+  --surface-canvas: #edf2f8;
+  --surface-card: rgba(255, 255, 255, 0.74);
+  --surface-card-solid: #ffffff;
+  --surface-subtle: rgba(255, 255, 255, 0.52);
+  --border-hairline: rgba(15, 35, 66, 0.08);
+  --border-strong: rgba(15, 35, 66, 0.16);
 
-  --ink-primary: #142222;
-  --ink-secondary: #536463;
-  --ink-muted: #7f8d8c;
+  --ink-primary: #0c1726;
+  --ink-secondary: #475b74;
+  --ink-muted: #73859c;
 
-  --brand-primary: #0f4c4c;
-  --brand-primary-hover: #0b3a3a;
-  --brand-soft: #e6f1f0;
+  --brand-primary: #007aff;
+  --brand-primary-hover: #0062cc;
+  --brand-soft: rgba(0, 122, 255, 0.11);
 
-  --accent-gold: #b98537;
-  --accent-gold-soft: #faf2e3;
+  --accent-gold: #c77b18;
+  --accent-gold-soft: rgba(255, 159, 10, 0.14);
 
-  --status-success: #1b6b50;
-  --status-success-soft: #e6f4ee;
-  --status-warning: #b45309;
-  --status-warning-soft: #fef3e2;
-  --status-danger: #b42318;
-  --status-danger-soft: #fdeceb;
+  --status-success: #168049;
+  --status-success-soft: rgba(48, 209, 88, 0.14);
+  --status-warning: #b86200;
+  --status-warning-soft: rgba(255, 159, 10, 0.15);
+  --status-danger: #d92d20;
+  --status-danger-soft: rgba(255, 59, 48, 0.12);
 
-  --glass-surface: rgba(255, 255, 255, 0.86);
-  --card-shadow-sm: rgba(15, 76, 76, 0.04);
-  --card-shadow-lg: rgba(20, 34, 34, 0.08);
-  --card-shadow-lg-hover: rgba(20, 34, 34, 0.12);
+  /* Liquid Glass Optical Primitives */
+  --glass-bg: rgba(255, 255, 255, 0.68);
+  --glass-bg-elevated: rgba(255, 255, 255, 0.82);
+  --glass-bg-sheet: rgba(246, 250, 255, 0.86);
+  --glass-bg-active: rgba(255, 255, 255, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.82);
+  --glass-border-outer: rgba(15, 35, 66, 0.07);
+  --glass-specular: rgba(255, 255, 255, 0.92);
+  --glass-shadow-sm: rgba(15, 35, 66, 0.06);
+  --glass-shadow-lg: rgba(15, 45, 92, 0.11);
+  --glass-shadow-hover: rgba(0, 102, 224, 0.14);
+  --glass-surface: rgba(237, 242, 248, 0.72);
+  --canvas-mesh:
+    radial-gradient(62% 48% at 88% 4%, rgba(10, 132, 255, 0.16) 0%, transparent 66%),
+    radial-gradient(56% 46% at 10% 24%, rgba(120, 188, 255, 0.2) 0%, transparent 68%),
+    radial-gradient(52% 44% at 72% 88%, rgba(160, 206, 255, 0.16) 0%, transparent 70%),
+    linear-gradient(180deg, #f2f6fb 0%, #e7eff8 100%);
 }
 
 /* System Dark Mode (active unless user explicitly picked Light mode) */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --surface-canvas: #0f1616;
-    --surface-card: #162020;
-    --surface-subtle: #1e2b2b;
-    --border-hairline: #293838;
-    --border-strong: #3a4f4f;
+    --surface-canvas: #0a1018;
+    --surface-card: rgba(22, 32, 46, 0.72);
+    --surface-card-solid: #15202e;
+    --surface-subtle: rgba(255, 255, 255, 0.07);
+    --border-hairline: rgba(255, 255, 255, 0.1);
+    --border-strong: rgba(255, 255, 255, 0.19);
 
-    --ink-primary: #f1f5f4;
-    --ink-secondary: #b4c3c1;
-    --ink-muted: #849795;
+    --ink-primary: #f4f7fb;
+    --ink-secondary: #b4c2d4;
+    --ink-muted: #7f91a8;
 
-    --brand-primary: #2a8a85;
-    --brand-primary-hover: #35a09a;
-    --brand-soft: #173433;
+    --brand-primary: #2997ff;
+    --brand-primary-hover: #47a6ff;
+    --brand-soft: rgba(41, 151, 255, 0.18);
 
-    --accent-gold: #e0ab56;
-    --accent-gold-soft: #312716;
+    --accent-gold: #ffb340;
+    --accent-gold-soft: rgba(255, 179, 64, 0.16);
 
-    --status-success: #46c294;
-    --status-success-soft: #153127;
-    --status-warning: #f0a442;
-    --status-warning-soft: #342613;
-    --status-danger: #f47168;
-    --status-danger-soft: #361b1a;
+    --status-success: #32d74b;
+    --status-success-soft: rgba(50, 215, 75, 0.16);
+    --status-warning: #ff9f0a;
+    --status-warning-soft: rgba(255, 159, 10, 0.16);
+    --status-danger: #ff6961;
+    --status-danger-soft: rgba(255, 69, 58, 0.18);
 
-    --glass-surface: rgba(22, 32, 32, 0.86);
-    --card-shadow-sm: rgba(0, 0, 0, 0.25);
-    --card-shadow-lg: rgba(0, 0, 0, 0.45);
-    --card-shadow-lg-hover: rgba(0, 0, 0, 0.6);
+    --glass-bg: rgba(22, 32, 46, 0.64);
+    --glass-bg-elevated: rgba(28, 41, 58, 0.78);
+    --glass-bg-sheet: rgba(18, 27, 39, 0.88);
+    --glass-bg-active: rgba(255, 255, 255, 0.14);
+    --glass-border: rgba(255, 255, 255, 0.14);
+    --glass-border-outer: rgba(0, 0, 0, 0.35);
+    --glass-specular: rgba(255, 255, 255, 0.22);
+    --glass-shadow-sm: rgba(0, 0, 0, 0.32);
+    --glass-shadow-lg: rgba(0, 0, 0, 0.52);
+    --glass-shadow-hover: rgba(41, 151, 255, 0.2);
+    --glass-surface: rgba(10, 16, 24, 0.72);
+    --canvas-mesh:
+      radial-gradient(60% 45% at 88% 6%, rgba(10, 132, 255, 0.2) 0%, transparent 64%),
+      radial-gradient(54% 46% at 12% 28%, rgba(46, 118, 214, 0.14) 0%, transparent 68%),
+      radial-gradient(50% 42% at 75% 90%, rgba(20, 92, 184, 0.14) 0%, transparent 70%),
+      linear-gradient(180deg, #0a1018 0%, #0d1522 100%);
   }
 }
 
 /* Explicit Dark Mode override */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --surface-canvas: #0f1616;
-  --surface-card: #162020;
-  --surface-subtle: #1e2b2b;
-  --border-hairline: #293838;
-  --border-strong: #3a4f4f;
+  --surface-canvas: #0a1018;
+  --surface-card: rgba(22, 32, 46, 0.72);
+  --surface-card-solid: #15202e;
+  --surface-subtle: rgba(255, 255, 255, 0.07);
+  --border-hairline: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.19);
 
-  --ink-primary: #f1f5f4;
-  --ink-secondary: #b4c3c1;
-  --ink-muted: #849795;
+  --ink-primary: #f4f7fb;
+  --ink-secondary: #b4c2d4;
+  --ink-muted: #7f91a8;
 
-  --brand-primary: #2a8a85;
-  --brand-primary-hover: #35a09a;
-  --brand-soft: #173433;
+  --brand-primary: #2997ff;
+  --brand-primary-hover: #47a6ff;
+  --brand-soft: rgba(41, 151, 255, 0.18);
 
-  --accent-gold: #e0ab56;
-  --accent-gold-soft: #312716;
+  --accent-gold: #ffb340;
+  --accent-gold-soft: rgba(255, 179, 64, 0.16);
 
-  --status-success: #46c294;
-  --status-success-soft: #153127;
-  --status-warning: #f0a442;
-  --status-warning-soft: #342613;
-  --status-danger: #f47168;
-  --status-danger-soft: #361b1a;
+  --status-success: #32d74b;
+  --status-success-soft: rgba(50, 215, 75, 0.16);
+  --status-warning: #ff9f0a;
+  --status-warning-soft: rgba(255, 159, 10, 0.16);
+  --status-danger: #ff6961;
+  --status-danger-soft: rgba(255, 69, 58, 0.18);
 
-  --glass-surface: rgba(22, 32, 32, 0.86);
-  --card-shadow-sm: rgba(0, 0, 0, 0.25);
-  --card-shadow-lg: rgba(0, 0, 0, 0.45);
-  --card-shadow-lg-hover: rgba(0, 0, 0, 0.6);
+  --glass-bg: rgba(22, 32, 46, 0.64);
+  --glass-bg-elevated: rgba(28, 41, 58, 0.78);
+  --glass-bg-sheet: rgba(18, 27, 39, 0.88);
+  --glass-bg-active: rgba(255, 255, 255, 0.14);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-border-outer: rgba(0, 0, 0, 0.35);
+  --glass-specular: rgba(255, 255, 255, 0.22);
+  --glass-shadow-sm: rgba(0, 0, 0, 0.32);
+  --glass-shadow-lg: rgba(0, 0, 0, 0.52);
+  --glass-shadow-hover: rgba(41, 151, 255, 0.2);
+  --glass-surface: rgba(10, 16, 24, 0.72);
+  --canvas-mesh:
+    radial-gradient(60% 45% at 88% 6%, rgba(10, 132, 255, 0.2) 0%, transparent 64%),
+    radial-gradient(54% 46% at 12% 28%, rgba(46, 118, 214, 0.14) 0%, transparent 68%),
+    radial-gradient(50% 42% at 75% 90%, rgba(20, 92, 184, 0.14) 0%, transparent 70%),
+    linear-gradient(180deg, #0a1018 0%, #0d1522 100%);
 }
 
 :root[data-theme="light"] {
@@ -129,8 +169,8 @@
   --color-danger: var(--status-danger);
   --color-danger-soft: var(--status-danger-soft);
 
-  --font-sans: var(--font-heebo), "Heebo", system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-heebo), "Heebo", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", SFMono-Regular, monospace;
 }
 
 html {
@@ -142,6 +182,8 @@ html {
 
 body {
   background-color: var(--surface-canvas);
+  background-image: var(--canvas-mesh);
+  background-attachment: fixed;
   color: var(--ink-primary);
   font-family: var(--font-sans);
   overflow-x: clip;
@@ -175,37 +217,175 @@ input[type="date"]::-webkit-date-and-time-value {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Subtle tactile elevation for cards */
-.vault-card {
-  background-color: var(--surface-card);
-  border: 1px solid var(--border-hairline);
+.bottom-safe-float {
+  bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* ============================================================================
+ * Apple iOS 26 / macOS Tahoe Liquid Glass Material Primitives
+ * ============================================================================ */
+
+/* Primary Liquid Glass panel (floating sidebar rail, elevated banners) */
+.liquid-glass {
+  background-color: var(--glass-bg);
+  backdrop-filter: saturate(190%) blur(28px);
+  -webkit-backdrop-filter: saturate(190%) blur(28px);
+  border: 1px solid var(--glass-border);
   box-shadow:
-    0 1px 2px var(--card-shadow-sm),
-    0 6px 18px -10px var(--card-shadow-lg);
+    inset 0 1px 0 var(--glass-specular),
+    0 1px 2px var(--glass-shadow-sm),
+    0 14px 36px -14px var(--glass-shadow-lg);
+}
+
+/* Tactile Apple Wallet Pass / Liquid Glass Card */
+.vault-card {
+  background-color: var(--glass-bg);
+  backdrop-filter: saturate(185%) blur(24px);
+  -webkit-backdrop-filter: saturate(185%) blur(24px);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    0 1px 3px var(--glass-shadow-sm),
+    0 10px 28px -14px var(--glass-shadow-lg);
   transition:
-    transform 160ms ease,
-    box-shadow 160ms ease,
-    border-color 160ms ease;
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease;
 }
 
 .vault-card:hover {
-  border-color: var(--border-strong);
+  background-color: var(--glass-bg-elevated);
   box-shadow:
-    0 2px 4px var(--card-shadow-sm),
-    0 10px 24px -12px var(--card-shadow-lg-hover);
+    inset 0 1px 0 var(--glass-specular),
+    0 4px 10px var(--glass-shadow-sm),
+    0 16px 34px -14px var(--glass-shadow-hover);
+  transform: translateY(-1px);
 }
 
-/* Frosted glass bar for iOS-style sticky headers & tab bar */
+/* Floating Pill Glass Capsule (Search bar, filter pills) */
+.liquid-pill {
+  background-color: var(--glass-bg);
+  backdrop-filter: saturate(200%) blur(28px);
+  -webkit-backdrop-filter: saturate(200%) blur(28px);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    0 2px 8px -2px var(--glass-shadow-sm),
+    0 12px 30px -12px var(--glass-shadow-lg);
+}
+
+/* Elevated Frosted Dock Capsule (Floating iOS 26 mobile bottom tab bar) */
+.liquid-dock {
+  background-color: var(--glass-bg-elevated);
+  backdrop-filter: saturate(210%) blur(32px);
+  -webkit-backdrop-filter: saturate(210%) blur(32px);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    0 4px 12px -2px var(--glass-shadow-sm),
+    0 16px 36px -10px var(--glass-shadow-hover);
+}
+
+/* Luminous active bubble inside floating tab bar, segmented controls & desktop nav rail */
+.liquid-pill-active {
+  background-color: var(--glass-bg-active);
+  color: var(--brand-primary);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    0 4px 14px -4px var(--glass-shadow-lg);
+}
+
+/* Floating circular Liquid Glass icon orb */
+.liquid-orb {
+  background-color: var(--glass-bg-elevated);
+  backdrop-filter: saturate(190%) blur(22px);
+  -webkit-backdrop-filter: saturate(190%) blur(22px);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    0 2px 8px -2px var(--glass-shadow-sm),
+    0 8px 20px -10px var(--glass-shadow-lg);
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.liquid-orb:hover {
+  background-color: var(--glass-bg-active);
+}
+
+.liquid-orb:active {
+  transform: scale(0.93);
+}
+
+/* Ocean Blue Apple Liquid Glass primary action pill / orb */
+.liquid-brand-btn {
+  background-image: linear-gradient(
+    155deg,
+    #359eff 0%,
+    #007aff 52%,
+    #005bd1 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 10px 24px -8px rgba(0, 122, 255, 0.55);
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.liquid-brand-btn:hover {
+  filter: brightness(1.05);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.56),
+    0 14px 28px -8px rgba(0, 122, 255, 0.65);
+}
+
+.liquid-brand-btn:active {
+  transform: scale(0.96);
+}
+
+/* Luminous Apple Wallet Ocean Blue Hero Card */
+.liquid-hero {
+  position: relative;
+  background-image:
+    radial-gradient(85% 95% at 18% 8%, rgba(120, 210, 255, 0.42) 0%, transparent 58%),
+    radial-gradient(70% 80% at 92% 95%, rgba(0, 44, 140, 0.5) 0%, transparent 62%),
+    linear-gradient(142deg, #2196ff 0%, #0077f5 48%, #004ec7 100%);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -1px 0 rgba(0, 40, 120, 0.25),
+    0 22px 44px -18px rgba(0, 102, 230, 0.52);
+}
+
+/* Translucent frosted iOS 26 floating sheet / modal */
+.liquid-sheet {
+  background-color: var(--glass-bg-sheet);
+  backdrop-filter: saturate(200%) blur(34px);
+  -webkit-backdrop-filter: saturate(200%) blur(34px);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    0 24px 60px -16px rgba(10, 24, 48, 0.32);
+}
+
+/* Frosted glass bar for sticky top header */
 .glass-bar {
   background-color: var(--glass-surface);
-  backdrop-filter: saturate(180%) blur(18px);
-  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(190%) blur(26px);
+  -webkit-backdrop-filter: saturate(190%) blur(26px);
 }
 
 @keyframes sheet-up {
   from {
     opacity: 0;
-    transform: translateY(18px) scale(0.99);
+    transform: translateY(20px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -214,5 +394,5 @@ input[type="date"]::-webkit-date-and-time-value {
 }
 
 .animate-sheet-up {
-  animation: sheet-up 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: sheet-up 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }

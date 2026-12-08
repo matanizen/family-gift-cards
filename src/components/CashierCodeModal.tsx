@@ -129,7 +129,7 @@ export function CashierCodeModal({
       onClick={onClose}
     >
       <div
-        className="animate-sheet-up flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white text-[#111111] shadow-2xl"
+        className="animate-sheet-up flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-[32px] bg-white text-[#111111] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Bar: Merchant, Balance & Close */}
@@ -139,7 +139,7 @@ export function CashierCodeModal({
               <span className="truncate text-xs font-semibold text-neutral-500">
                 {item.merchantOrIssuer}
               </span>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 tabular-nums">
+              <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-[#007aff] tabular-nums">
                 {formatMoney(
                   item.metadata.remainingBalance,
                   item.metadata.currency
@@ -171,7 +171,7 @@ export function CashierCodeModal({
           <div
             role="tablist"
             aria-label="פורמט סריקה"
-            className="grid grid-cols-2 gap-1.5 rounded-2xl bg-neutral-100 p-1"
+            className="grid grid-cols-2 gap-1 rounded-full bg-neutral-100 p-1"
           >
             <button
               id="cashier-mode-barcode"
@@ -180,7 +180,7 @@ export function CashierCodeModal({
               aria-selected={effectiveFormat === "barcode"}
               disabled={!activeSupportsBarcode}
               onClick={() => setFormat("barcode")}
-              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors disabled:opacity-40 ${
+              className={`flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors disabled:opacity-40 ${
                 effectiveFormat === "barcode"
                   ? "bg-white text-neutral-950 shadow-xs"
                   : "text-neutral-600 hover:text-neutral-900"
@@ -195,7 +195,7 @@ export function CashierCodeModal({
               role="tab"
               aria-selected={effectiveFormat === "qr"}
               onClick={() => setFormat("qr")}
-              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors ${
+              className={`flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors ${
                 effectiveFormat === "qr"
                   ? "bg-white text-neutral-950 shadow-xs"
                   : "text-neutral-600 hover:text-neutral-900"
@@ -230,7 +230,7 @@ export function CashierCodeModal({
               id="cashier-copy-code"
               type="button"
               onClick={() => onCopyCode(item.id, activeCode)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
                 isCopied
                   ? "bg-emerald-100 text-emerald-800"
                   : "bg-neutral-900 text-white hover:bg-neutral-800"
@@ -255,7 +255,7 @@ export function CashierCodeModal({
                 type="button"
                 aria-pressed={stripSeparators}
                 onClick={() => setStripSeparators((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
                   stripSeparators
                     ? "border-neutral-900 bg-neutral-900 text-white"
                     : "border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100"

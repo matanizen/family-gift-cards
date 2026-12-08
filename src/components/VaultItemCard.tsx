@@ -74,8 +74,8 @@ export const VaultItemCard = memo(function VaultItemCard({
     <article
       id={`vault-card-${item.id}`}
       onClick={() => onSelect(item)}
-      className={`vault-card group relative cursor-pointer rounded-2xl p-4 sm:p-5 ${
-        isUsedOrArchived ? "opacity-65" : ""
+      className={`vault-card group relative cursor-pointer rounded-[26px] p-4 sm:p-5 ${
+        isUsedOrArchived ? "opacity-60" : ""
       }`}
     >
       <div
@@ -87,13 +87,13 @@ export const VaultItemCard = memo(function VaultItemCard({
             onSelect(item);
           }
         }}
-        className="rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+        className="rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
       >
         {/* Top Row: Icon + Title + Value / Category */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <div
-              className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${typeConfig.accentClass}`}
+              className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-xs ring-1 ring-white/40 dark:ring-white/10 ${typeConfig.accentClass}`}
             >
               {item.itemType === "gift_card" && <Gift className="h-5 w-5" />}
               {item.itemType === "store_credit" && (
@@ -107,12 +107,12 @@ export const VaultItemCard = memo(function VaultItemCard({
                 <span className="text-xs font-medium text-ink-muted">
                   {item.merchantOrIssuer}
                 </span>
-                <span className="text-hairline">•</span>
+                <span className="text-ink-muted/40">•</span>
                 <span className="text-xs text-ink-muted">
                   {typeConfig.labelSingular}
                 </span>
               </div>
-              <h3 className="mt-0.5 line-clamp-2 text-base font-semibold text-ink group-hover:text-brand">
+              <h3 className="mt-0.5 line-clamp-2 text-[15.5px] font-semibold tracking-tight text-ink transition-colors group-hover:text-brand">
                 {item.title}
               </h3>
             </div>
@@ -122,7 +122,7 @@ export const VaultItemCard = memo(function VaultItemCard({
           {balanceItem ? (
             <div className="shrink-0 text-left">
               <div
-                className={`text-lg font-bold tracking-tight tabular-nums ${
+                className={`text-[19px] font-bold tracking-tight tabular-nums ${
                   isUsedOrArchived ? "text-ink-muted line-through" : "text-ink"
                 }`}
               >
@@ -143,7 +143,7 @@ export const VaultItemCard = memo(function VaultItemCard({
               )}
             </div>
           ) : (
-            <span className="shrink-0 rounded-lg bg-subtle px-2.5 py-1 text-xs font-medium text-ink-secondary">
+            <span className="shrink-0 rounded-full bg-subtle/85 px-3 py-1 text-xs font-medium text-ink-secondary">
               {item.metadata.documentCategory}
             </span>
           )}
@@ -153,10 +153,10 @@ export const VaultItemCard = memo(function VaultItemCard({
         {balanceItem &&
           !isUsedOrArchived &&
           item.metadata.remainingBalance < item.metadata.originalAmount && (
-            <div className="mt-3">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-subtle">
+            <div className="mt-3.5">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-subtle/90">
                 <div
-                  className="h-full rounded-full bg-brand transition-all duration-300"
+                  className="h-full rounded-full bg-gradient-to-l from-brand to-[#38bdf8] transition-all duration-300"
                   style={{ width: `${usagePercent}%` }}
                 />
               </div>
@@ -167,7 +167,7 @@ export const VaultItemCard = memo(function VaultItemCard({
         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             {isUsedOrArchived ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2.5 py-0.5 font-medium text-ink-muted">
+              <span className="inline-flex items-center gap-1 rounded-full bg-subtle/85 px-2.5 py-0.5 font-medium text-ink-muted">
                 נוצל
               </span>
             ) : isExpired ? (
@@ -192,8 +192,8 @@ export const VaultItemCard = memo(function VaultItemCard({
             )}
 
             {item.attachments.length > 0 && (
-              <span className="inline-flex items-center gap-1 text-ink-muted">
-                <Paperclip className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-subtle/70 px-2 py-0.5 text-[11px] font-medium text-ink-muted">
+                <Paperclip className="h-3 w-3" />
                 {item.attachments.length}
               </span>
             )}
@@ -225,9 +225,9 @@ export const VaultItemCard = memo(function VaultItemCard({
                   e.stopPropagation();
                   onSelectTag?.(tag);
                 }}
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-all ${
                   isActiveTag
-                    ? "bg-brand text-white"
+                    ? "liquid-pill-active"
                     : "bg-subtle/80 text-ink-secondary hover:bg-brand-soft hover:text-brand"
                 }`}
               >
@@ -243,9 +243,9 @@ export const VaultItemCard = memo(function VaultItemCard({
         </div>
       )}
 
-      {/* Quick One-Tap Barcode & Copy Code Bar for Vouchers & Credits */}
+      {/* Quick One-Tap Barcode Orb & Pill Copy Bar for Vouchers & Credits */}
       {code && balanceItem && !isUsedOrArchived && (
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-hairline pt-3">
+        <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-hairline/75 pt-3">
           <span
             dir="ltr"
             className="truncate font-mono text-xs font-medium tracking-wide text-ink-secondary"
@@ -263,9 +263,9 @@ export const VaultItemCard = memo(function VaultItemCard({
                   e.stopPropagation();
                   onShowCashierCode(item);
                 }}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-brand-soft text-brand transition-colors hover:bg-brand hover:text-white"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-brand-soft text-brand shadow-xs transition-all hover:bg-brand hover:text-white active:scale-95"
               >
-                <ScanBarcode className="h-3.5 w-3.5" />
+                <ScanBarcode className="h-4 w-4" />
               </button>
             )}
             <button
@@ -275,10 +275,10 @@ export const VaultItemCard = memo(function VaultItemCard({
                 e.stopPropagation();
                 onCopyCode(item.id, code);
               }}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
                 isCopied
                   ? "bg-success-soft text-success"
-                  : "bg-subtle text-ink-secondary hover:bg-brand-soft hover:text-brand"
+                  : "bg-subtle/90 text-ink-secondary hover:bg-brand-soft hover:text-brand"
               }`}
             >
               {isCopied ? (
