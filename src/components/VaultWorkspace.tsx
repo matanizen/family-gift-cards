@@ -79,9 +79,9 @@ function ModalLoadingBackdrop() {
   return (
     <div
       aria-busy="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-xs"
     >
-      <div className="h-9 w-9 animate-spin rounded-full border-3 border-card/40 border-t-card" />
+      <div className="h-9 w-9 animate-spin rounded-full border-3 border-white/30 border-t-white" />
     </div>
   );
 }
@@ -1566,18 +1566,18 @@ export function VaultWorkspace({
       id="vault-workspace"
       data-hydrated={todayIso ? "true" : undefined}
       data-offline-ready={offlineReady ? "true" : undefined}
-      className="min-h-dvh bg-canvas text-ink lg:flex"
+      className="min-h-dvh text-ink lg:flex"
     >
-      {/* Desktop Right-Side Navigation Rail (RTL) */}
-      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-68 lg:shrink-0 lg:flex-col lg:justify-between lg:border-l lg:border-hairline lg:bg-card lg:p-6">
+      {/* Desktop Floating Liquid Glass Navigation Rail (RTL — macOS Tahoe / iPadOS 26) */}
+      <aside className="liquid-glass hidden lg:sticky lg:top-4 lg:my-4 lg:mr-4 lg:flex lg:h-[calc(100dvh-2rem)] lg:w-68 lg:shrink-0 lg:flex-col lg:justify-between lg:rounded-[30px] lg:p-5">
         <div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 px-1">
             <Image
               src="/icons/icon-192.png"
               alt="הכספת המשפחתית"
               width={42}
               height={42}
-              className="rounded-xl shadow-xs"
+              className="rounded-2xl shadow-sm ring-1 ring-white/50"
             />
             <div>
               <div className="text-base font-bold tracking-tight text-ink">
@@ -1601,13 +1601,13 @@ export function VaultWorkspace({
               }
               setIsAddOpen(true);
             }}
-            className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover"
+            className="liquid-brand-btn mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-white"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4.5 w-4.5" />
             הוספה חדשה
           </button>
 
-          <nav aria-label="ניווט ראשי" className="mt-6 space-y-1">
+          <nav aria-label="ניווט ראשי" className="mt-5 space-y-1">
             {navItems.map(({ id, label, icon: Icon }) => {
               const active = activeTab === id && !searchQuery;
               return (
@@ -1616,9 +1616,9 @@ export function VaultWorkspace({
                   id={`desktop-nav-${id}`}
                   type="button"
                   onClick={() => handleNavigateTab(id)}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                  className={`flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-all ${
                     active
-                      ? "bg-brand-soft font-semibold text-brand"
+                      ? "liquid-pill-active font-semibold text-brand"
                       : "text-ink-secondary hover:bg-subtle hover:text-ink"
                   }`}
                 >
@@ -1628,11 +1628,13 @@ export function VaultWorkspace({
               );
             })}
 
+            <div className="my-2.5 h-px bg-hairline/80" />
+
             <button
               id="desktop-expiry-reminders-button"
               type="button"
               onClick={() => setIsExpiryOpen(true)}
-              className="flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+              className="flex w-full items-center justify-between gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
             >
               <span className="flex items-center gap-3">
                 <Bell className="h-4.5 w-4.5" />
@@ -1650,7 +1652,7 @@ export function VaultWorkspace({
               id="desktop-shortcut-button"
               type="button"
               onClick={() => setIsShortcutOpen(true)}
-              className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+              className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
             >
               <Smartphone className="h-4.5 w-4.5" />
               <span>שיתוף מהאייפון</span>
@@ -1660,7 +1662,7 @@ export function VaultWorkspace({
               id="desktop-settings-button"
               type="button"
               onClick={() => setIsSettingsOpen(true)}
-              className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+              className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
             >
               <Settings className="h-4.5 w-4.5" />
               <span>הגדרות וגיבוי</span>
@@ -1677,7 +1679,7 @@ export function VaultWorkspace({
                   }
                   setIsMembersOpen(true);
                 }}
-                className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+                className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
               >
                 <Users className="h-4.5 w-4.5" />
                 <span>ניהול משפחה</span>
@@ -1688,7 +1690,7 @@ export function VaultWorkspace({
 
         {/* Account / Security Status Footer */}
         {isLiveMode && currentMember ? (
-          <div className="rounded-2xl border border-hairline bg-canvas p-3.5 text-xs">
+          <div className="rounded-[22px] border border-hairline bg-subtle/80 p-3.5 text-xs backdrop-blur-md">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2 font-semibold text-brand">
                 <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -1700,7 +1702,7 @@ export function VaultWorkspace({
                 onClick={handleManualRefresh}
                 aria-label="סנכרן נתונים מהענן"
                 title="סנכרן נתונים מהענן"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-subtle hover:text-brand"
+                className="liquid-orb flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted hover:text-brand"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-brand" : ""}`}
@@ -1717,12 +1719,12 @@ export function VaultWorkspace({
               <SignOutButton
                 id="desktop-sign-out-button"
                 label="התנתק מהחשבון"
-                className="w-full justify-start px-1.5 py-1"
+                className="w-full justify-start rounded-full px-2 py-1"
               />
             </div>
           </div>
         ) : (
-          <div className="rounded-2xl border border-hairline bg-canvas p-3.5 text-xs">
+          <div className="rounded-[22px] border border-hairline bg-subtle/80 p-3.5 text-xs backdrop-blur-md">
             <div className="flex items-center gap-2 font-semibold text-brand">
               <ShieldCheck className="h-4 w-4" />
               מצב תצוגת דמו מקומית
@@ -1737,21 +1739,21 @@ export function VaultWorkspace({
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sticky Frosted Header (Single H1 + 2-row spacious mobile layout) */}
-        <header className="glass-bar header-safe-top sticky top-0 z-30 border-b border-hairline px-4 pb-3 lg:px-8 lg:py-4">
-          <div className="mx-auto flex max-w-4xl flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
-            {/* Top Row: Brand/Title + Mobile Actions */}
+        {/* Sticky Translucent Liquid Glass Header */}
+        <header className="glass-bar header-safe-top sticky top-0 z-30 border-b border-hairline/60 px-4 pb-3 lg:px-8 lg:py-4">
+          <div className="mx-auto flex max-w-4xl flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+            {/* Top Row: Brand/Title + Floating Circular Glass Orbs (Mobile) */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <Image
                   src="/icons/icon-192.png"
                   alt="הכספת המשפחתית"
-                  width={34}
-                  height={34}
-                  className="shrink-0 rounded-xl shadow-xs lg:hidden"
+                  width={36}
+                  height={36}
+                  className="shrink-0 rounded-2xl shadow-sm ring-1 ring-white/50 lg:hidden"
                 />
                 <div className="min-w-0">
-                  <h1 className="truncate text-base font-bold leading-tight text-ink lg:text-xl lg:tracking-tight">
+                  <h1 className="truncate text-lg font-bold leading-tight tracking-tight text-ink lg:text-2xl">
                     {pageTitle}
                   </h1>
                   <p className="truncate text-[11px] text-ink-muted lg:hidden">
@@ -1762,15 +1764,15 @@ export function VaultWorkspace({
                 </div>
               </div>
 
-              {/* Mobile Compact Action Cluster (Sync + Reminders + Admin + Sign-out) */}
-              <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+              {/* Mobile Floating Circular Glass Orbs (Sync + Reminders + Settings + Admin + Sign-out) */}
+              <div className="flex shrink-0 items-center gap-2 lg:hidden">
                 {isLiveMode && (
                   <button
                     id="mobile-sync-button"
                     type="button"
                     onClick={handleManualRefresh}
                     aria-label="סנכרן נתונים מהענן"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink-secondary hover:text-brand"
+                    className="liquid-orb flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand"
                   >
                     <RefreshCw
                       className={`h-4 w-4 ${isRefreshing ? "animate-spin text-brand" : ""}`}
@@ -1782,12 +1784,12 @@ export function VaultWorkspace({
                   type="button"
                   onClick={() => setIsExpiryOpen(true)}
                   aria-label="תזכורות תפוגה"
-                  className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink-secondary hover:text-brand"
+                  className="liquid-orb relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand"
                 >
                   <Bell className="h-4.5 w-4.5" />
                   {summary.expiringSoon.length + summary.expiredActive.length >
                     0 && (
-                    <span className="absolute -top-1 -left-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-white tabular-nums">
+                    <span className="absolute -top-0.5 -left-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-white shadow-xs tabular-nums">
                       {summary.expiringSoon.length +
                         summary.expiredActive.length}
                     </span>
@@ -1798,7 +1800,7 @@ export function VaultWorkspace({
                   type="button"
                   onClick={() => setIsSettingsOpen(true)}
                   aria-label="הגדרות וגיבוי"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink-secondary hover:text-brand"
+                  className="liquid-orb flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand"
                 >
                   <Settings className="h-4.5 w-4.5" />
                 </button>
@@ -1814,7 +1816,7 @@ export function VaultWorkspace({
                       setIsMembersOpen(true);
                     }}
                     aria-label="ניהול חברי משפחה"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink-secondary hover:text-brand"
+                    className="liquid-orb flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand"
                   >
                     <Users className="h-4.5 w-4.5" />
                   </button>
@@ -1825,25 +1827,25 @@ export function VaultWorkspace({
               </div>
             </div>
 
-            {/* Global Search Bar (Full width on mobile, right-sized on desktop) */}
+            {/* Floating Pill Liquid Glass Search Bubble */}
             <div className="relative w-full lg:max-w-sm">
-              <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+              <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
               <input
                 id="global-search-input"
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="חיפוש חנות, ביטוח, קוד, סניף..."
-                className="h-10 w-full rounded-xl border border-hairline bg-subtle/70 pr-9 pl-8 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none"
+                className="liquid-pill h-11 w-full rounded-full pr-10 pl-9 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-all focus:outline-none focus:ring-2 focus:ring-brand/40"
               />
               {searchQuery && (
                 <button
                   type="button"
                   aria-label="נקה חיפוש"
                   onClick={() => setSearchQuery("")}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+                  className="absolute left-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-ink-muted/20 text-ink-secondary hover:bg-ink-muted/35 hover:text-ink"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
@@ -1851,12 +1853,12 @@ export function VaultWorkspace({
         </header>
 
         {/* Scrollable Workspace Content */}
-        <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-28 pt-5 lg:px-8 lg:pb-12 lg:pt-7">
+        <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-32 pt-5 lg:px-8 lg:pb-12 lg:pt-6">
           {isOffline && (
             <div
               id="offline-mode-banner"
               role="status"
-              className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3 text-xs text-warning"
+              className="liquid-glass mb-4 flex items-center justify-between gap-3 rounded-[22px] border-warning/35 bg-warning-soft/90 px-4 py-3 text-xs text-warning"
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <WifiOff className="h-4 w-4 shrink-0" />
@@ -1875,26 +1877,26 @@ export function VaultWorkspace({
             </div>
           )}
 
-          {/* Wallet Summary Hero (Home Tab) */}
+          {/* Apple Wallet Ocean Blue Liquid Glass Hero Card (Home Tab) */}
           {activeTab === "home" && !searchQuery && (
             <section
               aria-label="סיכום יתרות"
-              className="mb-6 overflow-hidden rounded-3xl bg-brand p-5 text-white shadow-md sm:p-6"
+              className="liquid-hero mb-6 overflow-hidden rounded-[30px] p-5 text-white sm:p-7"
             >
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
-                  <p className="text-xs font-medium text-white/75">
+                  <p className="text-xs font-medium tracking-wide text-white/80">
                     יתרת שוברים וזיכויים זמינה
                   </p>
-                  <div className="mt-1 text-4xl font-bold tracking-tight tabular-nums">
+                  <div className="mt-1 text-4xl font-bold tracking-tight tabular-nums sm:text-[2.75rem]">
                     {formatMoney(summary.totalBalanceIls, "ILS")}
                   </div>
                   {summary.secondaryCurrencies.length > 0 && (
-                    <div className="mt-1 flex flex-wrap gap-2 text-xs text-white/80 tabular-nums">
+                    <div className="mt-2 flex flex-wrap gap-2 text-xs text-white/95 tabular-nums">
                       {summary.secondaryCurrencies.map((curr) => (
                         <span
                           key={curr}
-                          className="rounded-full bg-white/12 px-2.5 py-0.5"
+                          className="rounded-full border border-white/25 bg-white/15 px-3 py-0.5 backdrop-blur-md"
                         >
                           + {formatMoney(summary.totalsByCurrency[curr], curr)}
                         </span>
@@ -1903,34 +1905,34 @@ export function VaultWorkspace({
                   )}
                 </div>
 
-                <div className="flex items-center gap-5 text-sm">
-                  <div>
-                    <div className="text-lg font-bold tabular-nums">
+                {/* Floating Frosted Glass Stat Pills */}
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/16 px-3.5 py-2 backdrop-blur-md">
+                    <span className="text-sm font-bold tabular-nums">
                       {summary.activeVouchersCount}
-                    </div>
-                    <div className="text-xs text-white/75">שוברים פעילים</div>
+                    </span>
+                    <span className="text-white/85">שוברים פעילים</span>
                   </div>
-                  <div className="h-8 w-px bg-white/20" />
-                  <div>
-                    <div className="text-lg font-bold tabular-nums">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/16 px-3.5 py-2 backdrop-blur-md">
+                    <span className="text-sm font-bold tabular-nums">
                       {summary.documentsCount}
-                    </div>
-                    <div className="text-xs text-white/75">מסמכים שמורים</div>
+                    </span>
+                    <span className="text-white/85">מסמכים שמורים</span>
                   </div>
                 </div>
               </div>
 
-              {/* Expiring Soon or Expired Alert Strip */}
+              {/* Expiring Soon or Expired Frosted Alert Capsule */}
               {(summary.expiringSoon.length > 0 ||
                 summary.expiredActive.length > 0) && (
                 <button
                   id="expiring-soon-banner"
                   type="button"
                   onClick={() => setIsExpiryOpen(true)}
-                  className="mt-5 flex w-full items-center justify-between gap-3 rounded-2xl bg-white/12 px-4 py-3 text-right text-xs transition-colors hover:bg-white/18"
+                  className="mt-5 flex w-full items-center justify-between gap-3 rounded-full border border-white/25 bg-white/16 px-4 py-2.5 text-right text-xs backdrop-blur-md transition-all hover:bg-white/24 active:scale-[0.99]"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-[#F3C87D]" />
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-[#FFE08A]" />
                     <span className="truncate font-medium">
                       {summary.expiringSoon.length > 0
                         ? summary.expiringSoon.length === 1
@@ -1939,7 +1941,7 @@ export function VaultWorkspace({
                         : `${summary.expiredActive.length} פריטים שפג תוקפם — לחץ לבדיקה`}
                     </span>
                   </div>
-                  <span className="shrink-0 font-semibold text-[#F3C87D]">
+                  <span className="shrink-0 font-semibold text-[#FFE08A]">
                     לתזכורות
                   </span>
                 </button>
@@ -1953,7 +1955,7 @@ export function VaultWorkspace({
               {/* Compact Multi-Currency Active Vouchers Summary Strip */}
               <div
                 id="vouchers-summary-strip"
-                className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-hairline bg-card px-4 py-3 shadow-2xs"
+                className="liquid-glass mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-[24px] px-4 py-3.5"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-medium text-ink-muted">
@@ -1979,7 +1981,7 @@ export function VaultWorkspace({
                   <button
                     type="button"
                     onClick={() => setIsExpiryOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-1 text-[11px] font-semibold text-warning transition-colors hover:bg-warning hover:text-white"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-3 py-1 text-[11px] font-semibold text-warning transition-colors hover:bg-warning hover:text-white"
                   >
                     <AlertTriangle className="h-3 w-3 shrink-0" />
                     <span>
@@ -2007,10 +2009,10 @@ export function VaultWorkspace({
                       id={`voucher-filter-${pill.id}`}
                       type="button"
                       onClick={() => setVoucherFilter(pill.id)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
                         active
-                          ? "bg-brand text-white"
-                          : "border border-hairline bg-card text-ink-secondary hover:border-border-strong"
+                          ? "liquid-brand-btn text-white"
+                          : "liquid-pill text-ink-secondary hover:text-ink"
                       }`}
                     >
                       {pill.label}
@@ -2033,10 +2035,10 @@ export function VaultWorkspace({
                     id={`doc-filter-${cat}`}
                     type="button"
                     onClick={() => setDocCategoryFilter(cat)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
                       active
-                        ? "bg-brand text-white"
-                        : "border border-hairline bg-card text-ink-secondary hover:border-border-strong"
+                        ? "liquid-brand-btn text-white"
+                        : "liquid-pill text-ink-secondary hover:text-ink"
                     }`}
                   >
                     {cat}
@@ -2046,11 +2048,11 @@ export function VaultWorkspace({
             </div>
           )}
 
-          {/* Tag Filter Strip */}
+          {/* Tag Filter Strip (Floating Frosted Glass Capsules) */}
           {!searchQuery && tabScopedTags.length > 0 && (
             <div
               id="tag-filter-bar"
-              className="mb-5 flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
+              className="mb-5 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
             >
               <span className="inline-flex shrink-0 items-center gap-1 pl-1 text-[11px] font-medium text-ink-muted">
                 <Tag className="h-3 w-3" />
@@ -2061,7 +2063,7 @@ export function VaultWorkspace({
                   id="clear-tag-filter"
                   type="button"
                   onClick={() => setActiveTagFilter(null)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-brand/30 bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
                 >
                   <X className="h-3 w-3" />
                   נקה
@@ -2077,10 +2079,10 @@ export function VaultWorkspace({
                     id={`tag-filter-${tag}`}
                     type="button"
                     onClick={() => handleToggleTagFilter(tag)}
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition-all active:scale-95 ${
                       active
-                        ? "bg-brand text-white shadow-xs"
-                        : "border border-hairline bg-card text-ink-secondary hover:border-brand/40 hover:text-brand"
+                        ? "liquid-brand-btn text-white"
+                        : "liquid-pill text-ink-secondary hover:text-brand"
                     }`}
                   >
                     #{tag}
@@ -2090,8 +2092,8 @@ export function VaultWorkspace({
             </div>
           )}
 
-          {/* Section Heading & Smart Sort Selector */}
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          {/* Section Heading & Smart Sort Pill */}
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-ink-secondary">
                 {searchQuery
@@ -2117,10 +2119,10 @@ export function VaultWorkspace({
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2.5">
               {(visibleItems.length > 1 || effectiveSortBy !== "newest") && (
                 <label className="relative inline-flex items-center">
-                  <ArrowUpDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-ink-muted" />
+                  <ArrowUpDown className="pointer-events-none absolute right-3 h-3.5 w-3.5 text-ink-muted" />
                   <select
                     id="vault-sort-select"
                     aria-label="מיון פריטים"
@@ -2128,7 +2130,7 @@ export function VaultWorkspace({
                     onChange={(e) =>
                       setSortBy(e.target.value as VaultSortOption)
                     }
-                    className="h-8 appearance-none rounded-xl border border-hairline bg-card pr-7 pl-3 text-xs font-medium text-ink-secondary transition-colors hover:border-border-strong focus:border-brand focus:outline-none"
+                    className="liquid-pill h-8.5 appearance-none rounded-full pr-8 pl-3.5 text-xs font-medium text-ink-secondary transition-colors focus:outline-none focus:ring-2 focus:ring-brand/35"
                   >
                     {VAULT_SORT_OPTIONS.filter(
                       (opt) =>
@@ -2151,7 +2153,7 @@ export function VaultWorkspace({
 
           {/* Vault Items Grid */}
           {visibleItems.length > 0 ? (
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {visibleItems.map((item) => (
                 <VaultItemCard
                   key={item.id}
@@ -2167,7 +2169,7 @@ export function VaultWorkspace({
               ))}
             </div>
           ) : (
-            <div className="rounded-3xl border border-dashed border-border-strong bg-card/70 px-6 py-12 text-center">
+            <div className="liquid-glass rounded-[30px] px-6 py-12 text-center">
               <p className="text-sm font-semibold text-ink">
                 {items.length === 0
                   ? "הכספת המשפחתית עדיין ריקה"
@@ -2184,7 +2186,7 @@ export function VaultWorkspace({
                     id="empty-clear-search"
                     type="button"
                     onClick={() => setSearchQuery("")}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-card px-4 py-2 text-xs font-semibold text-ink-secondary hover:bg-subtle"
+                    className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink"
                   >
                     <X className="h-3.5 w-3.5" />
                     נקה חיפוש
@@ -2195,7 +2197,7 @@ export function VaultWorkspace({
                     id="empty-clear-tag"
                     type="button"
                     onClick={() => setActiveTagFilter(null)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-hairline bg-card px-4 py-2 text-xs font-semibold text-ink-secondary hover:bg-subtle"
+                    className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink"
                   >
                     <X className="h-3.5 w-3.5" />
                     נקה סינון תגית
@@ -2204,7 +2206,7 @@ export function VaultWorkspace({
                 <button
                   type="button"
                   onClick={() => setIsAddOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
+                  className="liquid-brand-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white"
                 >
                   <Plus className="h-4 w-4" />
                   הוסף פריט חדש
@@ -2215,30 +2217,36 @@ export function VaultWorkspace({
         </main>
       </div>
 
-      {/* Mobile iOS-Style Frosted Bottom Tab Bar */}
+      {/* Mobile Apple iOS 26 Floating Liquid Glass Pill Tab Bar + Detached "+" Orb */}
       <nav
         aria-label="ניווט תחתון"
-        className="glass-bar pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-hairline lg:hidden"
+        className="bottom-safe-float pointer-events-none fixed inset-x-0 z-40 px-4 lg:hidden"
       >
-        <div className="mx-auto flex h-16 max-w-md items-center justify-around px-2">
-          {navItems.map(({ id, label, icon: Icon }) => {
-            const active = activeTab === id && !searchQuery;
-            return (
-              <button
-                key={id}
-                id={`mobile-nav-${id}`}
-                type="button"
-                onClick={() => handleNavigateTab(id)}
-                className={`flex flex-col items-center justify-center gap-1 px-3 py-1.5 text-[11px] font-medium transition-colors ${
-                  active ? "font-semibold text-brand" : "text-ink-muted"
-                }`}
-              >
-                <Icon className="h-5 w-5" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
+        <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-2.5">
+          {/* Floating Liquid Glass Capsule */}
+          <div className="liquid-dock flex flex-1 items-center justify-between gap-1 rounded-full p-1.5">
+            {navItems.map(({ id, label, icon: Icon }) => {
+              const active = activeTab === id && !searchQuery;
+              return (
+                <button
+                  key={id}
+                  id={`mobile-nav-${id}`}
+                  type="button"
+                  onClick={() => handleNavigateTab(id)}
+                  className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-2 py-2 text-[10px] font-medium transition-all active:scale-95 ${
+                    active
+                      ? "liquid-pill-active font-semibold text-brand"
+                      : "text-ink-secondary hover:text-ink"
+                  }`}
+                >
+                  <Icon className="h-4.5 w-4.5" />
+                  <span className="truncate">{label}</span>
+                </button>
+              );
+            })}
+          </div>
 
+          {/* Detached Circular Ocean Blue Liquid Glass "+" Orb */}
           <button
             id="mobile-add-button"
             type="button"
@@ -2252,9 +2260,9 @@ export function VaultWorkspace({
               setIsAddOpen(true);
             }}
             aria-label="הוספה חדשה"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand text-white shadow-md transition-transform active:scale-95"
+            className="liquid-brand-btn flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-white"
           >
-            <Plus className="h-5 w-5" />
+            <Plus className="h-6 w-6 stroke-[2.4]" />
           </button>
         </div>
       </nav>
@@ -2377,7 +2385,7 @@ export function VaultWorkspace({
       {toastMessage && (
         <div
           role="status"
-          className="fixed top-4 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-white shadow-lg"
+          className="fixed top-4 left-1/2 z-[60] max-w-[92vw] -translate-x-1/2 rounded-full border border-white/15 bg-[#0c1726]/90 px-4 py-2 text-center text-xs font-medium text-white shadow-xl backdrop-blur-md"
         >
           {toastMessage}
         </div>

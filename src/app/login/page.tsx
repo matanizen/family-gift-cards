@@ -46,8 +46,8 @@ export default function LoginPage({
   searchParams: Promise<{ error?: string | string[] }>;
 }) {
   return (
-    <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center bg-canvas px-4 py-10">
-      <section className="vault-card w-full max-w-md rounded-3xl p-6 sm:p-8">
+    <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
+      <section className="liquid-glass w-full max-w-md rounded-[32px] p-6 sm:p-8">
         <div className="flex flex-col items-center text-center">
           <Image
             src="/icons/icon-192.png"
@@ -55,7 +55,7 @@ export default function LoginPage({
             width={76}
             height={76}
             priority
-            className="rounded-2xl shadow-md"
+            className="rounded-3xl shadow-lg ring-1 ring-white/50"
           />
 
           <h1 className="mt-5 text-2xl font-bold tracking-tight text-ink">
@@ -74,7 +74,7 @@ export default function LoginPage({
           <GoogleSignInButton />
         </div>
 
-        <div className="mt-6 space-y-2.5 rounded-2xl border border-hairline bg-canvas p-4 text-xs text-ink-secondary">
+        <div className="mt-6 space-y-2.5 rounded-[22px] border border-hairline/80 bg-card/65 p-4 text-xs text-ink-secondary backdrop-blur-sm">
           <div className="flex items-center gap-2 font-semibold text-brand">
             <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>גישה מאובטחת למשפחה בלבד</span>

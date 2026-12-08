@@ -47,10 +47,10 @@ export function SignOutButton({
   };
 
   const baseClass = iconOnly
-    ? "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink-secondary transition-colors hover:bg-subtle hover:text-ink disabled:opacity-60"
+    ? "liquid-orb inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-ink disabled:opacity-60"
     : variant === "solid"
-      ? "inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
-      : "inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink disabled:opacity-60";
+      ? "liquid-brand-btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold disabled:opacity-60"
+      : "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink disabled:opacity-60";
 
   return (
     <button

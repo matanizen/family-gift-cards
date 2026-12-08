@@ -74,15 +74,19 @@ export function VaultSettingsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="vault-settings-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="animate-sheet-up flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
+        className="liquid-sheet animate-sheet-up pb-safe flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="flex justify-center pt-2.5 sm:hidden">
+          <div className="h-1 w-10 rounded-full bg-ink-muted/30" />
+        </div>
+
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline/80 px-5 py-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
               <Settings className="h-5 w-5" />
@@ -90,7 +94,7 @@ export function VaultSettingsModal({
             <div className="min-w-0">
               <h2
                 id="vault-settings-title"
-                className="truncate text-base font-bold text-ink"
+                className="truncate text-base font-bold tracking-tight text-ink"
               >
                 הגדרות וגיבוי
               </h2>
@@ -105,16 +109,16 @@ export function VaultSettingsModal({
             type="button"
             onClick={onClose}
             aria-label="סגור"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle text-ink-secondary transition-colors hover:bg-hairline hover:text-ink"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary transition-colors hover:bg-hairline hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
           {/* Theme Switcher */}
-          <section className="rounded-2xl border border-hairline bg-canvas p-4">
+          <section className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
             <h3 className="text-xs font-bold text-ink">ערכת נושא ותצוגה</h3>
             <p className="mt-0.5 text-[11px] text-ink-muted">
               בחר בין תצוגה אוטומטית לפי האייפון, מצב בהיר או מצב כהה.
@@ -123,7 +127,7 @@ export function VaultSettingsModal({
             <div
               role="radiogroup"
               aria-label="בחירת ערכת נושא"
-              className="mt-3 grid grid-cols-3 gap-1.5 rounded-xl border border-hairline bg-card p-1"
+              className="mt-3 grid grid-cols-3 gap-1 rounded-full bg-subtle/85 p-1"
             >
               {THEME_OPTIONS.map(({ id, label, icon: Icon }) => {
                 const active = preference === id;
@@ -135,10 +139,10 @@ export function VaultSettingsModal({
                     role="radio"
                     aria-checked={active}
                     onClick={() => setPreference(id)}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors ${
+                    className={`flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-all ${
                       active
-                        ? "bg-brand text-white shadow-2xs"
-                        : "text-ink-secondary hover:bg-subtle hover:text-ink"
+                        ? "liquid-pill-active"
+                        : "text-ink-secondary hover:text-ink"
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -148,7 +152,7 @@ export function VaultSettingsModal({
               })}
             </div>
 
-            <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-ink-muted">
+            <div className="mt-3 flex items-center gap-1.5 text-[11px] text-ink-muted">
               <ScanBarcode className="h-3.5 w-3.5 shrink-0 text-brand" />
               <span>
                 תצוגת קופה (ברקוד ו-QR) נשארת תמיד על רקע לבן חד לסריקה בטוחה.
@@ -157,17 +161,17 @@ export function VaultSettingsModal({
           </section>
 
           {/* One-Tap Backup Export */}
-          <section className="rounded-2xl border border-hairline bg-canvas p-4">
+          <section className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
                 <Download className="h-4 w-4 text-brand" />
                 <span>גיבוי וייצוא הכספת</span>
               </div>
-              <span className="text-[11px] text-ink-muted tabular-nums">
+              <span className="rounded-full bg-subtle/80 px-2.5 py-0.5 text-[11px] font-medium text-ink-muted tabular-nums">
                 {items.length} פריטים
               </span>
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-ink-muted">
+            <p className="mt-1.5 text-[11px] leading-relaxed text-ink-muted">
               הורד עותק מקומי של כל השוברים, היתרות, הקודים והמסמכים שלך —
               לשקט נפשי (עובד גם ללא חיבור לאינטרנט).
             </p>
@@ -178,7 +182,7 @@ export function VaultSettingsModal({
                 type="button"
                 disabled={items.length === 0}
                 onClick={() => handleExport("csv")}
-                className="flex items-center justify-center gap-2 rounded-xl border border-hairline bg-card px-3.5 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-brand hover:bg-brand-soft hover:text-brand disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-full border border-hairline bg-card/90 px-4 py-2.5 text-xs font-semibold text-ink transition-all hover:border-brand hover:bg-brand-soft hover:text-brand active:scale-[0.98] disabled:opacity-50"
               >
                 <FileSpreadsheet className="h-4 w-4 shrink-0 text-brand" />
                 <span>ייצוא לאקסל (CSV)</span>
@@ -189,7 +193,7 @@ export function VaultSettingsModal({
                 type="button"
                 disabled={items.length === 0}
                 onClick={() => handleExport("json")}
-                className="flex items-center justify-center gap-2 rounded-xl border border-hairline bg-card px-3.5 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-brand hover:bg-brand-soft hover:text-brand disabled:opacity-50"
+                className="flex items-center justify-center gap-2 rounded-full border border-hairline bg-card/90 px-4 py-2.5 text-xs font-semibold text-ink transition-all hover:border-brand hover:bg-brand-soft hover:text-brand active:scale-[0.98] disabled:opacity-50"
               >
                 <FileJson className="h-4 w-4 shrink-0 text-brand" />
                 <span>גיבוי מלא (JSON)</span>
@@ -202,7 +206,7 @@ export function VaultSettingsModal({
             id="settings-open-shortcut-button"
             type="button"
             onClick={onOpenShortcutSetup}
-            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-hairline bg-canvas px-4 py-3 text-right transition-colors hover:border-brand/40 hover:bg-brand-soft/40"
+            className="flex w-full items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card/70 px-4 py-3.5 text-right backdrop-blur-sm transition-colors hover:border-brand/40 hover:bg-brand-soft/45"
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <Smartphone className="h-4.5 w-4.5 shrink-0 text-brand" />
@@ -215,7 +219,7 @@ export function VaultSettingsModal({
                 </div>
               </div>
             </div>
-            <span className="shrink-0 text-xs font-semibold text-brand">
+            <span className="shrink-0 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
               הגדר
             </span>
           </button>

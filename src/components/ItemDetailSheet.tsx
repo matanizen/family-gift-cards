@@ -328,7 +328,7 @@ export function ItemDetailSheet({
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-ink/40 backdrop-blur-[2px] sm:items-center sm:p-4"
+        className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-black/45 backdrop-blur-sm sm:items-center sm:p-4"
         onClick={() => {
           if (!isBusy) onClose();
         }}
@@ -337,19 +337,19 @@ export function ItemDetailSheet({
         aria-labelledby="detail-sheet-title"
       >
         <div
-          className="animate-sheet-up pb-safe flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
+          className="liquid-sheet animate-sheet-up pb-safe flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Pinned Header with Edit & Close buttons */}
           <div className="shrink-0">
-            <div className="flex justify-center pt-3 sm:hidden">
-              <div className="h-1.5 w-10 rounded-full bg-hairline" />
+            <div className="flex justify-center pt-2.5 sm:hidden">
+              <div className="h-1 w-10 rounded-full bg-ink-muted/30" />
             </div>
 
-            <div className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
+            <div className="flex items-start justify-between gap-3 border-b border-hairline/80 px-5 py-4">
               <div className="flex min-w-0 items-start gap-3">
                 <div
-                  className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${typeConfig.accentClass}`}
+                  className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-xs ring-1 ring-white/40 dark:ring-white/10 ${typeConfig.accentClass}`}
                 >
                   {item.itemType === "gift_card" && <Gift className="h-5 w-5" />}
                   {item.itemType === "store_credit" && (
@@ -365,7 +365,7 @@ export function ItemDetailSheet({
                   </p>
                   <h2
                     id="detail-sheet-title"
-                    className="mt-0.5 break-words text-lg font-bold text-ink"
+                    className="mt-0.5 break-words text-lg font-bold tracking-tight text-ink"
                   >
                     {item.title}
                   </h2>
@@ -380,7 +380,7 @@ export function ItemDetailSheet({
                   title={isOffline ? "עריכה זמינה רק עם חיבור לאינטרנט" : undefined}
                   onClick={() => onEdit(item)}
                   aria-label="ערוך פריט"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-soft px-3 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-soft px-3.5 text-xs font-semibold text-brand transition-all hover:bg-brand hover:text-white active:scale-95 disabled:opacity-50"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   <span>ערוך</span>
@@ -391,7 +391,7 @@ export function ItemDetailSheet({
                   disabled={isBusy}
                   onClick={onClose}
                   aria-label="סגור"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle text-ink-secondary transition-colors hover:bg-hairline hover:text-ink disabled:opacity-50"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary transition-colors hover:bg-hairline hover:text-ink disabled:opacity-50"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -420,7 +420,7 @@ export function ItemDetailSheet({
             {(cardCode || pinCode) && (
               <div className="space-y-2.5">
                 {cardCode && (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-card px-4 py-3">
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline/80 bg-card/75 px-4 py-3 backdrop-blur-sm">
                     <div className="min-w-0 flex-1 text-right">
                       <div className="text-[11px] font-medium text-ink-muted">
                         קוד שובר / מספר כרטיס
@@ -436,7 +436,7 @@ export function ItemDetailSheet({
                       id="sheet-copy-code"
                       type="button"
                       onClick={() => onCopyCode(item.id, cardCode)}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all active:scale-95 ${
                         copiedItemId === item.id
                           ? "bg-success-soft text-success"
                           : "bg-brand-soft text-brand hover:bg-brand hover:text-white"
@@ -461,18 +461,18 @@ export function ItemDetailSheet({
                 {cardCode && balanceItem && !isUsed && (
                   <div
                     id="checkout-code-card"
-                    className="rounded-2xl border border-hairline bg-card p-3.5"
+                    className="rounded-2xl border border-hairline/80 bg-card/75 p-3.5 backdrop-blur-sm"
                   >
                     <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <div className="inline-flex rounded-xl bg-subtle p-0.5">
+                      <div className="inline-flex rounded-full bg-subtle/85 p-1">
                         <button
                           id="sheet-code-format-barcode"
                           type="button"
                           disabled={!cardCodeSupportsBarcode}
                           onClick={() => setCodeFormat("barcode")}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-40 ${
+                          className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-all disabled:opacity-40 ${
                             effectiveCodeFormat === "barcode"
-                              ? "bg-card text-ink shadow-xs"
+                              ? "liquid-pill-active"
                               : "text-ink-muted hover:text-ink"
                           }`}
                         >
@@ -483,9 +483,9 @@ export function ItemDetailSheet({
                           id="sheet-code-format-qr"
                           type="button"
                           onClick={() => setCodeFormat("qr")}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                          className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-all ${
                             effectiveCodeFormat === "qr"
-                              ? "bg-card text-ink shadow-xs"
+                              ? "liquid-pill-active"
                               : "text-ink-muted hover:text-ink"
                           }`}
                         >
@@ -498,19 +498,20 @@ export function ItemDetailSheet({
                         id="open-cashier-mode-button"
                         type="button"
                         onClick={() => setCashierOpen(true)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover"
+                        className="liquid-brand-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold"
                       >
                         <Expand className="h-3.5 w-3.5" />
                         <span>הצג לקופאי</span>
                       </button>
                     </div>
 
+                    {/* Strictly pure #FFFFFF surface for optical barcode scanners in Light & Dark Mode */}
                     <button
                       id="checkout-code-preview-trigger"
                       type="button"
                       onClick={() => setCashierOpen(true)}
                       aria-label="הגדל ברקוד או קוד QR לסריקה בקופה"
-                      className="block w-full rounded-xl border border-neutral-200 bg-white px-3 py-3.5 transition-colors hover:border-brand/50"
+                      className="block w-full rounded-2xl border border-neutral-200 bg-white px-3 py-3.5 transition-colors hover:border-brand/50"
                     >
                       <CheckoutCodeSvg
                         value={cardCode}
@@ -529,7 +530,7 @@ export function ItemDetailSheet({
                 )}
 
                 {pinCode && (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-card px-4 py-3">
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline/80 bg-card/75 px-4 py-3 backdrop-blur-sm">
                     <div className="min-w-0 flex-1 text-right">
                       <div className="text-[11px] font-medium text-ink-muted">
                         קוד סודי (PIN / CVV)
@@ -545,10 +546,10 @@ export function ItemDetailSheet({
                       id="sheet-copy-pin"
                       type="button"
                       onClick={() => onCopyCode(`${item.id}-pin`, pinCode)}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all active:scale-95 ${
                         copiedItemId === `${item.id}-pin`
                           ? "bg-success-soft text-success"
-                          : "bg-subtle text-ink-secondary hover:bg-hairline"
+                          : "bg-subtle/90 text-ink-secondary hover:bg-hairline"
                       }`}
                     >
                       {copiedItemId === `${item.id}-pin` ? (
@@ -570,7 +571,7 @@ export function ItemDetailSheet({
 
             {/* Document Reference / Policy Number Box with One-Tap Copy */}
             {docRefNumber && (
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-card px-4 py-3">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline/80 bg-card/75 px-4 py-3 backdrop-blur-sm">
                 <div className="min-w-0 flex-1 text-right">
                   <div className="text-[11px] font-medium text-ink-muted">
                     מספר פוליסה / אסמכתא
@@ -586,7 +587,7 @@ export function ItemDetailSheet({
                   id="sheet-copy-ref"
                   type="button"
                   onClick={() => onCopyCode(`${item.id}-ref`, docRefNumber)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all active:scale-95 ${
                     copiedItemId === `${item.id}-ref`
                       ? "bg-success-soft text-success"
                       : "bg-brand-soft text-brand hover:bg-brand hover:text-white"
@@ -609,7 +610,7 @@ export function ItemDetailSheet({
 
             {/* Metadata Details Grid */}
             <dl className="grid grid-cols-2 gap-3 text-sm">
-              <div className="min-w-0 rounded-xl bg-subtle/60 p-3">
+              <div className="min-w-0 rounded-2xl bg-subtle/70 p-3.5">
                 <dt className="flex items-center gap-1 text-xs text-ink-muted">
                   <Clock className="h-3.5 w-3.5 shrink-0" />
                   <span>תאריך תפוגה</span>
@@ -653,7 +654,7 @@ export function ItemDetailSheet({
                               "קובץ תזכורת ליומן הורד (תזכורות 14 ו-3 ימים לפני)"
                             );
                           }}
-                          className="mt-2 inline-flex items-center gap-1 rounded-lg bg-brand-soft px-2 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+                          className="mt-2 inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
                         >
                           <CalendarPlus className="h-3.5 w-3.5 shrink-0" />
                           <span>תזכורת ליומן</span>
@@ -667,7 +668,7 @@ export function ItemDetailSheet({
               </div>
 
               {item.itemType === "document" ? (
-                <div className="min-w-0 rounded-xl bg-subtle/60 p-3">
+                <div className="min-w-0 rounded-2xl bg-subtle/70 p-3.5">
                   <dt className="text-xs text-ink-muted">קטגוריה / שיוך</dt>
                   <dd className="mt-1 break-words font-medium text-ink">
                     {item.metadata.documentCategory}
@@ -675,7 +676,7 @@ export function ItemDetailSheet({
                   </dd>
                 </div>
               ) : item.itemType === "store_credit" ? (
-                <div className="min-w-0 rounded-xl bg-subtle/60 p-3">
+                <div className="min-w-0 rounded-2xl bg-subtle/70 p-3.5">
                   <dt className="text-xs text-ink-muted">סניף / קבלה</dt>
                   <dd className="mt-1 break-words font-medium text-ink">
                     {item.metadata.branch || "לא צוין"}
@@ -690,7 +691,7 @@ export function ItemDetailSheet({
                   </dd>
                 </div>
               ) : (
-                <div className="min-w-0 rounded-xl bg-subtle/60 p-3">
+                <div className="min-w-0 rounded-2xl bg-subtle/70 p-3.5">
                   <dt className="text-xs text-ink-muted">נוסף על ידי</dt>
                   <dd className="mt-1 break-words font-medium text-ink">
                     {item.createdByName}
@@ -705,7 +706,7 @@ export function ItemDetailSheet({
                 href={redeemUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-between rounded-xl border border-hairline px-4 py-3 text-sm font-medium text-brand transition-colors hover:bg-brand-soft/50"
+                className="flex items-center justify-between rounded-2xl border border-hairline/80 bg-card/75 px-4 py-3 text-sm font-semibold text-brand transition-colors hover:bg-brand-soft/60"
               >
                 <span>מעבר לאתר המימוש</span>
                 <ExternalLink className="h-4 w-4" />
@@ -714,7 +715,7 @@ export function ItemDetailSheet({
 
             {/* Notes */}
             {item.notes && (
-              <div className="rounded-xl bg-subtle/50 p-3.5 text-sm leading-relaxed text-ink-secondary">
+              <div className="rounded-2xl bg-subtle/60 p-3.5 text-sm leading-relaxed text-ink-secondary">
                 <div className="mb-1 text-xs font-semibold text-ink-muted">
                   הערות
                 </div>
@@ -769,7 +770,7 @@ export function ItemDetailSheet({
                   disabled={uploadingFiles || isOffline}
                   title={isOffline ? "הוספת קבצים זמינה רק עם חיבור לאינטרנט" : undefined}
                   onClick={() => quickFileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
                 >
                   {uploadingFiles ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -811,23 +812,23 @@ export function ItemDetailSheet({
                     return (
                       <li
                         key={att.id}
-                        className="overflow-hidden rounded-xl border border-hairline bg-card"
+                        className="overflow-hidden rounded-2xl border border-hairline/80 bg-card/75 backdrop-blur-sm"
                       >
                         {isImage && resolvedUrl && (
                           <button
                             type="button"
                             onClick={() => openLightboxForId(att.id)}
                             aria-label={`הגדל תמונה ${att.fileName}`}
-                            className="group relative block w-full border-b border-hairline bg-canvas p-2 text-center"
+                            className="group relative block w-full border-b border-hairline/70 bg-subtle/40 p-2 text-center"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={resolvedUrl}
                               alt={att.fileName}
                               onError={() => handleAttachmentImageError(att.id)}
-                              className="max-h-56 w-full rounded-lg object-contain"
+                              className="max-h-56 w-full rounded-xl object-contain"
                             />
-                            <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white opacity-90 transition-opacity group-hover:opacity-100">
+                            <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs opacity-90 transition-opacity group-hover:opacity-100">
                               <Expand className="h-3 w-3" />
                               הגדל
                             </span>
@@ -854,7 +855,7 @@ export function ItemDetailSheet({
                               <button
                                 type="button"
                                 onClick={() => openLightboxForId(att.id)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand hover:bg-brand hover:text-white"
+                                className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
                               >
                                 <Expand className="h-3 w-3" />
                                 <span>{isPdf ? "צפה PDF" : "צפה"}</span>
@@ -872,7 +873,7 @@ export function ItemDetailSheet({
                                 handleDeleteAttachmentClick(att.id)
                               }
                               aria-label={`הסר קובץ ${att.fileName}`}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                              className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
                             >
                               {isRemoving ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -887,7 +888,7 @@ export function ItemDetailSheet({
                   })}
                 </ul>
               ) : (
-                <div className="rounded-xl border border-dashed border-hairline bg-canvas/60 px-4 py-3 text-center text-xs text-ink-muted">
+                <div className="rounded-2xl border border-dashed border-hairline bg-subtle/40 px-4 py-3 text-center text-xs text-ink-muted">
                   אין קבצים מצורפים — ניתן לצרף תמונות שובר או קבצי PDF בלחיצה
                   למעלה.
                 </div>
@@ -895,9 +896,9 @@ export function ItemDetailSheet({
             </div>
 
             {/* Action Footer with Two-Step Delete Confirmation */}
-            <div className="border-t border-hairline pt-4">
+            <div className="border-t border-hairline/80 pt-4">
               {confirmDelete ? (
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-danger/25 bg-danger-soft/60 p-3">
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-danger/25 bg-danger-soft/75 p-3">
                   <span className="text-xs font-semibold text-danger">
                     למחוק את הפריט לצמיתות?
                   </span>
@@ -907,7 +908,7 @@ export function ItemDetailSheet({
                       type="button"
                       disabled={isDeleting}
                       onClick={() => setConfirmDelete(false)}
-                      className="rounded-xl border border-hairline bg-card px-3 py-1.5 text-xs font-semibold text-ink-secondary hover:bg-subtle"
+                      className="rounded-full border border-hairline bg-card/90 px-3.5 py-1.5 text-xs font-semibold text-ink-secondary hover:bg-subtle"
                     >
                       ביטול
                     </button>
@@ -916,7 +917,7 @@ export function ItemDetailSheet({
                       type="button"
                       disabled={isDeleting || isOffline}
                       onClick={handleConfirmDelete}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-danger px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-danger px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
                     >
                       {isDeleting && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -938,7 +939,7 @@ export function ItemDetailSheet({
                           : undefined
                       }
                       onClick={handleToggleUsedClick}
-                      className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-60 ${
+                      className={`inline-flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition-all active:scale-[0.99] disabled:opacity-60 ${
                         isUsed
                           ? "bg-subtle text-ink hover:bg-hairline"
                           : "bg-success-soft text-success hover:bg-success hover:text-white"
@@ -967,7 +968,7 @@ export function ItemDetailSheet({
                       isOffline ? "מחיקה זמינה רק עם חיבור לאינטרנט" : undefined
                     }
                     onClick={() => setConfirmDelete(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-danger transition-colors hover:bg-danger hover:text-white disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-4 py-2.5 text-sm font-semibold text-danger transition-all hover:bg-danger hover:text-white active:scale-[0.98] disabled:opacity-60"
                   >
                     <Trash2 className="h-4 w-4" />
                     מחק

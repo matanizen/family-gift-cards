@@ -85,7 +85,7 @@ const MAX_FILES_PER_SAVE = 6;
 const CUSTOM_CATEGORY_SENTINEL = "__custom__";
 
 const FIELD_CLASS =
-  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none";
+  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/75 px-3.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none sm:text-sm";
 
 const MONO_FIELD_CLASS = `${FIELD_CLASS} font-mono text-left`;
 
@@ -759,7 +759,7 @@ export function AddItemModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-ink/40 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-black/45 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={() => {
         if (!saving) onClose();
       }}
@@ -768,18 +768,21 @@ export function AddItemModal({
       aria-labelledby="add-item-title"
     >
       <div
-        className="animate-sheet-up pb-safe flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
+        className="liquid-sheet animate-sheet-up pb-safe flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Pinned Header */}
         <div className="shrink-0">
-          <div className="flex justify-center pt-3 sm:hidden">
-            <div className="h-1.5 w-10 rounded-full bg-hairline" />
+          <div className="flex justify-center pt-2.5 sm:hidden">
+            <div className="h-1 w-10 rounded-full bg-ink-muted/30" />
           </div>
 
-          <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
+          <div className="flex items-center justify-between border-b border-hairline/80 px-5 py-4">
             <div className="flex items-center gap-2.5">
-              <h2 id="add-item-title" className="text-lg font-bold text-ink">
+              <h2
+                id="add-item-title"
+                className="text-lg font-bold tracking-tight text-ink"
+              >
                 {isEdit ? "עריכת פריט" : "הוספה לכספת"}
               </h2>
               {isEdit && (
@@ -796,7 +799,7 @@ export function AddItemModal({
               disabled={saving}
               onClick={onClose}
               aria-label="סגור"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle text-ink-secondary hover:bg-hairline disabled:opacity-50"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary hover:bg-hairline disabled:opacity-50"
             >
               <X className="h-4 w-4" />
             </button>
@@ -810,7 +813,7 @@ export function AddItemModal({
           className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-5 py-5"
         >
           {/* Multi-File Upload & Smart Scan Section */}
-          <div className="min-w-0 space-y-2.5 rounded-2xl border border-dashed border-brand/35 bg-brand-soft/45 p-3.5">
+          <div className="min-w-0 space-y-2.5 rounded-[22px] border border-dashed border-brand/35 bg-brand-soft/55 p-3.5 backdrop-blur-sm">
             <input
               ref={fileInputRef}
               id="smart-scan-file-input"
@@ -829,7 +832,7 @@ export function AddItemModal({
                 onClick={() => fileInputRef.current?.click()}
                 className="flex w-full items-center gap-3 text-right transition-opacity disabled:opacity-60"
               >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-xs">
+                <div className="liquid-brand-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
                   {scanStatus === "scanning" || preparingFiles ? (
                     <Loader2 className="h-5 w-5 animate-spin" />
                   ) : (
@@ -868,7 +871,7 @@ export function AddItemModal({
                       type="button"
                       disabled={scanStatus === "scanning" || preparingFiles || saving}
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-card px-2.5 py-1 text-xs font-semibold text-brand hover:bg-brand-soft disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-full border border-brand/30 bg-card/90 px-3 py-1 text-xs font-semibold text-brand hover:bg-brand-soft disabled:opacity-50"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       הוסף קובץ
@@ -884,7 +887,7 @@ export function AddItemModal({
                   return (
                     <div
                       key={att.id}
-                      className={`flex items-center justify-between gap-2.5 rounded-xl border border-hairline bg-card px-3 py-2 ${
+                      className={`flex items-center justify-between gap-2.5 rounded-2xl border border-hairline/80 bg-card/90 px-3 py-2 ${
                         markedForRemoval ? "opacity-55" : ""
                       }`}
                     >
@@ -915,7 +918,7 @@ export function AddItemModal({
                         type="button"
                         disabled={saving}
                         onClick={() => toggleRemoveExisting(att.id)}
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium ${
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
                           markedForRemoval
                             ? "bg-subtle text-ink hover:bg-hairline"
                             : "text-danger hover:bg-danger-soft"
@@ -943,11 +946,11 @@ export function AddItemModal({
                   return (
                     <div
                       key={attachment.id}
-                      className="flex items-center justify-between gap-2.5 rounded-xl border border-brand/25 bg-card px-3 py-2"
+                      className="flex items-center justify-between gap-2.5 rounded-2xl border border-brand/25 bg-card/90 px-3 py-2"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         {isPdf ? (
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
                             <FileText className="h-4 w-4" />
                           </div>
                         ) : (
@@ -956,7 +959,7 @@ export function AddItemModal({
                             <img
                               src={attachment.previewUrl}
                               alt={attachment.fileName}
-                              className="h-9 w-9 shrink-0 rounded-lg border border-hairline object-cover"
+                              className="h-9 w-9 shrink-0 rounded-xl border border-hairline object-cover"
                             />
                           )
                         )}
@@ -984,7 +987,7 @@ export function AddItemModal({
                         aria-label={`הסר ${attachment.fileName}`}
                         disabled={scanStatus === "scanning" || saving}
                         onClick={() => handleRemoveQueued(attachment.id)}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-danger-soft hover:text-danger disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -995,21 +998,21 @@ export function AddItemModal({
             )}
 
             {scanStatus === "scanning" && (
-              <div className="flex items-center gap-2 rounded-xl bg-card px-3 py-2 text-xs font-medium text-brand">
+              <div className="flex items-center gap-2 rounded-2xl bg-card/90 px-3 py-2 text-xs font-medium text-brand">
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                 <span>{scanMessage}</span>
               </div>
             )}
 
             {scanStatus === "success" && scanMessage && (
-              <div className="flex items-start gap-2 rounded-xl bg-success-soft px-3 py-2 text-xs font-medium text-success">
+              <div className="flex items-start gap-2 rounded-2xl bg-success-soft px-3 py-2 text-xs font-medium text-success">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{scanMessage}</span>
               </div>
             )}
 
             {scanStatus === "error" && scanMessage && (
-              <div className="flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
+              <div className="flex items-start gap-2 rounded-2xl bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{scanMessage}</span>
               </div>
@@ -1018,7 +1021,7 @@ export function AddItemModal({
 
           {/* Dynamic Item Type Picker (Create Mode only) */}
           {!isEdit && (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2 rounded-[22px] bg-subtle/70 p-1.5">
               {(
                 ["gift_card", "store_credit", "document"] as VaultItemType[]
               ).map((type) => {
@@ -1034,10 +1037,10 @@ export function AddItemModal({
                       setItemType(type);
                       if (saveError) setSaveError(null);
                     }}
-                    className={`flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border p-3 text-xs font-semibold transition-all ${
+                    className={`flex min-w-0 flex-col items-center gap-1.5 rounded-2xl p-2.5 text-xs font-semibold transition-all ${
                       active
-                        ? "border-brand bg-brand-soft text-brand shadow-xs"
-                        : "border-hairline bg-canvas text-ink-secondary hover:border-border-strong"
+                        ? "liquid-pill-active"
+                        : "text-ink-secondary hover:bg-card/50 hover:text-ink"
                     }`}
                   >
                     {type === "gift_card" && <Gift className="h-5 w-5" />}
@@ -1497,7 +1500,7 @@ export function AddItemModal({
                     type="button"
                     disabled={!tagDraft.trim()}
                     onClick={() => handleAddTagsFromInput(tagDraft)}
-                    className="inline-flex h-11 shrink-0 items-center gap-1 rounded-xl border border-brand/30 bg-brand-soft px-3.5 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-45"
+                    className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full border border-brand/30 bg-brand-soft px-4 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-45"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>הוסף</span>
@@ -1513,7 +1516,7 @@ export function AddItemModal({
                       key={suggestion}
                       type="button"
                       onClick={() => handleAddTagsFromInput(suggestion)}
-                      className="rounded-full border border-hairline bg-canvas px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:bg-brand-soft hover:text-brand"
+                      className="rounded-full border border-hairline bg-card/75 px-3 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:bg-brand-soft hover:text-brand"
                     >
                       + {suggestion}
                     </button>
@@ -1539,7 +1542,7 @@ export function AddItemModal({
                   setNotes(e.target.value);
                 }}
                 placeholder="איפה מממשים, פרטים נוספים..."
-                className="block w-full min-w-0 max-w-full rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none"
+                className="block w-full min-w-0 max-w-full rounded-2xl border border-hairline bg-card/75 px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none sm:text-sm"
               />
             </div>
           </div>
@@ -1588,7 +1591,7 @@ export function AddItemModal({
                     id="open-duplicate-item-button"
                     type="button"
                     onClick={() => onOpenExistingItem(dup.item.id)}
-                    className="shrink-0 self-start rounded-xl bg-warning px-3 py-1.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 sm:self-center"
+                    className="shrink-0 self-start rounded-full bg-warning px-3.5 py-1.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 sm:self-center"
                   >
                     פתח פריט קיים
                   </button>
@@ -1600,7 +1603,7 @@ export function AddItemModal({
           {saveError && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-xl bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+              className="flex items-start gap-2 rounded-2xl bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{saveError}</span>
@@ -1611,7 +1614,7 @@ export function AddItemModal({
             id="submit-add-item"
             type="submit"
             disabled={scanStatus === "scanning" || preparingFiles || saving}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover disabled:opacity-60"
+            className="liquid-brand-btn flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold disabled:opacity-60"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
             <span>

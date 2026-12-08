@@ -37,12 +37,12 @@ export default function GlobalError({
   };
 
   return (
-    <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center bg-canvas px-4 py-10">
-      <section className="vault-card w-full max-w-md rounded-3xl p-6 text-center sm:p-8">
+    <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
+      <section className="liquid-glass w-full max-w-md rounded-[32px] p-6 text-center sm:p-8">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-danger-soft text-danger">
           <AlertTriangle className="h-7 w-7" />
         </div>
-        <h1 className="mt-5 text-xl font-bold text-ink">
+        <h1 className="mt-5 text-xl font-bold tracking-tight text-ink">
           {isOfflineChunkError
             ? "מסך זה זמין רק עם חיבור לאינטרנט"
             : isChunkError
@@ -59,7 +59,7 @@ export default function GlobalError({
         <button
           type="button"
           onClick={handleRetry}
-          className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
+          className="liquid-brand-btn mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold"
         >
           <RotateCcw className="h-4 w-4" />
           {isOfflineChunkError

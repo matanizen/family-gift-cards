@@ -1142,7 +1142,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     const darkBg = await page.evaluate(
       () => getComputedStyle(document.body).backgroundColor
     );
-    expect(darkBg).toBe("rgb(15, 22, 22)");
+    expect(darkBg).toBe("rgb(10, 16, 24)");
 
     // 2. Dark Mode persists across full page reload (zero-FOUC localStorage init)
     await page.reload({ waitUntil: "domcontentloaded" });

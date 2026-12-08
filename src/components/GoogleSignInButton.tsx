@@ -43,7 +43,7 @@ export function GoogleSignInButton() {
         type="button"
         disabled={loading}
         onClick={handleSignIn}
-        className="flex h-12 w-full items-center justify-center gap-3 rounded-2xl border border-border-strong bg-card px-5 text-sm font-semibold text-ink shadow-xs transition-all hover:border-brand hover:bg-canvas active:scale-[0.99] disabled:opacity-60"
+        className="liquid-pill flex h-12 w-full items-center justify-center gap-3 rounded-full px-5 text-sm font-semibold text-ink transition-all hover:border-brand/50 active:scale-[0.99] disabled:opacity-60"
       >
         {loading ? (
           <Loader2 className="h-5 w-5 animate-spin text-brand" />
@@ -71,7 +71,7 @@ export function GoogleSignInButton() {
       </button>
 
       {error && (
-        <p className="rounded-xl bg-danger-soft px-3.5 py-2.5 text-center text-xs font-medium text-danger">
+        <p className="rounded-2xl bg-danger-soft px-3.5 py-2.5 text-center text-xs font-medium text-danger">
           {error}
         </p>
       )}

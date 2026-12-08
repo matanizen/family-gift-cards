@@ -26,7 +26,7 @@ interface FamilyMembersModalProps {
 }
 
 const INPUT_CLASS =
-  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-xl border border-hairline bg-canvas px-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none";
+  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/75 px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none sm:text-sm";
 
 export function FamilyMembersModal({
   currentMember,
@@ -107,7 +107,7 @@ export function FamilyMembersModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-ink/40 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-black/45 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={() => {
         if (!isBusy) onClose();
       }}
@@ -116,22 +116,22 @@ export function FamilyMembersModal({
       aria-labelledby="family-members-title"
     >
       <div
-        className="animate-sheet-up pb-safe flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl"
+        className="liquid-sheet animate-sheet-up pb-safe flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="shrink-0">
-          <div className="flex justify-center pt-3 sm:hidden">
-            <div className="h-1.5 w-10 rounded-full bg-hairline" />
+          <div className="flex justify-center pt-2.5 sm:hidden">
+            <div className="h-1 w-10 rounded-full bg-ink-muted/30" />
           </div>
-          <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
+          <div className="flex items-center justify-between border-b border-hairline/80 px-5 py-4">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-brand">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-soft text-brand">
                 <Users className="h-4.5 w-4.5" />
               </div>
               <div>
                 <h2
                   id="family-members-title"
-                  className="text-base font-bold text-ink"
+                  className="text-base font-bold tracking-tight text-ink"
                 >
                   חברי המשפחה המאושרים
                 </h2>
@@ -145,7 +145,7 @@ export function FamilyMembersModal({
               disabled={isBusy}
               onClick={onClose}
               aria-label="סגור"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle text-ink-secondary hover:bg-hairline disabled:opacity-50"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary hover:bg-hairline disabled:opacity-50"
             >
               <X className="h-4 w-4" />
             </button>
@@ -163,7 +163,7 @@ export function FamilyMembersModal({
               return (
                 <li
                   key={member.id}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-canvas px-4 py-3"
+                  className="flex items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card/70 px-4 py-3 backdrop-blur-sm"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -195,7 +195,7 @@ export function FamilyMembersModal({
                           type="button"
                           disabled={isRemoving}
                           onClick={() => setConfirmRemoveId(null)}
-                          className="rounded-lg border border-hairline bg-card px-2.5 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle"
+                          className="rounded-full border border-hairline bg-card px-3 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle"
                         >
                           ביטול
                         </button>
@@ -203,7 +203,7 @@ export function FamilyMembersModal({
                           type="button"
                           disabled={isRemoving}
                           onClick={() => handleRemove(member)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-danger px-2.5 py-1 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                          className="inline-flex items-center gap-1 rounded-full bg-danger px-3 py-1 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
                         >
                           {isRemoving && (
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -217,7 +217,7 @@ export function FamilyMembersModal({
                         disabled={isBusy}
                         onClick={() => setConfirmRemoveId(member.id)}
                         aria-label={`הסר את ${member.displayName}`}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-hairline bg-card text-ink-muted hover:border-danger hover:text-danger disabled:opacity-50"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-hairline bg-card/90 text-ink-muted hover:border-danger hover:text-danger disabled:opacity-50"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -230,7 +230,7 @@ export function FamilyMembersModal({
           {/* Add Member Form */}
           <form
             onSubmit={handleAdd}
-            className="space-y-3 rounded-2xl border border-hairline bg-card p-4"
+            className="space-y-3 rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm"
           >
             <div className="flex items-center gap-2 text-xs font-bold text-ink">
               <UserPlus className="h-4 w-4 text-brand" />
@@ -301,7 +301,7 @@ export function FamilyMembersModal({
             {error && (
               <p
                 role="alert"
-                className="rounded-xl bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
+                className="rounded-2xl bg-danger-soft px-3.5 py-2 text-xs font-medium text-danger"
               >
                 {error}
               </p>
@@ -310,7 +310,7 @@ export function FamilyMembersModal({
             <button
               type="submit"
               disabled={isBusy}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand text-sm font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
+              className="liquid-brand-btn flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold disabled:opacity-60"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>{submitting ? "מוסיף..." : "אשר גישה לחשבון"}</span>
