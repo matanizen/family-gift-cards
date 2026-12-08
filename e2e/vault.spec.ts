@@ -1,4 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function openVault(page: Page) {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(
+    page.locator('#vault-workspace[data-hydrated="true"]')
+  ).toBeVisible();
+}
 
 test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
   test("desktop RTL layout, single H1, complete search, and clear search", async ({
@@ -9,7 +16,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
       if (msg.type() === "error") consoleErrors.push(msg.text());
     });
 
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
 
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.locator("html")).toHaveAttribute("lang", "he");
@@ -33,7 +40,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
   test("balance deduction Hebrew validation, fractional spend, and undo preserving partial balance", async ({
     page,
   }) => {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
     await page.locator("#vault-card-demo-buyme-1").click();
 
     // Over-balance shows custom Hebrew error (not English browser tooltip)
@@ -69,7 +76,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
   test("two-step delete confirmation protects against accidental taps", async ({
     page,
   }) => {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
     await page.locator("#vault-card-demo-fox-2").click();
 
     // First click asks for confirmation, item is NOT deleted yet
@@ -88,7 +95,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
   test("document detail sheet shows copyable reference number & tab switch resets sub-filter", async ({
     page,
   }) => {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
     await page.locator("#desktop-nav-documents").click();
 
     // Open car insurance document -> verify reference number POL-8829104 is visible & copyable
@@ -108,7 +115,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
   test("AddItemModal supports USD gift card, store credit receipt number, and Escape close", async ({
     page,
   }) => {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
 
     // Create a $100 USD Gift Card
     await page.locator("#desktop-add-button").click();
@@ -137,6 +144,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
 
     // Escape closes AddItemModal
     await page.locator("#desktop-add-button").click();
+    await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
@@ -157,7 +165,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
 
     // Verify top header isn't clipped at y=0 and search bar has ample width
     await expect(page.locator("header h1")).toBeVisible();
@@ -189,7 +197,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
   test("Phase 3A: edit existing gift card & document updates detail sheet, card, and category filter", async ({
     page,
   }) => {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
 
     // 1. Edit existing Gift Card (BUYME: 320 -> 400)
     await page.locator("#vault-card-demo-buyme-1").click();
@@ -244,7 +252,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
       "utf-8"
     );
 
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
     await page.locator("#vault-card-demo-buyme-1").click();
 
     // demo-buyme-1 starts with 1 attachment; attach both an image and a PDF -> 3 total
@@ -286,7 +294,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
   test("Phase 3B: Smart Balance Suite — brand check preset, direct set balance, AI SMS sync, and usage history", async ({
     page,
   }) => {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
 
     // Open BUYME gift card -> verify one-tap button uses exact redeemUrl & initial history
     await page.locator("#vault-card-demo-buyme-1").click();
@@ -376,7 +384,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
       });
     });
 
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
     await page.locator("#desktop-add-button").click();
 
     await page.locator("#smart-scan-file-input").setInputFiles({
@@ -408,7 +416,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
       Buffer.alloc(13 * 1024 * 1024 - pdfHeader.length, 0x20),
     ]);
 
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
     await page.locator("#desktop-add-button").click();
 
     await page.locator("#smart-scan-file-input").setInputFiles({
@@ -467,7 +475,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
       });
     });
 
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
     await page.locator("#desktop-add-button").click();
 
     await page.locator("#smart-scan-file-input").setInputFiles({
@@ -494,7 +502,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     page,
     request,
   }) => {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
 
     // 1. Open Expiry Reminders modal via sidebar button & verify grouped expirations + Push card
     await page.locator("#desktop-expiry-reminders-button").click();
@@ -549,7 +557,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
   test("Phase 3D: Tags editor, tag filtering, and custom document categories", async ({
     page,
   }) => {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
 
     // 1. Tag filter bar renders on Home tab and filters items accurately
     await expect(page.locator("#tag-filter-bar")).toBeVisible();
@@ -636,7 +644,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
   test("Phase 3E: Scannable Code 128 Barcode & QR Code display, 1-tap Cashier Mode, separator toggle, and Escape layering", async ({
     page,
   }) => {
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await openVault(page);
 
     // 1. One-tap Cashier Mode straight from Home card (#quick-barcode-demo-fox-2)
     await page.locator("#quick-barcode-demo-fox-2").click();
@@ -699,5 +707,174 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await page.keyboard.press("Escape");
     await expect(cashierModal).toHaveCount(0);
     await expect(page.locator("#detail-sheet-title")).toBeVisible();
+  });
+
+  test("Phase 3F State Machine: deduct-to-zero panel stability, previousBalance preserved across Edit, and reference-counted nested modal scroll lock", async ({
+    page,
+  }) => {
+    await openVault(page);
+
+    // 1. Create a ₪500 gift card with code, PIN, and tag
+    await page.locator("#desktop-add-button").click();
+    await page.locator("#input-title").fill("בדיקת מכונת מצבים");
+    await page.locator("#input-merchant").fill("BUYME");
+    await page.locator("#input-amount").fill("500");
+    await page.locator("#input-code").fill("LIFE-1000-2000");
+    await page.locator("#input-pin").fill("7744");
+    await page.locator("#submit-add-item").click();
+
+    await page.getByText("בדיקת מכונת מצבים").click();
+
+    // 2. Deduct 180 -> 320, then deduct remaining 320 -> 0 (status flips active -> used)
+    await page.locator("#deduct-balance-input").fill("180");
+    await page.locator("#deduct-balance-submit").click();
+    await expect(page.getByRole("dialog")).toContainText("320");
+
+    await page.locator("#deduct-balance-input").fill("320");
+    await page.locator("#deduct-balance-submit").click();
+
+    // SmartBalancePanel stays mounted and cleanly switches to "יתרה" tab while "ניכוי" is disabled
+    await expect(page.locator("#balance-tab-deduct")).toBeDisabled();
+    await expect(page.locator("#set-balance-input")).toBeVisible();
+    await expect(page.locator("#toggle-used-button")).toContainText(
+      "החזר לפעיל"
+    );
+
+    // 3. Edit notes while item is `used` -> must preserve previousBalance (320, NOT 500!)
+    await page.locator("#edit-item-button").click();
+    await page.locator("#input-notes").fill("הערה חדשה תוך כדי סטטוס נוצל");
+    await page.locator("#submit-add-item").click();
+
+    await expect(page.getByRole("dialog")).toContainText(
+      "הערה חדשה תוך כדי סטטוס נוצל"
+    );
+
+    // Reactivate -> restores exact ₪320 (proving Edit preserved previousBalance!)
+    await page.locator("#toggle-used-button").click();
+    await expect(page.getByRole("dialog")).toContainText("₪\u2009320");
+
+    // 4. Nested modal scroll lock: ItemDetailSheet -> CashierCodeModal -> Escape -> Close Sheet
+    await page.locator("#open-cashier-mode-button").click();
+    await expect(page.locator("#cashier-code-modal")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.body.style.overflow)
+    ).toBe("hidden");
+
+    // Closing inner CashierCodeModal must NOT unlock body scroll while ItemDetailSheet is still open
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#cashier-code-modal")).toHaveCount(0);
+    await expect(page.locator("#detail-sheet-title")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.body.style.overflow)
+    ).toBe("hidden");
+
+    // Closing outer ItemDetailSheet must fully restore body scroll
+    await page.locator("#close-detail-sheet").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(
+      await page.evaluate(() => document.body.style.overflow)
+    ).not.toBe("hidden");
+  });
+
+  test("Phase 3F Edge Cases: mid-scan user edit protection, unsafe URL & 0-byte rejection, non-ASCII QR fallback, and custom category deletion recovery", async ({
+    page,
+  }) => {
+    // 1. Mid-scan user edit protection: delay /api/scan while user types a custom title
+    await page.route("**/api/scan", async (route) => {
+      await new Promise((r) => setTimeout(r, 350));
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          item: {
+            itemType: "gift_card",
+            title: "כותרת AI שאמורה להיות מדולגת",
+            merchantOrIssuer: "Golf & Co",
+            expiresAt: "2028-01-01",
+            amount: 250,
+            currency: "ILS",
+            cardCode: "שובר-עברית-99",
+            pinCode: null,
+            redeemUrl: null,
+            branch: null,
+            receiptNumber: null,
+            documentCategory: "כללי",
+            ownerName: null,
+            referenceNumber: null,
+            notes: "נסרק אוטומטית",
+            tags: ["בית"],
+            confidence: "high",
+          },
+        }),
+      });
+    });
+
+    const tinyPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==",
+      "base64"
+    );
+
+    await openVault(page);
+    await page.locator("#desktop-add-button").click();
+
+    // Reject 0-byte empty file cleanly with Hebrew message
+    await page.locator("#smart-scan-file-input").setInputFiles({
+      name: "empty.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.alloc(0),
+    });
+    await expect(page.getByRole("dialog")).toContainText("ריק (0 בתים)");
+
+    // Upload valid image -> while scan is in flight, type custom title
+    await page.locator("#smart-scan-file-input").setInputFiles({
+      name: "voucher.png",
+      mimeType: "image/png",
+      buffer: tinyPng,
+    });
+    await page.locator("#input-title").fill("כותרת ידנית שלי");
+
+    // Wait for delayed scan to complete -> merchant & code auto-fill, manual title is preserved!
+    await expect(page.locator("#input-merchant")).toHaveValue("Golf & Co");
+    await expect(page.locator("#input-title")).toHaveValue("כותרת ידנית שלי");
+    await expect(page.locator("#input-code")).toHaveValue("שובר-עברית-99");
+
+    // 2. Reject unsafe javascript: redeem URL before saving
+    await page.locator("#input-redeem-url").fill("javascript:alert(1)");
+    await page.locator("#submit-add-item").click();
+    await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+      "קישור המימוש אינו תקין"
+    );
+
+    // Clear invalid URL and save -> open Cashier Mode on non-ASCII code -> auto-falls back to QR!
+    await page.locator("#input-redeem-url").fill("");
+    await page.locator("#submit-add-item").click();
+
+    await page.getByText("כותרת ידנית שלי").click();
+    await expect(page.locator("#sheet-code-format-barcode")).toBeDisabled();
+    await expect(
+      page.locator('#checkout-code-card svg[role="img"][aria-label*="QR"]')
+    ).toBeVisible();
+    await page.locator("#close-detail-sheet").click();
+
+    // 3. Create document in custom category "זמני", filter by "זמני", delete it -> auto-recovers to "הכל"!
+    await page.locator("#desktop-nav-documents").click();
+    await page.locator("#desktop-add-button").click();
+    await page.locator("#input-title").fill("מסמך בקטגוריה זמנית");
+    await page.locator("#input-merchant").fill("משרד הפנים");
+    await page.locator("#input-doc-category").selectOption("__custom__");
+    await page.locator("#input-custom-doc-category").fill("זמני");
+    await page.locator("#submit-add-item").click();
+
+    await page.locator("#doc-filter-זמני").click();
+    await expect(page.getByText("מסמך בקטגוריה זמנית")).toBeVisible();
+    await expect(page.getByText("ביטוח דירה ותכולה")).toHaveCount(0);
+
+    await page.getByText("מסמך בקטגוריה זמנית").click();
+    await page.locator("#delete-item-button").click();
+    await page.locator("#confirm-delete-button").click();
+
+    // Automatically recovered to "הכל" showing remaining documents instead of dead empty state!
+    await expect(page.locator("#doc-filter-זמני")).toHaveCount(0);
+    await expect(page.getByText("ביטוח דירה ותכולה")).toBeVisible();
   });
 });

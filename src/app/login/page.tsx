@@ -10,16 +10,18 @@ export const metadata = {
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
   auth_failed:
     "ההתחברות עם Google לא הושלמה. נסה שוב או בדוק את החיבור לאינטרנט.",
+  auth_cancelled: "תהליך ההתחברות בוטל. ניתן להתחבר בכל עת.",
   missing_code: "חסר קוד אימות מ-Google. נסה להתחבר שוב.",
 };
 
 async function LoginErrorBanner({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string | string[] }>;
 }) {
   const params = await searchParams;
-  const errorKey = params.error;
+  const rawError = params.error;
+  const errorKey = Array.isArray(rawError) ? rawError[0] : rawError;
   if (!errorKey) return null;
 
   const message =
@@ -41,7 +43,7 @@ async function LoginErrorBanner({
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string | string[] }>;
 }) {
   return (
     <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center bg-canvas px-4 py-10">

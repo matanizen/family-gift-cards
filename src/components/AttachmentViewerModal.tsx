@@ -11,6 +11,8 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { isSafeAttachmentUrl } from "@/types/vault";
 
 export interface ViewableAttachment {
   id: string;
@@ -40,7 +42,13 @@ export function AttachmentViewerModal({
   );
   const [zoom, setZoom] = useState(1);
 
-  const current = attachments[index];
+  useBodyScrollLock(true);
+
+  const safeIndex =
+    attachments.length > 0
+      ? Math.min(Math.max(0, index), attachments.length - 1)
+      : 0;
+  const current = attachments[safeIndex];
   const hasMultiple = attachments.length > 1;
   const isImage = current?.mimeType.startsWith("image/") ?? false;
   const isPdf = current?.mimeType === "application/pdf";
@@ -77,7 +85,7 @@ export function AttachmentViewerModal({
     };
   }, [onClose, hasMultiple, attachments.length, isImage]);
 
-  if (!current) return null;
+  if (!current || !isSafeAttachmentUrl(current.url)) return null;
 
   return (
     <div

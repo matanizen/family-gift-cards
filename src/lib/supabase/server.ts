@@ -1,13 +1,15 @@
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 
 /**
  * Creates a request-scoped Supabase client for Server Components,
- * Server Actions, and Route Handlers. Reads and writes HTTP-only session cookies
- * via Next.js's async `cookies()` API.
+ * Server Actions, and Route Handlers. Wrapped in React `cache()` so multiple
+ * helpers within the same request (e.g., `getAuthorizedFamilyMember` + a Server
+ * Action query) share a single client instance and `cookies()` read.
  */
-export async function createSupabaseServerClient() {
+export const createSupabaseServerClient = cache(async () => {
   const { url, anonKey } = getSupabaseConfig();
   if (!url || !anonKey) {
     throw new Error("Supabase environment variables are not configured.");
@@ -32,4 +34,4 @@ export async function createSupabaseServerClient() {
       },
     },
   });
-}
+});

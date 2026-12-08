@@ -1,0 +1,52 @@
+name: CI Quality & E2E Gate
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Build & Playwright E2E
+    runs-on: ubuntu-latest
+    steps:
+      # This repository uses Git's SHA-256 object format (64-char commit hashes).
+      # actions/checkout@v4 runs `git init` in SHA-1 mode before fetching, which
+      # fails on SHA-256 repos. Direct `git clone` negotiates SHA-256 cleanly.
+      - name: Checkout repository (SHA-256 compatible)
+        run: |
+          git clone "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
+          git fetch origin "${{ github.event.pull_request.head.ref || github.ref_name }}"
+          git checkout "${{ github.event.pull_request.head.sha || github.sha }}"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Next.js route types & run TypeScript check
+        run: npx next typegen && npx tsc --noEmit
+
+      - name: Lint with ESLint
+        run: npm run lint
+
+      - name: Build production bundle (Demo Mode)
+        run: npm run build
+
+      - name: Run Playwright E2E & Regression Suite
+        run: npm run test:e2e
+
+      - name: Verify production build (Live Supabase Mode)
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_check
+        run: npm run build

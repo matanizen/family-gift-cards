@@ -49,8 +49,12 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl =
+  const rawUrl =
     (event.notification.data && event.notification.data.url) || "/";
+  const targetUrl =
+    typeof rawUrl === "string" && rawUrl.startsWith("/") && !rawUrl.startsWith("//")
+      ? rawUrl
+      : "/";
 
   event.waitUntil(
     self.clients
@@ -58,7 +62,11 @@ self.addEventListener("notificationclick", (event) => {
       .then((windowClients) => {
         for (const client of windowClients) {
           if ("focus" in client) {
-            return client.focus();
+            const focused = client.focus();
+            if ("navigate" in client && targetUrl !== "/") {
+              return focused.then(() => client.navigate(targetUrl));
+            }
+            return focused;
           }
         }
         if (self.clients.openWindow) {

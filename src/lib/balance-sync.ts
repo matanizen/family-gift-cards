@@ -1,12 +1,4 @@
-import { z } from "zod";
 import { formatMoney, type CurrencyCode } from "@/types/vault";
-
-export const balanceSyncAiSchema = z.object({
-  mode: z.enum(["set", "deduct"]),
-  amount: z.number().min(0),
-  note: z.string().trim().max(120).optional().nullable(),
-  confidence: z.enum(["high", "medium", "low"]).default("medium"),
-});
 
 export interface BalanceSyncSuggestion {
   mode: "set" | "deduct";

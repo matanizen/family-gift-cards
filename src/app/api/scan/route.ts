@@ -5,19 +5,20 @@ import {
   type Part,
   type Schema,
 } from "@google/genai";
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import { getAuthorizedFamilyMember } from "@/lib/auth";
 import { scannedVaultItemSchema } from "@/lib/scan-schema";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { VAULT_STORAGE_BUCKET } from "@/lib/vault-repository";
-import { DOCUMENT_CATEGORIES } from "@/types/vault";
+import { DOCUMENT_CATEGORIES, inferMimeTypeFromName } from "@/types/vault";
 
 export const maxDuration = 60;
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB cap for direct FormData uploads
 const MAX_STAGED_SCAN_BYTES = 50 * 1024 * 1024; // 50 MB cap for Supabase-staged PDFs
 const MAX_INLINE_GEMINI_BYTES = 15 * 1024 * 1024; // Switch to Gemini Files API above 15 MB
-const TEMP_SCAN_PREFIX = "_scan-tmp/";
+const STAGED_SCAN_PATH_RE =
+  /^_scan-tmp\/[0-9a-zA-Z_-]+\.(jpg|jpeg|png|webp|heic|heif|pdf)$/;
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
@@ -270,6 +271,12 @@ export async function POST(request: NextRequest) {
       { status: 403 }
     );
   }
+  if (auth.status === "unconfigured" && process.env.NODE_ENV === "production") {
+    return NextResponse.json(
+      { error: "יש להגדיר את חיבור Supabase לפני הפעלת סריקת AI בפרודקשן." },
+      { status: 503 }
+    );
+  }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
@@ -283,9 +290,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const clientIp =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  if (isRateLimited(clientIp)) {
+  const rateKey =
+    auth.status === "authorized"
+      ? `user:${auth.member.email}`
+      : `ip:${
+          request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+          request.headers.get("x-real-ip")?.trim() ||
+          "local"
+        }`;
+  if (isRateLimited(rateKey)) {
     return NextResponse.json(
       { error: "בוצעו יותר מדי סריקות בדקה האחרונה. נסה שוב בעוד רגע." },
       { status: 429 }
@@ -312,11 +325,7 @@ export async function POST(request: NextRequest) {
     }
 
     const path = typeof body.storagePath === "string" ? body.storagePath.trim() : "";
-    if (
-      !path.startsWith(TEMP_SCAN_PREFIX) ||
-      path.includes("..") ||
-      path.length > 300
-    ) {
+    if (!STAGED_SCAN_PATH_RE.test(path) || path.length > 300) {
       return NextResponse.json(
         { error: "נתיב הקובץ לסריקה אינו תקין." },
         { status: 400 }
@@ -324,12 +333,10 @@ export async function POST(request: NextRequest) {
     }
 
     stagedStoragePath = path;
-    const requestedMime =
-      typeof body.mimeType === "string" && body.mimeType.trim()
-        ? body.mimeType.trim()
-        : path.toLowerCase().endsWith(".pdf")
-          ? "application/pdf"
-          : "image/jpeg";
+    const requestedMime = inferMimeTypeFromName(
+      path,
+      typeof body.mimeType === "string" ? body.mimeType : undefined
+    );
 
     if (!ALLOWED_MIME_TYPES.has(requestedMime)) {
       return NextResponse.json(
@@ -364,11 +371,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    mimeType =
-      uploaded.type ||
-      (uploaded.name.toLowerCase().endsWith(".pdf")
-        ? "application/pdf"
-        : "image/jpeg");
+    mimeType = inferMimeTypeFromName(uploaded.name, uploaded.type);
 
     if (!ALLOWED_MIME_TYPES.has(mimeType)) {
       return NextResponse.json(
@@ -383,7 +386,7 @@ export async function POST(request: NextRequest) {
   const ai = new GoogleGenAI({ apiKey });
   const configuredModel = process.env.GEMINI_MODEL?.trim();
   const modelsToTry = configuredModel
-    ? [configuredModel]
+    ? [configuredModel, ...DEFAULT_MODELS.filter((m) => m !== configuredModel)]
     : [...DEFAULT_MODELS];
 
   let geminiUploadedFileName: string | null = null;
@@ -435,7 +438,7 @@ export async function POST(request: NextRequest) {
         },
       };
     } else {
-      const uploadedToGemini = await ai.files.upload({
+      let uploadedToGemini = await ai.files.upload({
         file: new Blob([new Uint8Array(fileBuffer)], { type: mimeType }),
         config: { mimeType },
       });
@@ -446,7 +449,25 @@ export async function POST(request: NextRequest) {
         );
       }
       geminiUploadedFileName = uploadedToGemini.name ?? null;
-      mediaPart = createPartFromUri(uploadedToGemini.uri, mimeType);
+
+      // Poll until Gemini finishes indexing large PDFs (> 15 MB) so generateContent never 400s
+      if (geminiUploadedFileName && uploadedToGemini.state === "PROCESSING") {
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          uploadedToGemini = await ai.files.get({
+            name: geminiUploadedFileName,
+          });
+          if (uploadedToGemini.state !== "PROCESSING") break;
+        }
+        if (uploadedToGemini.state === "FAILED") {
+          return NextResponse.json(
+            { error: "עיבוד קובץ ה-PDF במנוע הסריקה נכשל. ניתן למלא ידנית." },
+            { status: 422 }
+          );
+        }
+      }
+
+      mediaPart = createPartFromUri(uploadedToGemini.uri!, mimeType);
     }
 
     for (const model of modelsToTry) {
@@ -522,23 +543,37 @@ export async function POST(request: NextRequest) {
       { status: classified.status }
     );
   } finally {
-    // Always clean up temporary staged scan files so storage stays spotless
-    if (stagedStoragePath) {
-      try {
-        const supabase = await createSupabaseServerClient();
-        await supabase.storage
-          .from(VAULT_STORAGE_BUCKET)
-          .remove([stagedStoragePath]);
-      } catch (cleanupErr) {
-        console.error("[/api/scan] Failed cleaning up temp storage file:", cleanupErr);
-      }
-    }
-    if (geminiUploadedFileName) {
-      try {
-        await ai.files.delete({ name: geminiUploadedFileName });
-      } catch (cleanupErr) {
-        console.error("[/api/scan] Failed deleting Gemini temp file:", cleanupErr);
-      }
+    // Run temp storage & Gemini file cleanup non-blocking after sending response
+    const pathToClean = stagedStoragePath;
+    const geminiFileToClean = geminiUploadedFileName;
+    if (pathToClean || geminiFileToClean) {
+      const supabaseForCleanup = pathToClean
+        ? await createSupabaseServerClient().catch(() => null)
+        : null;
+      after(async () => {
+        if (pathToClean && supabaseForCleanup) {
+          try {
+            await supabaseForCleanup.storage
+              .from(VAULT_STORAGE_BUCKET)
+              .remove([pathToClean]);
+          } catch (cleanupErr) {
+            console.error(
+              "[/api/scan] Failed cleaning up temp storage file:",
+              cleanupErr
+            );
+          }
+        }
+        if (geminiFileToClean) {
+          try {
+            await ai.files.delete({ name: geminiFileToClean });
+          } catch (cleanupErr) {
+            console.error(
+              "[/api/scan] Failed deleting Gemini temp file:",
+              cleanupErr
+            );
+          }
+        }
+      });
     }
   }
 }

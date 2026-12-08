@@ -134,10 +134,6 @@ export function mapDbRowToVaultItem(
       pinCode: typeof meta.pinCode === "string" ? meta.pinCode : undefined,
       redeemUrl:
         typeof meta.redeemUrl === "string" ? meta.redeemUrl : undefined,
-      balanceCheckUrl:
-        typeof meta.balanceCheckUrl === "string"
-          ? meta.balanceCheckUrl
-          : undefined,
       lastBalanceCheckAt,
       balanceHistory,
     };

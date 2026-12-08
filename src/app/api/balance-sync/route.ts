@@ -2,11 +2,17 @@ import { GoogleGenAI, Type, type Schema } from "@google/genai";
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthorizedFamilyMember } from "@/lib/auth";
 import {
-  balanceSyncAiSchema,
   buildSuggestionFromAi,
   parseBalanceTextLocally,
 } from "@/lib/balance-sync";
-import type { CurrencyCode } from "@/types/vault";
+import { balanceSyncAiSchema } from "@/lib/balance-sync-schema";
+import {
+  MAX_MONETARY_AMOUNT,
+  inferMimeTypeFromName,
+  type CurrencyCode,
+} from "@/types/vault";
+
+export const maxDuration = 60;
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
@@ -21,26 +27,26 @@ const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"] as const;
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 15;
-const requestTimestampsByIp = new Map<string, number[]>();
+const requestTimestampsByKey = new Map<string, number[]>();
 
-function isRateLimited(ip: string): boolean {
+function isRateLimited(key: string): boolean {
   const now = Date.now();
-  if (requestTimestampsByIp.size > 200) {
-    for (const [key, timestamps] of requestTimestampsByIp.entries()) {
+  if (requestTimestampsByKey.size > 200) {
+    for (const [k, timestamps] of requestTimestampsByKey.entries()) {
       const fresh = timestamps.filter((ts) => now - ts < RATE_LIMIT_WINDOW_MS);
-      if (fresh.length === 0) requestTimestampsByIp.delete(key);
-      else requestTimestampsByIp.set(key, fresh);
+      if (fresh.length === 0) requestTimestampsByKey.delete(k);
+      else requestTimestampsByKey.set(k, fresh);
     }
   }
-  const recent = (requestTimestampsByIp.get(ip) ?? []).filter(
+  const recent = (requestTimestampsByKey.get(key) ?? []).filter(
     (ts) => now - ts < RATE_LIMIT_WINDOW_MS
   );
   if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
-    requestTimestampsByIp.set(ip, recent);
+    requestTimestampsByKey.set(key, recent);
     return true;
   }
   recent.push(now);
-  requestTimestampsByIp.set(ip, recent);
+  requestTimestampsByKey.set(key, recent);
   return false;
 }
 
@@ -100,9 +106,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const forwarded = request.headers.get("x-forwarded-for");
-  const clientIp = forwarded?.split(",")[0]?.trim() || "local";
-  if (isRateLimited(clientIp)) {
+  const rateKey =
+    auth.status === "authorized"
+      ? `user:${auth.member.email}`
+      : `ip:${
+          request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+          request.headers.get("x-real-ip")?.trim() ||
+          "local"
+        }`;
+  if (isRateLimited(rateKey)) {
     return NextResponse.json(
       { error: "יותר מדי בקשות בדקה האחרונה. המתן מספר שניות ונסה שוב." },
       { status: 429 }
@@ -124,7 +136,13 @@ export async function POST(request: NextRequest) {
   const rawImage = formData.get("image");
   const imageFile = rawImage instanceof File && rawImage.size > 0 ? rawImage : null;
 
-  const currentBalance = Number(formData.get("currentBalance") ?? 0) || 0;
+  const parsedBalance = Number(formData.get("currentBalance") ?? 0);
+  const currentBalance =
+    Number.isFinite(parsedBalance) &&
+    parsedBalance >= 0 &&
+    parsedBalance <= MAX_MONETARY_AMOUNT
+      ? parsedBalance
+      : 0;
   const rawCurrency = String(formData.get("currency") ?? "ILS");
   const currency: CurrencyCode =
     rawCurrency === "USD" || rawCurrency === "EUR" ? rawCurrency : "ILS";
@@ -137,6 +155,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  let imageMime = "image/jpeg";
   if (imageFile) {
     if (imageFile.size > MAX_UPLOAD_BYTES) {
       return NextResponse.json(
@@ -144,8 +163,8 @@ export async function POST(request: NextRequest) {
         { status: 413 }
       );
     }
-    const mime = imageFile.type || "image/jpeg";
-    if (!ALLOWED_MIME_TYPES.has(mime)) {
+    imageMime = inferMimeTypeFromName(imageFile.name, imageFile.type);
+    if (!ALLOWED_MIME_TYPES.has(imageMime)) {
       return NextResponse.json(
         { error: "סוג תמונה לא נתמך. ניתן להעלות JPG, PNG או WebP." },
         { status: 415 }
@@ -153,9 +172,12 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey =
+    auth.status === "unconfigured" && process.env.NODE_ENV === "production"
+      ? undefined
+      : process.env.GEMINI_API_KEY?.trim();
 
-  // If no Gemini key is configured, use the deterministic Hebrew/English SMS parser for text
+  // If no Gemini key is configured (or unconfigured prod demo), use deterministic SMS parser
   if (!apiKey) {
     if (text && !imageFile) {
       const localSuggestion = parseBalanceTextLocally(
@@ -203,7 +225,7 @@ Analyze the provided ${imageFile && text ? "screenshot and text" : imageFile ? "
     const buffer = Buffer.from(await imageFile.arrayBuffer());
     parts.push({
       inlineData: {
-        mimeType: imageFile.type || "image/jpeg",
+        mimeType: imageMime,
         data: buffer.toString("base64"),
       },
     });

@@ -1,13 +1,14 @@
 "use client";
 
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { inferMimeTypeFromName } from "@/types/vault";
 
-export const VAULT_BUCKET_NAME = "vault-files";
-export const MAX_ATTACHMENT_MB = 50;
-export const MAX_ATTACHMENT_BYTES = MAX_ATTACHMENT_MB * 1024 * 1024; // 50 MB
-export const MAX_FILES_PER_UPLOAD = 6;
+const VAULT_BUCKET_NAME = "vault-files";
+const MAX_ATTACHMENT_MB = 50;
+const MAX_ATTACHMENT_BYTES = MAX_ATTACHMENT_MB * 1024 * 1024; // 50 MB
+const MAX_FILES_PER_UPLOAD = 6;
 
-export const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
+const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
   "image/webp",
@@ -36,27 +37,19 @@ function sanitizeFileExt(fileName: string, mimeType: string): string {
   return "jpg";
 }
 
-function inferMimeType(file: File): string {
-  if (file.type) return file.type;
-  const lower = file.name.toLowerCase();
-  if (lower.endsWith(".pdf")) return "application/pdf";
-  if (lower.endsWith(".png")) return "image/png";
-  if (lower.endsWith(".webp")) return "image/webp";
-  if (lower.endsWith(".heic")) return "image/heic";
-  if (lower.endsWith(".heif")) return "image/heif";
-  return "image/jpeg";
-}
-
 export function validateClientFiles(files: File[]): string | null {
   if (files.length > MAX_FILES_PER_UPLOAD) {
     return `ניתן לצרף עד ${MAX_FILES_PER_UPLOAD} קבצים בפעולה אחת.`;
   }
   for (const file of files) {
+    if (file.size <= 0) {
+      return `הקובץ "${file.name}" ריק (0 בתים) ולא ניתן להעלותו.`;
+    }
     if (file.size > MAX_ATTACHMENT_BYTES) {
       const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
       return `הקובץ "${file.name}" (${sizeMb}MB) גדול מהמגבלה (${MAX_ATTACHMENT_MB}MB).`;
     }
-    const mimeType = inferMimeType(file);
+    const mimeType = inferMimeTypeFromName(file.name, file.type);
     if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(mimeType)) {
       return `פורמט הקובץ "${file.name}" לא נתמך. ניתן לצרף JPG, PNG, WebP, HEIC או PDF.`;
     }
@@ -106,7 +99,7 @@ export async function uploadFilesDirectToSupabase(
 
   await Promise.all(
     files.map(async (file) => {
-      const mimeType = inferMimeType(file);
+      const mimeType = inferMimeTypeFromName(file.name, file.type);
       const ext = sanitizeFileExt(file.name, mimeType);
       const uniqueToken =
         typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -148,7 +141,7 @@ export async function uploadFilesDirectToSupabase(
  * private Supabase Storage before `/api/scan` downloads & cleans them up.
  */
 export const DIRECT_SCAN_MAX_BYTES = Math.floor(3.8 * 1024 * 1024);
-export const TEMP_SCAN_PREFIX = "_scan-tmp/";
+const TEMP_SCAN_PREFIX = "_scan-tmp/";
 
 export async function uploadTempScanFileToSupabase(
   file: File
@@ -159,7 +152,7 @@ export async function uploadTempScanFileToSupabase(
   }
 
   const supabase = createSupabaseBrowserClient();
-  const mimeType = inferMimeType(file);
+  const mimeType = inferMimeTypeFromName(file.name, file.type);
   const ext = sanitizeFileExt(file.name, mimeType);
   const uniqueToken =
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -180,4 +173,19 @@ export async function uploadTempScanFileToSupabase(
   }
 
   return { storagePath };
+}
+
+/**
+ * Best-effort cleanup of an aborted temporary scan file staged in `_scan-tmp/`.
+ */
+export async function deleteTempScanFileFromSupabase(
+  storagePath: string
+): Promise<void> {
+  if (!storagePath.startsWith(TEMP_SCAN_PREFIX)) return;
+  try {
+    const supabase = createSupabaseBrowserClient();
+    await supabase.storage.from(VAULT_BUCKET_NAME).remove([storagePath]);
+  } catch {
+    // Best-effort cleanup
+  }
 }

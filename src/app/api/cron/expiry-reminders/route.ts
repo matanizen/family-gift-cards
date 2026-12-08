@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthorizedFamilyMember } from "@/lib/auth";
@@ -17,7 +18,28 @@ import {
 } from "@/types/vault";
 
 const MILESTONE_DAYS = new Set([30, 7, 1]);
-const APP_URL = "https://family-gift-cards.vercel.app";
+const APP_URL =
+  process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+  "https://family-gift-cards.vercel.app";
+
+function isValidCronAuthorization(
+  authHeader: string,
+  expectedSecret: string
+): boolean {
+  const expected = `Bearer ${expectedSecret}`;
+  const actualHash = createHash("sha256").update(authHeader).digest();
+  const expectedHash = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(actualHash, expectedHash);
+}
+
+function addDaysToIso(isoDate: string, days: number): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
 
 function getIsraelTodayIso(): string {
   // Format current date in Asia/Jerusalem timezone as YYYY-MM-DD
@@ -174,7 +196,7 @@ function buildPushSummary(
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET?.trim();
   const authHeader = request.headers.get("authorization") ?? "";
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!cronSecret || !isValidCronAuthorization(authHeader, cronSecret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -196,6 +218,9 @@ export async function GET(request: NextRequest) {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  const todayIso = getIsraelTodayIso();
+  const maxDateIso = addDaysToIso(todayIso, 31);
+
   const [itemsRes, membersRes, subsRes] = await Promise.all([
     supabase
       .from("vault_items")
@@ -203,7 +228,8 @@ export async function GET(request: NextRequest) {
         "id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at"
       )
       .eq("status", "active")
-      .not("expires_at", "is", null),
+      .gte("expires_at", todayIso)
+      .lte("expires_at", maxDateIso),
     resendKey
       ? supabase.from("family_members").select("email")
       : Promise.resolve({ data: [], error: null }),
@@ -220,7 +246,6 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const todayIso = getIsraelTodayIso();
   const dueItems = (itemsRes.data ?? [])
     .map((row) => mapDbRowToVaultItem(row as unknown as VaultItemDbRow))
     .map((item) => ({
@@ -242,37 +267,39 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  // 1. Send Native App Push Notifications to all subscribed family devices
-  let pushSent = 0;
-  if (hasPush && !subsRes.error && subsRes.data && subsRes.data.length > 0) {
-    const pushMessage = buildPushSummary(dueItems);
-    const pushResult = await sendPushToSubscriptions(
-      subsRes.data as StoredPushSubscription[],
-      {
-        title: pushMessage.title,
-        body: pushMessage.body,
-        url: "/",
-        tag: `family-vault-expiry-${todayIso}`,
+  // Deliver Native Push Notifications & optional RTL Email Digest concurrently
+  const [pushSent, emailSent] = await Promise.all([
+    (async (): Promise<number> => {
+      if (!hasPush || subsRes.error || !subsRes.data || subsRes.data.length === 0) {
+        return 0;
       }
-    );
-    pushSent = pushResult.sentCount;
+      const pushMessage = buildPushSummary(dueItems);
+      const pushResult = await sendPushToSubscriptions(
+        subsRes.data as StoredPushSubscription[],
+        {
+          title: pushMessage.title,
+          body: pushMessage.body,
+          url: "/",
+          tag: `family-vault-expiry-${todayIso}`,
+        }
+      );
 
-    if (pushResult.expiredEndpoints.length > 0) {
-      await supabase
-        .from("push_subscriptions")
-        .delete()
-        .in("endpoint", pushResult.expiredEndpoints);
-    }
-  }
+      if (pushResult.expiredEndpoints.length > 0) {
+        await supabase
+          .from("push_subscriptions")
+          .delete()
+          .in("endpoint", pushResult.expiredEndpoints);
+      }
 
-  // 2. Send optional RTL Hebrew Email Digest via Resend
-  let emailSent = 0;
-  if (resendKey && !membersRes.error) {
-    const recipients = (membersRes.data ?? [])
-      .map((m) => String(m.email ?? "").trim())
-      .filter(Boolean);
+      return pushResult.sentCount;
+    })(),
+    (async (): Promise<number> => {
+      if (!resendKey || membersRes.error) return 0;
+      const recipients = (membersRes.data ?? [])
+        .map((m) => String(m.email ?? "").trim())
+        .filter(Boolean);
+      if (recipients.length === 0) return 0;
 
-    if (recipients.length > 0) {
       const from =
         process.env.REMINDER_FROM_EMAIL?.trim() ||
         "הכספת המשפחתית <onboarding@resend.dev>";
@@ -288,11 +315,9 @@ export async function GET(request: NextRequest) {
         subject,
         html: buildDigestHtml(dueItems, false),
       });
-      if (sent.ok) {
-        emailSent = recipients.length;
-      }
-    }
-  }
+      return sent.ok ? recipients.length : 0;
+    })(),
+  ]);
 
   return NextResponse.json({
     ok: true,

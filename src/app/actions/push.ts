@@ -80,7 +80,8 @@ export async function unsubscribePushAction(
   const { error } = await supabase
     .from("push_subscriptions")
     .delete()
-    .eq("endpoint", endpoint);
+    .eq("endpoint", endpoint)
+    .eq("member_email", auth.member.email);
 
   if (error) {
     console.error("[unsubscribePushAction] Delete failed:", error);

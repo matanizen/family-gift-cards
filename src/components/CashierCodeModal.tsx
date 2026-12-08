@@ -19,6 +19,7 @@ import {
   hasCodeSeparators,
   stripCodeSeparators,
 } from "@/lib/checkout-codes";
+import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { formatMoney, type BalanceVaultItem } from "@/types/vault";
 
 interface CashierCodeModalProps {
@@ -65,22 +66,20 @@ export function CashierCodeModal({
   const effectiveFormat: CheckoutCodeFormat =
     format === "barcode" && activeSupportsBarcode ? "barcode" : "qr";
 
+  useBodyScrollLock(true);
+
   // Escape closes ONLY CashierCodeModal (preventing parent ItemDetailSheet from closing)
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        e.stopPropagation();
+        e.stopImmediatePropagation();
         onClose();
       }
     };
     window.addEventListener("keydown", onKeyDown, true);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown, true);
     };
   }, [onClose]);

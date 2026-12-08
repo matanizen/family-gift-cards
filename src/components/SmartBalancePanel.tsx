@@ -24,7 +24,9 @@ import {
 import { prepareImageForScan } from "@/lib/image-resize";
 import {
   CURRENCY_SYMBOLS,
+  MAX_MONETARY_AMOUNT,
   formatHebrewDateTime,
+  formatHebrewNumber,
   formatMoney,
   isSafeHttpUrl,
   type BalanceHistoryActionType,
@@ -73,6 +75,9 @@ export function SmartBalancePanel({
   const [activeTab, setActiveTab] = useState<BalanceTab>(
     isUsed ? "set" : "deduct"
   );
+  // Derived tab prevents needing to unmount SmartBalancePanel when status flips active <-> used
+  const effectiveTab: BalanceTab =
+    isUsed && activeTab === "deduct" ? "set" : activeTab;
 
   // Deduct tab state
   const [spendInput, setSpendInput] = useState("");
@@ -114,24 +119,34 @@ export function SmartBalancePanel({
   const anyLocalBusy =
     isSubmittingDeduct || isSubmittingSet || aiAnalyzing || aiApplying;
 
-  const handleOneTapCheckBalance = async () => {
+  const handleOneTapCheckBalance = () => {
     if (!redeemWebsiteUrl) return;
-    if (cardCode) {
-      try {
-        await navigator.clipboard.writeText(cardCode);
-        onNotify(`הקוד הועתק — פותח את אתר ${item.merchantOrIssuer}`);
-      } catch {
-        onNotify(`פותח את אתר ${item.merchantOrIssuer}`);
-      }
-    }
+    // Open synchronously inside the user gesture so iOS Safari never blocks the new tab
     window.open(redeemWebsiteUrl, "_blank", "noopener,noreferrer");
+    if (cardCode && navigator.clipboard?.writeText) {
+      void navigator.clipboard
+        .writeText(cardCode)
+        .then(() => {
+          onNotify(`הקוד הועתק — פותח את אתר ${item.merchantOrIssuer}`);
+        })
+        .catch(() => {
+          onNotify(`פותח את אתר ${item.merchantOrIssuer}`);
+        });
+    } else {
+      onNotify(`פותח את אתר ${item.merchantOrIssuer}`);
+    }
   };
 
   const handleDeductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isBusy || anyLocalBusy) return;
     const amount = Number(spendInput);
-    if (!spendInput.trim() || !Number.isFinite(amount) || amount <= 0) {
+    if (
+      !spendInput.trim() ||
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      amount > MAX_MONETARY_AMOUNT
+    ) {
       setDeductError("יש להזין סכום חיובי לניכוי.");
       return;
     }
@@ -152,6 +167,8 @@ export function SmartBalancePanel({
       } else {
         setSpendInput("");
       }
+    } catch {
+      setDeductError("שגיאת תקשורת בעדכון היתרה. נסה שוב.");
     } finally {
       setIsSubmittingDeduct(false);
       onBusyChange(false);
@@ -162,7 +179,12 @@ export function SmartBalancePanel({
     e.preventDefault();
     if (isBusy || anyLocalBusy) return;
     const nextBalance = Number(setInput);
-    if (!setInput.trim() || !Number.isFinite(nextBalance) || nextBalance < 0) {
+    if (
+      !setInput.trim() ||
+      !Number.isFinite(nextBalance) ||
+      nextBalance < 0 ||
+      nextBalance > MAX_MONETARY_AMOUNT
+    ) {
       setSetError("יש להזין יתרה תקינה (0 ומעלה).");
       return;
     }
@@ -181,6 +203,8 @@ export function SmartBalancePanel({
         setSetInput("");
         setSetNote("");
       }
+    } catch {
+      setSetError("שגיאת תקשורת בעדכון היתרה. נסה שוב.");
     } finally {
       setIsSubmittingSet(false);
       onBusyChange(false);
@@ -196,7 +220,9 @@ export function SmartBalancePanel({
     setAiError(null);
     setAiSuggestion(null);
     try {
-      const { file } = await prepareImageForScan(selected);
+      const { file } = await prepareImageForScan(selected, {
+        createPreview: false,
+      });
       setAiFile(file);
     } catch {
       setAiFile(selected);
@@ -369,14 +395,14 @@ export function SmartBalancePanel({
             id="balance-tab-deduct"
             type="button"
             role="tab"
-            aria-selected={activeTab === "deduct"}
+            aria-selected={effectiveTab === "deduct"}
             disabled={isUsed}
             onClick={() => {
               setActiveTab("deduct");
               setDeductError(null);
             }}
             className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition-colors disabled:opacity-40 sm:px-2 sm:text-xs ${
-              activeTab === "deduct"
+              effectiveTab === "deduct"
                 ? "bg-brand text-white shadow-2xs"
                 : "text-ink-secondary hover:bg-subtle hover:text-ink"
             }`}
@@ -389,13 +415,13 @@ export function SmartBalancePanel({
             id="balance-tab-set"
             type="button"
             role="tab"
-            aria-selected={activeTab === "set"}
+            aria-selected={effectiveTab === "set"}
             onClick={() => {
               setActiveTab("set");
               setSetError(null);
             }}
             className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-2 sm:text-xs ${
-              activeTab === "set"
+              effectiveTab === "set"
                 ? "bg-brand text-white shadow-2xs"
                 : "text-ink-secondary hover:bg-subtle hover:text-ink"
             }`}
@@ -408,13 +434,13 @@ export function SmartBalancePanel({
             id="balance-tab-ai"
             type="button"
             role="tab"
-            aria-selected={activeTab === "ai"}
+            aria-selected={effectiveTab === "ai"}
             onClick={() => {
               setActiveTab("ai");
               setAiError(null);
             }}
             className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] font-semibold transition-colors sm:px-2 sm:text-xs ${
-              activeTab === "ai"
+              effectiveTab === "ai"
                 ? "bg-brand text-white shadow-2xs"
                 : "text-ink-secondary hover:bg-subtle hover:text-ink"
             }`}
@@ -425,7 +451,7 @@ export function SmartBalancePanel({
         </div>
 
         {/* Tab 1: Deduct Spend (default for active cards) */}
-        {activeTab === "deduct" && !isUsed && (
+        {effectiveTab === "deduct" && !isUsed && (
           <form onSubmit={handleDeductSubmit} noValidate className="mt-3">
             <div className="flex gap-2">
               <div className="relative min-w-0 flex-1">
@@ -473,7 +499,7 @@ export function SmartBalancePanel({
         )}
 
         {/* Tab 2: Direct Set Remaining Balance */}
-        {activeTab === "set" && (
+        {effectiveTab === "set" && (
           <form onSubmit={handleSetSubmit} noValidate className="mt-3 space-y-2">
             <div className="flex gap-2">
               <input
@@ -507,6 +533,7 @@ export function SmartBalancePanel({
             <input
               id="set-balance-note"
               type="text"
+              maxLength={120}
               value={setNote}
               onChange={(e) => setSetNote(e.target.value)}
               placeholder="הערה אופציונלית (למשל: אתר BUYME)"
@@ -526,7 +553,7 @@ export function SmartBalancePanel({
         )}
 
         {/* Tab 3: AI Sync from SMS / WhatsApp / Balance Screenshot */}
-        {activeTab === "ai" && (
+        {effectiveTab === "ai" && (
           <form onSubmit={handleAiAnalyze} className="mt-3 space-y-2.5">
             <input
               ref={aiFileInputRef}
@@ -540,6 +567,7 @@ export function SmartBalancePanel({
             <textarea
               id="ai-sync-text"
               rows={3}
+              maxLength={2000}
               value={aiText}
               onChange={(e) => {
                 setAiText(e.target.value);
@@ -726,11 +754,7 @@ export function SmartBalancePanel({
                         {isNegative && <span>-</span>}
                         {isPositive && <span>+</span>}
                         <span>{symbol}</span>
-                        <span>
-                          {new Intl.NumberFormat("he-IL", {
-                            maximumFractionDigits: 2,
-                          }).format(Math.abs(entry.delta))}
-                        </span>
+                        <span>{formatHebrewNumber(Math.abs(entry.delta))}</span>
                       </div>
                       <div className="text-[11px] text-ink-muted">
                         יתרה: {formatMoney(entry.newBalance, currency)}
