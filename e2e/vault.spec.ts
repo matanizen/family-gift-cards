@@ -1006,4 +1006,67 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
   });
+
+  test("Phase 4B Smart Sort, Vouchers multi-currency summary strip, and activity attribution", async ({
+    page,
+  }) => {
+    await openVault(page);
+
+    // 1. Vouchers tab displays compact multi-currency summary strip & expiring chip
+    await page.locator("#desktop-nav-vouchers").click();
+    const strip = page.locator("#vouchers-summary-strip");
+    await expect(strip).toBeVisible();
+    await expect(strip).toContainText("₪\u20091,054");
+    await expect(strip).toContainText("4 פעילים");
+    await expect(strip).toContainText("שובר 1 פג תוקף בקרוב");
+
+    // Add a $120 USD gift card -> summary strip dynamically displays secondary currency chip
+    await page.locator("#desktop-add-button").click();
+    await page.locator("#input-title").fill("שובר דולרי אמזון");
+    await page.locator("#input-merchant").fill("Amazon");
+    await page.locator("#input-amount").fill("120");
+    await page.locator("#input-currency").selectOption("USD");
+    await page.locator("#submit-add-item").click();
+
+    await expect(strip).toContainText("+ $\u2009120");
+    await expect(strip).toContainText("5 פעילים");
+
+    // 2. Smart Sort: highest balance first (Dream Card 400 -> BUYME 320 -> ZARA 249)
+    const sortSelect = page.locator("#vault-sort-select");
+    await expect(sortSelect).toBeVisible();
+    await sortSelect.selectOption("balance_desc");
+
+    const cardHeadings = page.locator("main article h3");
+    await expect(cardHeadings.nth(0)).toContainText("Dream Card");
+    await expect(cardHeadings.nth(1)).toContainText("BUYME ALL");
+    await expect(cardHeadings.nth(2)).toContainText("זיכוי החלפת בגדים");
+
+    // 3. Smart Sort: soonest expiry first -> BUYME (earliest expiry) first, no-expiry items last
+    await sortSelect.selectOption("expiry_asc");
+    await expect(cardHeadings.nth(0)).toContainText("BUYME ALL");
+    await expect(cardHeadings.nth(1)).toContainText("זיכוי החלפת בגדים");
+
+    // 4. Smart Sort: switching to Documents while on balance_desc auto-recovers & hides balance_desc
+    await sortSelect.selectOption("balance_desc");
+    await page.locator("#desktop-nav-documents").click();
+    await expect(sortSelect).toHaveValue("newest");
+    await expect(
+      sortSelect.locator('option[value="balance_desc"]')
+    ).toHaveCount(0);
+
+    // Hebrew alphabetical sort on Documents works cleanly
+    await sortSelect.selectOption("title_asc");
+    await expect(cardHeadings.nth(0)).toContainText("ביטוח דירה ותכולה");
+
+    // 5. Family Activity Attribution: deduct ₪20 on BUYME -> actorName appears in balance header & history
+    await page.locator("#desktop-nav-vouchers").click();
+    await page.locator("#vault-card-demo-buyme-1").click();
+    await page.locator("#deduct-balance-input").fill("20");
+    await page.locator("#deduct-balance-submit").click();
+
+    await expect(page.locator("#balance-last-updated-meta")).toContainText(
+      "· מתן"
+    );
+    await expect(page.locator("#balance-history-list")).toContainText("· מתן");
+  });
 });

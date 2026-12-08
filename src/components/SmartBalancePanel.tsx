@@ -334,11 +334,15 @@ export function SmartBalancePanel({
               יתרה זמינה
             </span>
             {item.metadata.lastBalanceCheckAt && (
-              <div className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-muted">
+              <div
+                id="balance-last-updated-meta"
+                className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-muted"
+              >
                 <Clock className="h-3 w-3 shrink-0" />
                 <span>
                   עודכן:{" "}
                   {formatHebrewDateTime(item.metadata.lastBalanceCheckAt)}
+                  {history[0]?.actorName ? ` · ${history[0].actorName}` : ""}
                 </span>
               </div>
             )}

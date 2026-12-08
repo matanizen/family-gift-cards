@@ -13,11 +13,13 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowUpDown,
   Bell,
   FileText,
   Gift,
   Home,
   Plus,
+  RefreshCw,
   Search,
   ShieldCheck,
   Tag,
@@ -49,6 +51,12 @@ import {
   saveOfflineVaultSnapshot,
   useOnlineStatus,
 } from "@/lib/offline-cache";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  VAULT_SORT_OPTIONS,
+  sortVaultItems,
+  type VaultSortOption,
+} from "@/lib/vault-sort";
 import {
   DOCUMENT_CATEGORIES,
   appendBalanceHistory,
@@ -368,6 +376,8 @@ export function VaultWorkspace({
     DocumentCategory | "הכל"
   >("הכל");
   const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<VaultSortOption>("newest");
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [cashierItemId, setCashierItemId] = useState<string | null>(null);
@@ -380,6 +390,132 @@ export function VaultWorkspace({
 
   const toastTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const refreshTimerRef = useRef<number | null>(null);
+  const lastLocalMutationAtRef = useRef<number>(0);
+  const lastHiddenAtRef = useRef<number>(0);
+  const isFormOpenRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    isFormOpenRef.current = isAddOpen || Boolean(editingItem);
+  }, [isAddOpen, editingItem]);
+
+  const markLocalMutation = useCallback(() => {
+    lastLocalMutationAtRef.current = new Date().getTime();
+  }, []);
+
+  const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToastMessage(message);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, 2600);
+  }, []);
+
+  // Auto-sync when iPhone PWA resumes from background after >=30s away
+  useEffect(() => {
+    if (!isLiveMode || !isOnline || typeof document === "undefined") return;
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        lastHiddenAtRef.current = new Date().getTime();
+        return;
+      }
+      if (
+        document.visibilityState === "visible" &&
+        lastHiddenAtRef.current > 0 &&
+        !isFormOpenRef.current &&
+        new Date().getTime() - lastHiddenAtRef.current >= 30_000
+      ) {
+        lastHiddenAtRef.current = 0;
+        router.refresh();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [isLiveMode, isOnline, router]);
+
+  // Lightweight Supabase Realtime sync so edits/spends on a partner's phone
+  // appear automatically without needing a manual reload.
+  useEffect(() => {
+    if (!isLiveMode || !isOnline) return;
+
+    let debounceTimer: number | null = null;
+    let supabase: ReturnType<typeof createSupabaseBrowserClient> | null = null;
+    try {
+      supabase = createSupabaseBrowserClient();
+    } catch {
+      return;
+    }
+
+    const scheduleRemoteRefresh = () => {
+      if (new Date().getTime() - lastLocalMutationAtRef.current < 2500) {
+        return;
+      }
+      if (isFormOpenRef.current) return;
+      if (debounceTimer !== null) {
+        window.clearTimeout(debounceTimer);
+      }
+      debounceTimer = window.setTimeout(() => {
+        debounceTimer = null;
+        if (isFormOpenRef.current) return;
+        router.refresh();
+        showToast("הכספת עודכנה ממכשיר אחר");
+      }, 600);
+    };
+
+    const channel = supabase
+      .channel("family-vault-live")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "vault_items" },
+        scheduleRemoteRefresh
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "item_attachments" },
+        scheduleRemoteRefresh
+      )
+      .subscribe();
+
+    return () => {
+      if (debounceTimer !== null) {
+        window.clearTimeout(debounceTimer);
+      }
+      void supabase?.removeChannel(channel);
+    };
+  }, [isLiveMode, isOnline, router, showToast]);
+
+  const handleManualRefresh = useCallback(() => {
+    if (!isLiveMode) return;
+    if (isOffline) {
+      showToast("אין חיבור לאינטרנט — הסנכרון יתבצע אוטומטית כשיחזור החיבור");
+      return;
+    }
+    setIsRefreshing(true);
+    router.refresh();
+    showToast("מסנכרן נתונים מהענן...");
+    if (refreshTimerRef.current !== null) {
+      window.clearTimeout(refreshTimerRef.current);
+    }
+    refreshTimerRef.current = window.setTimeout(() => {
+      setIsRefreshing(false);
+      refreshTimerRef.current = null;
+    }, 900);
+  }, [isLiveMode, isOffline, router, showToast]);
+
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current !== null) {
+        window.clearTimeout(refreshTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -437,17 +573,6 @@ export function VaultWorkspace({
       .map((entry) => entry.label);
   }, [items]);
 
-  const showToast = useCallback((message: string) => {
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    setToastMessage(message);
-    toastTimerRef.current = window.setTimeout(() => {
-      setToastMessage(null);
-      toastTimerRef.current = null;
-    }, 2600);
-  }, []);
-
   // Aggregate summary metrics for the Family Wallet Hero
   const summary = useMemo(() => {
     const totalsByCurrency: Record<CurrencyCode, number> = {
@@ -459,6 +584,7 @@ export function VaultWorkspace({
     let documentsCount = 0;
     const expiringSoon: VaultItem[] = [];
     const expiredActive: VaultItem[] = [];
+    const expiringVouchersSoon: VaultItem[] = [];
 
     for (const item of items) {
       const days = getDaysUntilExpiry(item.expiresAt, todayIso);
@@ -478,6 +604,9 @@ export function VaultWorkspace({
           expiredActive.push(item);
         } else if (days !== null && days >= 0 && days <= 30) {
           expiringSoon.push(item);
+          if (isBalanceItem(item)) {
+            expiringVouchersSoon.push(item);
+          }
         }
       }
     }
@@ -497,6 +626,7 @@ export function VaultWorkspace({
       activeVouchersCount,
       documentsCount,
       expiringSoon,
+      expiringVouchersSoon,
       expiredActive,
     };
   }, [items, todayIso]);
@@ -562,13 +692,18 @@ export function VaultWorkspace({
       .map((entry) => entry.label);
   }, [tabScopedItems, activeTagFilter]);
 
-  // Filtered list based on active navigation tab, sub-filters, tag filter, and global search
+  const effectiveSortBy: VaultSortOption =
+    activeTab === "documents" && !searchQuery && sortBy === "balance_desc"
+      ? "newest"
+      : sortBy;
+
+  // Filtered & sorted list based on active navigation tab, sub-filters, tag filter, and global search
   const visibleItems = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     const tagFilterKey = activeTagFilter?.toLowerCase() ?? null;
     const pool = query ? items : tabScopedItems;
 
-    return pool.filter((item) => {
+    const filtered = pool.filter((item) => {
       if (
         tagFilterKey &&
         !item.tags.some((t) => t.toLowerCase() === tagFilterKey)
@@ -605,7 +740,9 @@ export function VaultWorkspace({
 
       return searchable.includes(query);
     });
-  }, [items, tabScopedItems, activeTagFilter, searchQuery]);
+
+    return sortVaultItems(filtered, effectiveSortBy);
+  }, [items, tabScopedItems, activeTagFilter, searchQuery, effectiveSortBy]);
 
   const handleCopyCode = useCallback(
     async (id: string, value: string) => {
@@ -709,6 +846,7 @@ export function VaultWorkspace({
       return;
     }
 
+    markLocalMutation();
     try {
       const res = await deductBalanceAction(id, amountSpent, note);
       if (res.error) {
@@ -806,6 +944,7 @@ export function VaultWorkspace({
       return;
     }
 
+    markLocalMutation();
     try {
       const res = await setBalanceAction(id, safeBalance, options);
       if (res.error) {
@@ -911,6 +1050,7 @@ export function VaultWorkspace({
       return;
     }
 
+    markLocalMutation();
     try {
       const res = await toggleUsedAction(id);
       if (res.error) {
@@ -977,6 +1117,7 @@ export function VaultWorkspace({
       });
     };
 
+    markLocalMutation();
     try {
       const res = await deleteVaultItemAction(id);
       if (res.error) {
@@ -1135,6 +1276,7 @@ export function VaultWorkspace({
       }
     }
 
+    markLocalMutation();
     if (isEdit) {
       formData.set("id", draftItem.id);
       if (removedAttachmentIds.length > 0) {
@@ -1253,6 +1395,7 @@ export function VaultWorkspace({
       return;
     }
 
+    markLocalMutation();
     const { attachments: added, warning } = await uploadAndRegisterFiles(
       itemId,
       files
@@ -1322,6 +1465,8 @@ export function VaultWorkspace({
         })
       );
     };
+
+    markLocalMutation();
 
     try {
       const res = await deleteAttachmentAction(itemId, attachmentId);
@@ -1504,9 +1649,23 @@ export function VaultWorkspace({
         {/* Account / Security Status Footer */}
         {isLiveMode && currentMember ? (
           <div className="rounded-2xl border border-hairline bg-canvas p-3.5 text-xs">
-            <div className="flex items-center gap-2 font-semibold text-brand">
-              <ShieldCheck className="h-4 w-4 shrink-0" />
-              <span className="truncate">שלום, {currentMember.displayName}</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2 font-semibold text-brand">
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                <span className="truncate">שלום, {currentMember.displayName}</span>
+              </div>
+              <button
+                id="desktop-sync-button"
+                type="button"
+                onClick={handleManualRefresh}
+                aria-label="סנכרן נתונים מהענן"
+                title="סנכרן נתונים מהענן"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-subtle hover:text-brand"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-brand" : ""}`}
+                />
+              </button>
             </div>
             <div
               dir="ltr"
@@ -1563,8 +1722,21 @@ export function VaultWorkspace({
                 </div>
               </div>
 
-              {/* Mobile Compact Action Cluster (Reminders + Admin + Sign-out) */}
+              {/* Mobile Compact Action Cluster (Sync + Reminders + Admin + Sign-out) */}
               <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+                {isLiveMode && (
+                  <button
+                    id="mobile-sync-button"
+                    type="button"
+                    onClick={handleManualRefresh}
+                    aria-label="סנכרן נתונים מהענן"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink-secondary hover:text-brand"
+                  >
+                    <RefreshCw
+                      className={`h-4 w-4 ${isRefreshing ? "animate-spin text-brand" : ""}`}
+                    />
+                  </button>
+                )}
                 <button
                   id="mobile-expiry-reminders-button"
                   type="button"
@@ -1728,33 +1900,76 @@ export function VaultWorkspace({
 
           {/* Contextual Sub-Filters */}
           {!searchQuery && activeTab === "vouchers" && (
-            <div className="mb-5 flex flex-wrap items-center gap-2">
-              {(
-                [
-                  { id: "all", label: "הכל" },
-                  { id: "gift_card", label: "שוברי מתנה" },
-                  { id: "store_credit", label: "זיכויים" },
-                  { id: "used", label: "נוצלו" },
-                ] as { id: VoucherFilter; label: string }[]
-              ).map((pill) => {
-                const active = voucherFilter === pill.id;
-                return (
+            <>
+              {/* Compact Multi-Currency Active Vouchers Summary Strip */}
+              <div
+                id="vouchers-summary-strip"
+                className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-hairline bg-card px-4 py-3 shadow-2xs"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium text-ink-muted">
+                    יתרה פעילה:
+                  </span>
+                  <span className="text-base font-bold text-brand tabular-nums">
+                    {formatMoney(summary.totalBalanceIls, "ILS")}
+                  </span>
+                  {summary.secondaryCurrencies.map((curr) => (
+                    <span
+                      key={curr}
+                      className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand tabular-nums"
+                    >
+                      + {formatMoney(summary.totalsByCurrency[curr], curr)}
+                    </span>
+                  ))}
+                  <span className="text-xs text-ink-muted tabular-nums">
+                    · {summary.activeVouchersCount} פעילים
+                  </span>
+                </div>
+
+                {summary.expiringVouchersSoon.length > 0 && (
                   <button
-                    key={pill.id}
-                    id={`voucher-filter-${pill.id}`}
                     type="button"
-                    onClick={() => setVoucherFilter(pill.id)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                      active
-                        ? "bg-brand text-white"
-                        : "border border-hairline bg-card text-ink-secondary hover:border-border-strong"
-                    }`}
+                    onClick={() => setIsExpiryOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-1 text-[11px] font-semibold text-warning transition-colors hover:bg-warning hover:text-white"
                   >
-                    {pill.label}
+                    <AlertTriangle className="h-3 w-3 shrink-0" />
+                    <span>
+                      {summary.expiringVouchersSoon.length === 1
+                        ? "שובר 1 פג תוקף בקרוב"
+                        : `${summary.expiringVouchersSoon.length} פגי תוקף בקרוב`}
+                    </span>
                   </button>
-                );
-              })}
-            </div>
+                )}
+              </div>
+
+              <div className="mb-5 flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { id: "all", label: "הכל" },
+                    { id: "gift_card", label: "שוברי מתנה" },
+                    { id: "store_credit", label: "זיכויים" },
+                    { id: "used", label: "נוצלו" },
+                  ] as { id: VoucherFilter; label: string }[]
+                ).map((pill) => {
+                  const active = voucherFilter === pill.id;
+                  return (
+                    <button
+                      key={pill.id}
+                      id={`voucher-filter-${pill.id}`}
+                      type="button"
+                      onClick={() => setVoucherFilter(pill.id)}
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                        active
+                          ? "bg-brand text-white"
+                          : "border border-hairline bg-card text-ink-secondary hover:border-border-strong"
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
           )}
 
           {!searchQuery && activeTab === "documents" && (
@@ -1826,8 +2041,8 @@ export function VaultWorkspace({
             </div>
           )}
 
-          {/* Section Heading */}
-          <div className="mb-3 flex items-center justify-between gap-2">
+          {/* Section Heading & Smart Sort Selector */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-ink-secondary">
                 {searchQuery
@@ -1852,9 +2067,37 @@ export function VaultWorkspace({
                 </span>
               )}
             </div>
-            <span className="shrink-0 text-xs text-ink-muted tabular-nums">
-              {visibleItems.length} פריטים
-            </span>
+
+            <div className="flex shrink-0 items-center gap-2">
+              {(visibleItems.length > 1 || effectiveSortBy !== "newest") && (
+                <label className="relative inline-flex items-center">
+                  <ArrowUpDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-ink-muted" />
+                  <select
+                    id="vault-sort-select"
+                    aria-label="מיון פריטים"
+                    value={effectiveSortBy}
+                    onChange={(e) =>
+                      setSortBy(e.target.value as VaultSortOption)
+                    }
+                    className="h-8 appearance-none rounded-xl border border-hairline bg-card pr-7 pl-3 text-xs font-medium text-ink-secondary transition-colors hover:border-border-strong focus:border-brand focus:outline-none"
+                  >
+                    {VAULT_SORT_OPTIONS.filter(
+                      (opt) =>
+                        !opt.vouchersOnly ||
+                        activeTab !== "documents" ||
+                        Boolean(searchQuery)
+                    ).map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <span className="shrink-0 text-xs text-ink-muted tabular-nums">
+                {visibleItems.length} פריטים
+              </span>
+            </div>
           </div>
 
           {/* Vault Items Grid */}
