@@ -15,6 +15,7 @@ import {
   Minus,
   SlidersHorizontal,
   Sparkles,
+  WifiOff,
   X,
 } from "lucide-react";
 import {
@@ -39,6 +40,7 @@ interface SmartBalancePanelProps {
   item: BalanceVaultItem;
   isUsed: boolean;
   isBusy: boolean;
+  isOffline?: boolean;
   onBusyChange: (busy: boolean) => void;
   onDeductBalance: (
     id: string,
@@ -65,6 +67,7 @@ export function SmartBalancePanel({
   item,
   isUsed,
   isBusy,
+  isOffline = false,
   onBusyChange,
   onDeductBalance,
   onSetBalance,
@@ -358,8 +361,8 @@ export function SmartBalancePanel({
           />
         </div>
 
-        {/* One-Tap Copy Code & Check Online Balance (only when redeemUrl exists) */}
-        {redeemWebsiteUrl && (
+        {/* One-Tap Copy Code & Check Online Balance (only when online & redeemUrl exists) */}
+        {!isOffline && redeemWebsiteUrl && (
           <div className="mt-3.5">
             <button
               id="check-balance-online-button"
@@ -385,12 +388,22 @@ export function SmartBalancePanel({
           </div>
         )}
 
-        {/* 3-Tab Smart Balance Switcher */}
-        <div
-          role="tablist"
-          aria-label="אפשרויות עדכון יתרה"
-          className="mt-4 grid grid-cols-3 gap-1 rounded-xl border border-hairline bg-card p-1"
-        >
+        {isOffline ? (
+          <div className="mt-3.5 flex items-center gap-2 rounded-xl border border-warning/25 bg-warning-soft/70 px-3 py-2 text-xs text-warning">
+            <WifiOff className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              מצב לא מקוון — ניתן להציג ברקוד וקודים לקופאי. עדכון יתרה יתאפשר
+              כשיחזור החיבור.
+            </span>
+          </div>
+        ) : (
+          <>
+            {/* 3-Tab Smart Balance Switcher */}
+            <div
+              role="tablist"
+              aria-label="אפשרויות עדכון יתרה"
+              className="mt-4 grid grid-cols-3 gap-1 rounded-xl border border-hairline bg-card p-1"
+            >
           <button
             id="balance-tab-deduct"
             type="button"
@@ -683,6 +696,8 @@ export function SmartBalancePanel({
               </div>
             )}
           </form>
+        )}
+          </>
         )}
       </div>
 

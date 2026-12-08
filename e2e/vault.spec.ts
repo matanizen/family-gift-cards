@@ -877,4 +877,133 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await expect(page.locator("#doc-filter-זמני")).toHaveCount(0);
     await expect(page.getByText("ביטוח דירה ותכולה")).toBeVisible();
   });
+
+  test("Phase 4A Offline Checkout Mode: Service Worker shell, IndexedDB snapshot across offline reload, offline Cashier Barcode/QR, and read-only write guards", async ({
+    page,
+    context,
+  }) => {
+    await openVault(page);
+
+    // 1. Add a fresh voucher while online so IndexedDB persists mutated state
+    await page.locator("#desktop-add-button").click();
+    await page.locator("#input-title").fill("שובר אופליין קניון");
+    await page.locator("#input-merchant").fill("Rami Levy");
+    await page.locator("#input-amount").fill("350");
+    await page.locator("#input-code").fill("OFF-9988-7766");
+    await page.locator("#input-pin").fill("4321");
+    await page.locator("#submit-add-item").click();
+    await expect(page.getByText("שובר אופליין קניון")).toBeVisible();
+
+    // 2. Wait deterministically for SW app-shell + checkout modal chunk preloads + IndexedDB snapshot
+    await expect(
+      page.locator('#vault-workspace[data-offline-ready="true"]')
+    ).toBeVisible({ timeout: 15_000 });
+
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(async () => {
+            if (!("serviceWorker" in navigator) || !("caches" in window)) {
+              return false;
+            }
+            const reg = await navigator.serviceWorker.ready;
+            if (!reg.active || !navigator.serviceWorker.controller) {
+              return false;
+            }
+            const pagesCache = await caches.open("family-vault-pages-v1");
+            const hasShell = Boolean(await pagesCache.match("/"));
+            if (!hasShell) return false;
+
+            const staticCache = await caches.open("family-vault-static-v1");
+            const staticKeys = await staticCache.keys();
+            if (staticKeys.length < 3) return false;
+
+            const hasSnapshot = await new Promise<boolean>((resolve) => {
+              const req = indexedDB.open("family-vault-offline", 1);
+              req.onerror = () => resolve(false);
+              req.onsuccess = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains("snapshots")) {
+                  db.close();
+                  resolve(false);
+                  return;
+                }
+                const tx = db.transaction("snapshots", "readonly");
+                const getReq = tx.objectStore("snapshots").get("vault");
+                getReq.onsuccess = () => {
+                  const snap = getReq.result as
+                    | { items?: Array<{ title?: string }> }
+                    | undefined;
+                  db.close();
+                  resolve(
+                    Boolean(
+                      snap?.items?.some((i) => i.title === "שובר אופליין קניון")
+                    )
+                  );
+                };
+                getReq.onerror = () => {
+                  db.close();
+                  resolve(false);
+                };
+              };
+            });
+            return hasSnapshot;
+          }),
+        { timeout: 15_000 }
+      )
+      .toBe(true);
+
+    // 3. Drop network completely -> verify immediate offline banner
+    await context.setOffline(true);
+    await expect(page.locator("#offline-mode-banner")).toBeVisible();
+
+    // 4. Cold-reload the entire PWA while 100% OFFLINE!
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(
+      page.locator('#vault-workspace[data-hydrated="true"]')
+    ).toBeVisible();
+    await expect(page.locator("#offline-mode-banner")).toBeVisible();
+
+    // Newly added item is restored from IndexedDB snapshot even with 0 bars!
+    await expect(page.getByText("שובר אופליין קניון")).toBeVisible();
+
+    // 5. Open ItemDetailSheet & Cashier Mode offline -> Barcode, QR & PIN work!
+    await page.getByText("שובר אופליין קניון").click();
+    await expect(page.locator("#edit-item-button")).toBeDisabled();
+    await expect(page.locator("#toggle-used-button")).toBeDisabled();
+    await expect(page.locator("#delete-item-button")).toBeDisabled();
+    await expect(page.locator("#checkout-code-card")).toBeVisible();
+
+    await page.locator("#open-cashier-mode-button").click();
+    const cashierModal = page.locator("#cashier-code-modal");
+    await expect(cashierModal).toBeVisible();
+    await expect(page.locator("#cashier-active-code")).toHaveText(
+      "OFF-9988-7766"
+    );
+    await expect(page.locator("#cashier-pin-box")).toContainText("4321");
+    await expect(
+      cashierModal.locator('svg[role="img"][aria-label*="ברקוד"] path').first()
+    ).toBeVisible();
+
+    // Switch to QR mode offline -> renders crisp vector QR
+    await page.locator("#cashier-mode-qr").click();
+    await expect(
+      cashierModal.locator('svg[role="img"][aria-label*="QR"] path').first()
+    ).toBeVisible();
+
+    await page.locator("#close-cashier-modal").click();
+    await page.locator("#close-detail-sheet").click();
+
+    // 6. Write button is guarded cleanly offline with Hebrew toast
+    await page.locator("#desktop-add-button").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByText(/אין חיבור לאינטרנט/)).toBeVisible();
+
+    // 7. Restore connectivity -> offline banner clears and adding works again
+    await context.setOffline(false);
+    await expect(page.locator("#offline-mode-banner")).toHaveCount(0);
+    await page.locator("#desktop-add-button").click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+  });
 });
