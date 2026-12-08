@@ -22,6 +22,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Smartphone,
   Tag,
   Users,
   WifiOff,
@@ -134,6 +135,13 @@ const FamilyMembersModal = dynamic(
       import("@/components/FamilyMembersModal").then(
         (m) => m.FamilyMembersModal
       )
+    ),
+  { ssr: false, loading: ModalLoadingBackdrop }
+);
+const IosShortcutModal = dynamic(
+  () =>
+    retryDynamicImport(() =>
+      import("@/components/IosShortcutModal").then((m) => m.IosShortcutModal)
     ),
   { ssr: false, loading: ModalLoadingBackdrop }
 );
@@ -385,6 +393,7 @@ export function VaultWorkspace({
   const [editingItem, setEditingItem] = useState<VaultItem | null>(null);
   const [isExpiryOpen, setIsExpiryOpen] = useState(false);
   const [isMembersOpen, setIsMembersOpen] = useState(false);
+  const [isShortcutOpen, setIsShortcutOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -1626,6 +1635,16 @@ export function VaultWorkspace({
               )}
             </button>
 
+            <button
+              id="desktop-shortcut-button"
+              type="button"
+              onClick={() => setIsShortcutOpen(true)}
+              className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+            >
+              <Smartphone className="h-4.5 w-4.5" />
+              <span>שיתוף מהאייפון</span>
+            </button>
+
             {isLiveMode && isAdmin && (
               <button
                 id="desktop-family-members-button"
@@ -2261,11 +2280,22 @@ export function VaultWorkspace({
           editingItem={editingItem}
           createdByName={currentMember?.displayName ?? "מתן"}
           isLiveMode={isLiveMode}
+          existingItems={items}
           existingTags={allTags}
           existingDocumentCategories={allDocumentCategories}
           onClose={() => {
             setIsAddOpen(false);
             setEditingItem(null);
+          }}
+          onOpenExistingItem={(itemId) => {
+            setIsAddOpen(false);
+            setEditingItem(null);
+            setSelectedItemId(itemId);
+          }}
+          onOpenShortcutSetup={() => {
+            setIsAddOpen(false);
+            setEditingItem(null);
+            setIsShortcutOpen(true);
           }}
           onSave={handleSaveItem}
         />
@@ -2289,6 +2319,14 @@ export function VaultWorkspace({
           members={familyMembers}
           onClose={() => setIsMembersOpen(false)}
           onMembersChange={setFamilyMembers}
+          onNotify={showToast}
+        />
+      )}
+
+      {isShortcutOpen && (
+        <IosShortcutModal
+          isLiveMode={isLiveMode}
+          onClose={() => setIsShortcutOpen(false)}
           onNotify={showToast}
         />
       )}

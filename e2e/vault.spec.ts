@@ -1069,4 +1069,52 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     );
     await expect(page.locator("#balance-history-list")).toContainText("· מתן");
   });
+
+  test("Phase 4C Duplicate Voucher Guard, self-edit exclusion, iOS Shortcut modal, and /api/intake 401 protection", async ({
+    page,
+    request,
+  }) => {
+    await openVault(page);
+
+    // 1. Typing an existing voucher code without dashes triggers separator-insensitive duplicate warning
+    await page.locator("#desktop-add-button").click();
+    await page.locator("#input-code").fill("bm482991047721");
+
+    const dupBanner = page.locator("#duplicate-warning-banner");
+    await expect(dupBanner).toBeVisible();
+    await expect(dupBanner).toContainText("קוד שובר זהה");
+    await expect(dupBanner).toContainText("BUYME ALL");
+
+    // 2. Clicking "פתח פריט קיים" jumps straight to the existing BUYME ItemDetailSheet
+    await page.locator("#open-duplicate-item-button").click();
+    await expect(page.locator("#detail-sheet-title")).toContainText("BUYME ALL");
+
+    // 3. Editing that same item must NOT flag itself as a duplicate
+    await page.locator("#edit-item-button").click();
+    await expect(page.locator("#input-code")).toHaveValue("BM-4829-9104-7721");
+    await expect(page.locator("#duplicate-warning-banner")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.locator("#close-detail-sheet").click();
+
+    // 4. Open iOS Share-to-Vault Shortcut modal from AddItemModal footer & desktop nav
+    await page.locator("#desktop-add-button").click();
+    await page.locator("#open-ios-shortcut-guide").click();
+    const shortcutModal = page.locator("#ios-shortcut-modal");
+    await expect(shortcutModal).toBeVisible();
+    await expect(shortcutModal).toContainText("/api/intake");
+    await expect(shortcutModal).toContainText("Show in Share Sheet");
+    await page.keyboard.press("Escape");
+    await expect(shortcutModal).toHaveCount(0);
+
+    await page.locator("#desktop-shortcut-button").click();
+    await expect(shortcutModal).toBeVisible();
+    await page.locator("#close-ios-shortcut-modal").click();
+    await expect(shortcutModal).toHaveCount(0);
+
+    // 5. /api/intake rejects unauthenticated requests with 401
+    const unauthRes = await request.post("/api/intake", {
+      data: { text: "שובר BUYME 200 ש״ח" },
+    });
+    expect(unauthRes.status()).toBe(401);
+  });
 });
