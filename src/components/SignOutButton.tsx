@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, LogOut } from "lucide-react";
+import { clearOfflineVaultCache } from "@/lib/offline-cache";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 interface SignOutButtonProps {
@@ -36,6 +37,7 @@ export function SignOutButton({
         setSigningOut(false);
         return;
       }
+      await clearOfflineVaultCache();
       router.push("/login");
       router.refresh();
     } catch (err) {

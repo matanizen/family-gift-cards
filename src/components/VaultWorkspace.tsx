@@ -10,6 +10,7 @@ import {
 } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Bell,
@@ -21,6 +22,7 @@ import {
   ShieldCheck,
   Tag,
   Users,
+  WifiOff,
   X,
 } from "lucide-react";
 import {
@@ -41,6 +43,12 @@ import {
   uploadFilesDirectToSupabase,
   validateClientFiles,
 } from "@/lib/direct-upload";
+import {
+  formatSyncClockTime,
+  loadOfflineVaultSnapshot,
+  saveOfflineVaultSnapshot,
+  useOnlineStatus,
+} from "@/lib/offline-cache";
 import {
   DOCUMENT_CATEGORIES,
   appendBalanceHistory,
@@ -77,6 +85,16 @@ async function retryDynamicImport<T>(loader: () => Promise<T>): Promise<T> {
   }
 }
 
+const loadItemDetailSheet = () =>
+  retryDynamicImport(() =>
+    import("@/components/ItemDetailSheet").then((m) => m.ItemDetailSheet)
+  );
+
+const loadCashierCodeModal = () =>
+  retryDynamicImport(() =>
+    import("@/components/CashierCodeModal").then((m) => m.CashierCodeModal)
+  );
+
 // Lazy-load heavy modals on demand so initial mobile PWA load stays ultra-fast
 const AddItemModal = dynamic(
   () =>
@@ -85,20 +103,14 @@ const AddItemModal = dynamic(
     ),
   { ssr: false, loading: ModalLoadingBackdrop }
 );
-const ItemDetailSheet = dynamic(
-  () =>
-    retryDynamicImport(() =>
-      import("@/components/ItemDetailSheet").then((m) => m.ItemDetailSheet)
-    ),
-  { ssr: false, loading: ModalLoadingBackdrop }
-);
-const CashierCodeModal = dynamic(
-  () =>
-    retryDynamicImport(() =>
-      import("@/components/CashierCodeModal").then((m) => m.CashierCodeModal)
-    ),
-  { ssr: false, loading: ModalLoadingBackdrop }
-);
+const ItemDetailSheet = dynamic(loadItemDetailSheet, {
+  ssr: false,
+  loading: ModalLoadingBackdrop,
+});
+const CashierCodeModal = dynamic(loadCashierCodeModal, {
+  ssr: false,
+  loading: ModalLoadingBackdrop,
+});
 const ExpiryRemindersModal = dynamic(
   () =>
     retryDynamicImport(() =>
@@ -165,9 +177,16 @@ export function VaultWorkspace({
   currentMember = null,
   initialFamilyMembers = [],
 }: VaultWorkspaceProps) {
+  const router = useRouter();
+  const isOnline = useOnlineStatus();
+  const isOffline = !isOnline;
+  const ownerKey = isLiveMode && currentMember?.email ? currentMember.email : "demo";
+
   const [items, setItems] = useState<VaultItem[]>(initialItems);
   const [familyMembers, setFamilyMembers] =
     useState<FamilyMember[]>(initialFamilyMembers);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [offlineReady, setOfflineReady] = useState(false);
 
   // Sync local state if the server sends refreshed props (e.g. via router.refresh())
   const prevInitialItemsRef = useRef(initialItems);
@@ -185,6 +204,154 @@ export function VaultWorkspace({
       setFamilyMembers(initialFamilyMembers);
     }
   }, [initialFamilyMembers]);
+
+  // Register Service Worker for every user (enables Offline Checkout Mode even
+  // without Web Push) and warm checkout-critical chunks during idle time.
+  useEffect(() => {
+    if (!isOnline || typeof window === "undefined") return;
+    let cancelled = false;
+
+    const collectStaticAssets = (): string[] => {
+      const urls = new Set<string>();
+      document
+        .querySelectorAll<HTMLScriptElement | HTMLLinkElement>(
+          'script[src], link[rel="stylesheet"][href]'
+        )
+        .forEach((el) => {
+          const raw =
+            el instanceof HTMLScriptElement ? el.src : el.href;
+          if (raw && raw.includes("/_next/static/")) {
+            urls.add(raw);
+          }
+        });
+      return Array.from(urls);
+    };
+
+    const postWarmShell = (worker: ServiceWorker | null, assetUrls: string[]) =>
+      new Promise<void>((resolve) => {
+        if (!worker) {
+          resolve();
+          return;
+        }
+        const channel = new MessageChannel();
+        const timeout = window.setTimeout(resolve, 4000);
+        channel.port1.onmessage = () => {
+          window.clearTimeout(timeout);
+          resolve();
+        };
+        worker.postMessage(
+          { type: "WARM_APP_SHELL", assetUrls },
+          [channel.port2]
+        );
+      });
+
+    const warmServiceWorker = async () => {
+      if (!("serviceWorker" in navigator)) return;
+      try {
+        await navigator.serviceWorker.register("/sw.js", {
+          scope: "/",
+          updateViaCache: "none",
+        });
+        const reg = await navigator.serviceWorker.ready;
+        if (cancelled) return;
+
+        // Wait briefly for clients.claim() so subsequent dynamic chunk imports
+        // flow directly through the SW fetch handler and land in STATIC_CACHE.
+        if (!navigator.serviceWorker.controller) {
+          await new Promise<void>((resolve) => {
+            const onChange = () => {
+              navigator.serviceWorker.removeEventListener(
+                "controllerchange",
+                onChange
+              );
+              resolve();
+            };
+            navigator.serviceWorker.addEventListener(
+              "controllerchange",
+              onChange
+            );
+            window.setTimeout(() => {
+              navigator.serviceWorker.removeEventListener(
+                "controllerchange",
+                onChange
+              );
+              resolve();
+            }, 2000);
+          });
+        }
+        if (cancelled) return;
+
+        // Preload checkout-critical chunks using the exact next/dynamic loaders
+        // so Cashier Barcode/QR works offline even if never opened online.
+        await Promise.allSettled([
+          loadCashierCodeModal(),
+          loadItemDetailSheet(),
+        ]);
+        if (cancelled) return;
+
+        await postWarmShell(reg.active, collectStaticAssets());
+        if (!cancelled) {
+          setOfflineReady(true);
+        }
+      } catch {
+        // Best-effort offline preparation
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      void warmServiceWorker();
+    }, 150);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isOnline]);
+
+  // Persist sanitized vault items to IndexedDB whenever genuinely online so
+  // offline reloads always recover the latest codes, PINs, and balances.
+  useEffect(() => {
+    if (!isOnline || (typeof navigator !== "undefined" && !navigator.onLine)) {
+      return;
+    }
+    let cancelled = false;
+    void saveOfflineVaultSnapshot(ownerKey, items).then((savedAt) => {
+      if (!cancelled && savedAt) {
+        setLastSyncedAt(savedAt);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOnline, ownerKey, items]);
+
+  // When offline (e.g. cold-opening cached PWA shell in a zero-signal mall),
+  // hydrate items from the latest IndexedDB snapshot instead of stale HTML.
+  const wasOfflineRef = useRef(false);
+  useEffect(() => {
+    const actuallyOffline =
+      isOffline || (typeof navigator !== "undefined" && !navigator.onLine);
+    if (actuallyOffline) {
+      wasOfflineRef.current = true;
+      let cancelled = false;
+      void loadOfflineVaultSnapshot(ownerKey).then((snapshot) => {
+        if (!cancelled && snapshot) {
+          setItems(snapshot.items);
+          setLastSyncedAt(snapshot.savedAt);
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (wasOfflineRef.current) {
+      wasOfflineRef.current = false;
+      if (isLiveMode) {
+        router.refresh();
+      }
+    }
+  }, [isOffline, isLiveMode, ownerKey, router]);
 
   // React 19 + Next.js 16 pattern: return null during static prerender, then
   // seamlessly read the user's real local calendar date on the client.
@@ -1233,6 +1400,7 @@ export function VaultWorkspace({
     <div
       id="vault-workspace"
       data-hydrated={todayIso ? "true" : undefined}
+      data-offline-ready={offlineReady ? "true" : undefined}
       className="min-h-dvh bg-canvas text-ink lg:flex"
     >
       {/* Desktop Right-Side Navigation Rail (RTL) */}
@@ -1259,7 +1427,15 @@ export function VaultWorkspace({
           <button
             id="desktop-add-button"
             type="button"
-            onClick={() => setIsAddOpen(true)}
+            onClick={() => {
+              if (isOffline) {
+                showToast(
+                  "אין חיבור לאינטרנט — צפייה וברקודים לקופה זמינים, הוספה תתאפשר כשיחזור החיבור"
+                );
+                return;
+              }
+              setIsAddOpen(true);
+            }}
             className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover"
           >
             <Plus className="h-4 w-4" />
@@ -1309,7 +1485,13 @@ export function VaultWorkspace({
               <button
                 id="desktop-family-members-button"
                 type="button"
-                onClick={() => setIsMembersOpen(true)}
+                onClick={() => {
+                  if (isOffline) {
+                    showToast("ניהול חברי משפחה זמין רק עם חיבור לאינטרנט");
+                    return;
+                  }
+                  setIsMembersOpen(true);
+                }}
                 className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
               >
                 <Users className="h-4.5 w-4.5" />
@@ -1403,7 +1585,13 @@ export function VaultWorkspace({
                   <button
                     id="mobile-family-members-button"
                     type="button"
-                    onClick={() => setIsMembersOpen(true)}
+                    onClick={() => {
+                      if (isOffline) {
+                        showToast("ניהול חברי משפחה זמין רק עם חיבור לאינטרנט");
+                        return;
+                      }
+                      setIsMembersOpen(true);
+                    }}
                     aria-label="ניהול חברי משפחה"
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-card text-ink-secondary hover:text-brand"
                   >
@@ -1443,6 +1631,29 @@ export function VaultWorkspace({
 
         {/* Scrollable Workspace Content */}
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-28 pt-5 lg:px-8 lg:pb-12 lg:pt-7">
+          {isOffline && (
+            <div
+              id="offline-mode-banner"
+              role="status"
+              className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3 text-xs text-warning"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <WifiOff className="h-4 w-4 shrink-0" />
+                <div className="min-w-0">
+                  <span className="font-semibold">
+                    מצב לא מקוון — מציג נתונים שמורים מהמכשיר
+                  </span>
+                  <span className="block text-[11px] opacity-90">
+                    ברקודים, QR וקודים זמינים לקופה כרגיל
+                    {formatSyncClockTime(lastSyncedAt)
+                      ? ` · סונכרן בשעה ${formatSyncClockTime(lastSyncedAt)}`
+                      : ""}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Wallet Summary Hero (Home Tab) */}
           {activeTab === "home" && !searchQuery && (
             <section
@@ -1739,7 +1950,15 @@ export function VaultWorkspace({
           <button
             id="mobile-add-button"
             type="button"
-            onClick={() => setIsAddOpen(true)}
+            onClick={() => {
+              if (isOffline) {
+                showToast(
+                  "אין חיבור לאינטרנט — צפייה וברקודים לקופה זמינים, הוספה תתאפשר כשיחזור החיבור"
+                );
+                return;
+              }
+              setIsAddOpen(true);
+            }}
             aria-label="הוספה חדשה"
             className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand text-white shadow-md transition-transform active:scale-95"
           >
@@ -1755,9 +1974,16 @@ export function VaultWorkspace({
           item={selectedItem}
           todayIso={todayIso}
           isLiveMode={isLiveMode}
+          isOffline={isOffline}
           copiedItemId={copiedId}
           onClose={() => setSelectedItemId(null)}
-          onEdit={(item) => setEditingItem(item)}
+          onEdit={(item) => {
+            if (isOffline) {
+              showToast("עריכה זמינה רק עם חיבור לאינטרנט");
+              return;
+            }
+            setEditingItem(item);
+          }}
           onCopyCode={handleCopyCode}
           onDeductBalance={handleDeductBalance}
           onSetBalance={handleSetBalance}

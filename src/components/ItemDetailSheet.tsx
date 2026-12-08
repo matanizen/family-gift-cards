@@ -58,6 +58,7 @@ interface ItemDetailSheetProps {
   item: VaultItem;
   todayIso: string | null;
   isLiveMode: boolean;
+  isOffline?: boolean;
   copiedItemId: string | null;
   onClose: () => void;
   onEdit: (item: VaultItem) => void;
@@ -90,6 +91,7 @@ export function ItemDetailSheet({
   item,
   todayIso,
   isLiveMode,
+  isOffline = false,
   copiedItemId,
   onClose,
   onEdit,
@@ -144,9 +146,12 @@ export function ItemDetailSheet({
     codeFormat === "barcode" && cardCodeSupportsBarcode ? "barcode" : "qr";
 
   const hasPrivateAttachments =
-    isLiveMode && item.attachments.some((att) => Boolean(att.storagePath));
+    isLiveMode &&
+    !isOffline &&
+    item.attachments.some((att) => Boolean(att.storagePath));
   const needsSigning =
     isLiveMode &&
+    !isOffline &&
     item.attachments.some(
       (att) => att.storagePath && !att.previewUrl && !signedUrls[att.id]
     );
@@ -371,7 +376,8 @@ export function ItemDetailSheet({
                 <button
                   id="edit-item-button"
                   type="button"
-                  disabled={isBusy}
+                  disabled={isBusy || isOffline}
+                  title={isOffline ? "עריכה זמינה רק עם חיבור לאינטרנט" : undefined}
                   onClick={() => onEdit(item)}
                   aria-label="ערוך פריט"
                   className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-soft px-3 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
@@ -402,6 +408,7 @@ export function ItemDetailSheet({
                 item={item}
                 isUsed={isUsed}
                 isBusy={isBusy}
+                isOffline={isOffline}
                 onBusyChange={setBalanceBusy}
                 onDeductBalance={onDeductBalance}
                 onSetBalance={onSetBalance}
@@ -759,7 +766,8 @@ export function ItemDetailSheet({
                 <button
                   id="quick-attach-button"
                   type="button"
-                  disabled={uploadingFiles}
+                  disabled={uploadingFiles || isOffline}
+                  title={isOffline ? "הוספת קבצים זמינה רק עם חיבור לאינטרנט" : undefined}
                   onClick={() => quickFileInputRef.current?.click()}
                   className="inline-flex items-center gap-1 rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
                 >
@@ -777,6 +785,16 @@ export function ItemDetailSheet({
                   טוען קישור מאובטח...
                 </p>
               )}
+
+              {isOffline &&
+                item.attachments.some(
+                  (att) => !signedUrls[att.id] && !att.previewUrl
+                ) && (
+                  <p className="mb-2 text-[11px] text-ink-muted">
+                    קבצים השמורים בענן ייטענו כשיחזור החיבור — קודים וברקודים
+                    זמינים כרגיל.
+                  </p>
+                )}
 
               {item.attachments.length > 0 ? (
                 <ul className="space-y-2.5">
@@ -844,7 +862,12 @@ export function ItemDetailSheet({
                             )}
                             <button
                               type="button"
-                              disabled={isRemoving}
+                              disabled={isRemoving || isOffline}
+                              title={
+                                isOffline
+                                  ? "מחיקת קבצים זמינה רק עם חיבור לאינטרנט"
+                                  : undefined
+                              }
                               onClick={() =>
                                 handleDeleteAttachmentClick(att.id)
                               }
@@ -891,7 +914,7 @@ export function ItemDetailSheet({
                     <button
                       id="confirm-delete-button"
                       type="button"
-                      disabled={isDeleting}
+                      disabled={isDeleting || isOffline}
                       onClick={handleConfirmDelete}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-danger px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
                     >
@@ -908,7 +931,12 @@ export function ItemDetailSheet({
                     <button
                       id="toggle-used-button"
                       type="button"
-                      disabled={isBusy}
+                      disabled={isBusy || isOffline}
+                      title={
+                        isOffline
+                          ? "עדכון סטטוס זמין רק עם חיבור לאינטרנט"
+                          : undefined
+                      }
                       onClick={handleToggleUsedClick}
                       className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-60 ${
                         isUsed
@@ -934,7 +962,10 @@ export function ItemDetailSheet({
                   <button
                     id="delete-item-button"
                     type="button"
-                    disabled={isBusy}
+                    disabled={isBusy || isOffline}
+                    title={
+                      isOffline ? "מחיקה זמינה רק עם חיבור לאינטרנט" : undefined
+                    }
                     onClick={() => setConfirmDelete(true)}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm font-medium text-danger transition-colors hover:bg-danger hover:text-white disabled:opacity-60"
                   >

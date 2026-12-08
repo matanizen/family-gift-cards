@@ -1,11 +1,180 @@
-/* Family Vault PWA — Service Worker for Native Web Push Notifications */
+/* Family Vault PWA — Service Worker (Offline Checkout Cache + Native Web Push) */
 
-self.addEventListener("install", () => {
-  self.skipWaiting();
+const STATIC_CACHE = "family-vault-static-v1";
+const PAGES_CACHE = "family-vault-pages-v1";
+const ACTIVE_CACHES = new Set([STATIC_CACHE, PAGES_CACHE]);
+
+const PRECACHE_ASSETS = [
+  "/manifest.webmanifest",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/apple-touch-icon.png",
+];
+
+function isCacheableStaticPath(pathname) {
+  return (
+    pathname.startsWith("/_next/static/") ||
+    pathname.startsWith("/icons/") ||
+    pathname === "/apple-touch-icon.png" ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/favicon.ico"
+  );
+}
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(STATIC_CACHE)
+      .then((cache) =>
+        Promise.allSettled(PRECACHE_ASSETS.map((url) => cache.add(url)))
+      )
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => !ACTIVE_CACHES.has(key))
+            .map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+
+  // Never intercept Next.js Server Actions or RSC flight payloads
+  if (request.headers.has("Next-Action") || request.headers.has("RSC")) {
+    return;
+  }
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Never cache API, OAuth callback, login, or unauthorized routes
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/auth/") ||
+    url.pathname === "/login" ||
+    url.pathname === "/unauthorized"
+  ) {
+    return;
+  }
+
+  // 1. Immutable static assets & PWA icons: Cache-First
+  if (isCacheableStaticPath(url.pathname)) {
+    event.respondWith(
+      caches.open(STATIC_CACHE).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+
+        const response = await fetch(request);
+        if (response.ok && response.type === "basic") {
+          cache.put(request, response.clone()).catch(() => {});
+        }
+        return response;
+      })
+    );
+    return;
+  }
+
+  // 2. Main Vault navigation shell ("/"): Network-First with Offline Cache Fallback
+  if (request.mode === "navigate" && url.pathname === "/") {
+    event.respondWith(
+      caches.open(PAGES_CACHE).then(async (cache) => {
+        try {
+          const networkResponse = await fetch(request);
+          // Only cache authenticated/valid "/" HTML (never cache redirects to /login)
+          if (
+            networkResponse.ok &&
+            networkResponse.type === "basic" &&
+            !networkResponse.redirected
+          ) {
+            cache.put("/", networkResponse.clone()).catch(() => {});
+          }
+          return networkResponse;
+        } catch {
+          const cachedPage = await cache.match("/");
+          if (cachedPage) return cachedPage;
+          return new Response(
+            "<!doctype html><html lang='he' dir='rtl'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>הכספת המשפחתית — אופליין</title><body style='font-family:system-ui,-apple-system,sans-serif;background:#F7F6F2;color:#111;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px;text-align:center'><div><h1 style='font-size:20px;margin:0 0 8px'>אין חיבור לאינטרנט</h1><p style='font-size:14px;color:#555;margin:0'>פתח את הכספת פעם אחת כשיש קליטה כדי לשמור את השוברים לגישה לא מקוונת.</p></div></body></html>",
+            {
+              status: 503,
+              headers: { "Content-Type": "text/html; charset=utf-8" },
+            }
+          );
+        }
+      })
+    );
+  }
+});
+
+self.addEventListener("message", (event) => {
+  const data = event.data;
+  if (!data || typeof data !== "object") return;
+
+  if (data.type === "CLEAR_OFFLINE_CACHE") {
+    event.waitUntil(caches.delete(PAGES_CACHE));
+    return;
+  }
+
+  if (data.type === "WARM_APP_SHELL") {
+    const assetUrls = Array.isArray(data.assetUrls) ? data.assetUrls : [];
+    event.waitUntil(
+      (async () => {
+        try {
+          const staticCache = await caches.open(STATIC_CACHE);
+          const safeAssets = assetUrls.filter((rawUrl) => {
+            if (typeof rawUrl !== "string") return false;
+            try {
+              const parsed = new URL(rawUrl, self.location.origin);
+              return (
+                parsed.origin === self.location.origin &&
+                isCacheableStaticPath(parsed.pathname)
+              );
+            } catch {
+              return false;
+            }
+          });
+
+          await Promise.allSettled(
+            safeAssets.map(async (assetUrl) => {
+              const existing = await staticCache.match(assetUrl);
+              if (existing) return;
+              const res = await fetch(assetUrl, { credentials: "same-origin" });
+              if (res.ok && res.type === "basic") {
+                await staticCache.put(assetUrl, res);
+              }
+            })
+          );
+
+          // Also ensure "/" shell is cached for the very first offline launch
+          const pagesCache = await caches.open(PAGES_CACHE);
+          const existingShell = await pagesCache.match("/");
+          if (!existingShell) {
+            const shellRes = await fetch("/", { credentials: "same-origin" });
+            if (shellRes.ok && shellRes.type === "basic" && !shellRes.redirected) {
+              await pagesCache.put("/", shellRes);
+            }
+          }
+        } catch {
+          // Best-effort background warming
+        } finally {
+          if (event.ports && event.ports[0]) {
+            event.ports[0].postMessage({ ok: true });
+          }
+        }
+      })()
+    );
+  }
 });
 
 self.addEventListener("push", (event) => {

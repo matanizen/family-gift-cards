@@ -21,13 +21,15 @@ export default function GlobalError({
   reset: () => void;
 }) {
   const isChunkError = isDynamicChunkError(error);
+  const isOfflineChunkError =
+    isChunkError && typeof navigator !== "undefined" && !navigator.onLine;
 
   useEffect(() => {
     console.error("[VaultErrorBoundary]", error);
   }, [error]);
 
   const handleRetry = () => {
-    if (isChunkError) {
+    if (isChunkError && !isOfflineChunkError) {
       window.location.reload();
       return;
     }
@@ -41,14 +43,18 @@ export default function GlobalError({
           <AlertTriangle className="h-7 w-7" />
         </div>
         <h1 className="mt-5 text-xl font-bold text-ink">
-          {isChunkError
-            ? "עודכנה גרסה חדשה של הכספת"
-            : "אירעה שגיאה בטעינת הכספת"}
+          {isOfflineChunkError
+            ? "מסך זה זמין רק עם חיבור לאינטרנט"
+            : isChunkError
+              ? "עודכנה גרסה חדשה של הכספת"
+              : "אירעה שגיאה בטעינת הכספת"}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
-          {isChunkError
-            ? "האפליקציה עודכנה ברקע. לחיצה על הכפתור תרענן את המסך בצורה בטוחה — כל המידע שלך שמור."
-            : "ייתכן שיש בעיית תקשורת זמנית מול מסד הנתונים. המידע שלך שמור ובטוח — נסה לטעון שוב."}
+          {isOfflineChunkError
+            ? "אין כרגע קליטה. ניתן לחזור לכספת ולהציג ברקודים וקודים לקופה כרגיל."
+            : isChunkError
+              ? "האפליקציה עודכנה ברקע. לחיצה על הכפתור תרענן את המסך בצורה בטוחה — כל המידע שלך שמור."
+              : "ייתכן שיש בעיית תקשורת זמנית מול מסד הנתונים. המידע שלך שמור ובטוח — נסה לטעון שוב."}
         </p>
         <button
           type="button"
@@ -56,7 +62,11 @@ export default function GlobalError({
           className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
         >
           <RotateCcw className="h-4 w-4" />
-          {isChunkError ? "רענן לגרסה החדשה" : "נסה שוב"}
+          {isOfflineChunkError
+            ? "חזור לכספת"
+            : isChunkError
+              ? "רענן לגרסה החדשה"
+              : "נסה שוב"}
         </button>
       </section>
     </main>
