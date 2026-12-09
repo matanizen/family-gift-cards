@@ -1,6 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse, after, type NextRequest } from "next/server";
+import {
+  encryptSecretString,
+  encryptVaultMetadataSecrets,
+} from "@/lib/crypto/envelope";
+import { resolveHouseholdDek } from "@/lib/crypto/household-dek";
 import { findPotentialDuplicate } from "@/lib/duplicate-check";
 import {
   ALLOWED_SCAN_MIME_TYPES,
@@ -81,11 +86,12 @@ function intakeError(message: string, status: number) {
 }
 
 /**
- * Authenticated 1-Tap iOS Share-to-Vault Intake Endpoint.
+ * Authenticated 1-Tap iOS Share-to-Vault Intake Endpoint (Multi-Household).
  * Accepts an image, PDF, or WhatsApp/SMS text (multipart/form-data or JSON),
- * extracts structured fields with Gemini Flash, guards against duplicates,
- * saves directly into the family vault, and returns a concise Hebrew `message`
- * on BOTH success and error suitable for Apple Shortcuts' "Show Notification".
+ * extracts structured fields with Gemini Flash, guards against duplicates strictly
+ * within the token's household, encrypts sensitive fields via Option 1 Envelope
+ * Encryption, saves directly into the household's vault, and returns a concise
+ * Hebrew `message` on BOTH success and error suitable for Apple Shortcuts.
  */
 export async function POST(request: NextRequest) {
   const rawToken = extractRawToken(request);
@@ -119,30 +125,47 @@ export async function POST(request: NextRequest) {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  // Verify token hash AND confirm member is still active in family_members
+  // Verify token hash AND confirm member is still active in that household
   const { data: tokenRow, error: tokenErr } = await supabase
     .from("family_intake_tokens")
-    .select("id, member_email")
+    .select("id, household_id, member_email")
     .eq("token_hash", tokenHash)
     .maybeSingle();
 
-  if (tokenErr || !tokenRow) {
+  if (tokenErr || !tokenRow || !tokenRow.household_id) {
     return intakeError("טוקן האימות אינו תקין או שבוטל.", 401);
   }
 
+  const householdId = tokenRow.household_id as string;
   const memberEmail = (tokenRow.member_email as string).toLowerCase();
-  const { data: memberRow, error: memberErr } = await supabase
-    .from("family_members")
-    .select("email, display_name")
-    .eq("email", memberEmail)
-    .maybeSingle();
 
-  if (memberErr || !memberRow) {
+  const [memberRes, householdRes] = await Promise.all([
+    supabase
+      .from("family_members")
+      .select("email, display_name")
+      .eq("household_id", householdId)
+      .eq("email", memberEmail)
+      .maybeSingle(),
+    supabase
+      .from("households")
+      .select("id, wrapped_dek, encryption_mode")
+      .eq("id", householdId)
+      .maybeSingle(),
+  ]);
+
+  if (memberRes.error || !memberRes.data || householdRes.error || !householdRes.data) {
     return intakeError("החשבון אינו משויך עוד לכספת המשפחתית.", 403);
   }
 
   const memberDisplayName =
-    (memberRow.display_name as string)?.trim() || "משפחה";
+    (memberRes.data.display_name as string)?.trim() || "משפחה";
+
+  const dek = await resolveHouseholdDek({
+    householdId,
+    wrappedDek: householdRes.data.wrapped_dek as string | null,
+    supabase,
+    createIfMissing: true,
+  });
 
   // Parse input: multipart/form-data (file + optional text) OR JSON ({ text })
   const contentType = request.headers.get("content-type") ?? "";
@@ -234,21 +257,26 @@ export async function POST(request: NextRequest) {
 
     const scanned = extracted.item;
 
-    // Duplicate guard against active family vault items
+    // Duplicate guard strictly scoped to THIS household's active items
     if (!allowDuplicate) {
       const { data: existingRows } = await supabase
         .from("vault_items")
         .select(
-          "id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at"
+          "id, household_id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at"
         )
+        .eq("household_id", householdId)
         .neq("status", "archived")
         .limit(500);
 
       const existingItems = (existingRows ?? []).map((row) =>
-        mapDbRowToVaultItem({
-          ...(row as unknown as VaultItemDbRow),
-          item_attachments: [],
-        })
+        mapDbRowToVaultItem(
+          {
+            ...(row as unknown as VaultItemDbRow),
+            item_attachments: [],
+          },
+          undefined,
+          { householdId, dek }
+        )
       );
 
       const dup = findPotentialDuplicate(
@@ -297,7 +325,7 @@ export async function POST(request: NextRequest) {
         ? scanned.redeemUrl.trim()
         : undefined;
 
-    const metadata =
+    const rawMetadata =
       scanned.itemType === "document"
         ? {
             documentCategory: normalizeDocumentCategory(
@@ -328,17 +356,27 @@ export async function POST(request: NextRequest) {
               ...(safeRedeemUrl ? { redeemUrl: safeRedeemUrl } : {}),
             };
 
+    const encryptedMetadata = encryptVaultMetadataSecrets(
+      rawMetadata,
+      dek,
+      householdId
+    );
+    const encryptedNotes =
+      encryptSecretString(scanned.notes ?? null, dek, householdId, "notes") ??
+      null;
+
     const { data: inserted, error: insertErr } = await supabase
       .from("vault_items")
       .insert({
+        household_id: householdId,
         item_type: scanned.itemType,
         title: scanned.title,
         merchant_or_issuer: scanned.merchantOrIssuer,
         status: "active",
         expires_at: expiresAt,
-        notes: scanned.notes ?? null,
+        notes: encryptedNotes,
         tags,
-        metadata,
+        metadata: encryptedMetadata,
         created_by_email: memberEmail,
         created_by_name: memberDisplayName,
       })
@@ -352,10 +390,10 @@ export async function POST(request: NextRequest) {
 
     const newItemId = inserted.id as string;
 
-    // Upload attached image/PDF directly to private Storage bucket if provided
+    // Upload attached image/PDF directly to household-scoped private Storage folder
     if (fileBuffer) {
       const ext = MIME_TO_EXT[mimeType] ?? "jpg";
-      const storagePath = `${newItemId}/${randomUUID()}.${ext}`;
+      const storagePath = `${householdId}/${newItemId}/${randomUUID()}.${ext}`;
       const { error: uploadErr } = await supabase.storage
         .from(VAULT_STORAGE_BUCKET)
         .upload(storagePath, fileBuffer, {
@@ -365,6 +403,7 @@ export async function POST(request: NextRequest) {
 
       if (!uploadErr) {
         await supabase.from("item_attachments").insert({
+          household_id: householdId,
           item_id: newItemId,
           storage_path: storagePath,
           file_name: fileName.slice(0, 200),

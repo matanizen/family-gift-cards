@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
 
   const rateKey =
     auth.status === "authorized"
-      ? `user:${auth.member.email}`
+      ? `household:${auth.member.householdId}`
       : `ip:${
           request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
           request.headers.get("x-real-ip")?.trim() ||

@@ -82,7 +82,8 @@ function formatUploadErrorHebrew(rawMessage: string): string {
  */
 export async function uploadFilesDirectToSupabase(
   itemId: string,
-  files: File[]
+  files: File[],
+  householdId?: string
 ): Promise<{
   uploaded: UploadedFileDescriptor[];
   failedCount: number;
@@ -105,7 +106,8 @@ export async function uploadFilesDirectToSupabase(
         typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      const storagePath = `${itemId}/${Date.now()}-${uniqueToken}.${ext}`;
+      const folderPrefix = householdId ? `${householdId}/${itemId}` : itemId;
+      const storagePath = `${folderPrefix}/${Date.now()}-${uniqueToken}.${ext}`;
 
       const { error } = await supabase.storage
         .from(VAULT_BUCKET_NAME)
@@ -141,10 +143,11 @@ export async function uploadFilesDirectToSupabase(
  * private Supabase Storage before `/api/scan` downloads & cleans them up.
  */
 export const DIRECT_SCAN_MAX_BYTES = Math.floor(3.8 * 1024 * 1024);
-const TEMP_SCAN_PREFIX = "_scan-tmp/";
+const TEMP_SCAN_SEGMENT = "_scan-tmp/";
 
 export async function uploadTempScanFileToSupabase(
-  file: File
+  file: File,
+  householdId?: string
 ): Promise<{ storagePath?: string; error?: string }> {
   const validationError = validateClientFiles([file]);
   if (validationError) {
@@ -158,7 +161,10 @@ export async function uploadTempScanFileToSupabase(
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-  const storagePath = `${TEMP_SCAN_PREFIX}${Date.now()}-${uniqueToken}.${ext}`;
+  const prefix = householdId
+    ? `${householdId}/${TEMP_SCAN_SEGMENT}`
+    : TEMP_SCAN_SEGMENT;
+  const storagePath = `${prefix}${Date.now()}-${uniqueToken}.${ext}`;
 
   const { error } = await supabase.storage
     .from(VAULT_BUCKET_NAME)
@@ -181,7 +187,7 @@ export async function uploadTempScanFileToSupabase(
 export async function deleteTempScanFileFromSupabase(
   storagePath: string
 ): Promise<void> {
-  if (!storagePath.startsWith(TEMP_SCAN_PREFIX)) return;
+  if (!storagePath.includes(TEMP_SCAN_SEGMENT)) return;
   try {
     const supabase = createSupabaseBrowserClient();
     await supabase.storage.from(VAULT_BUCKET_NAME).remove([storagePath]);

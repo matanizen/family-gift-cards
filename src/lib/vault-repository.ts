@@ -1,4 +1,8 @@
 import type { FamilyMember } from "@/lib/auth";
+import {
+  decryptSecretString,
+  decryptVaultMetadataSecrets,
+} from "@/lib/crypto/envelope";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   normalizeDocumentCategory,
@@ -68,6 +72,7 @@ export interface AttachmentDbRow {
 
 export interface VaultItemDbRow {
   id: string;
+  household_id?: string;
   item_type: "gift_card" | "store_credit" | "document";
   title: string;
   merchant_or_issuer: string;
@@ -81,9 +86,15 @@ export interface VaultItemDbRow {
   item_attachments?: AttachmentDbRow[];
 }
 
+export interface VaultDecryptContext {
+  householdId: string;
+  dek: Buffer | null;
+}
+
 export function mapDbRowToVaultItem(
   row: VaultItemDbRow,
-  signedUrlByPath?: Map<string, string>
+  signedUrlByPath?: Map<string, string>,
+  decryptCtx?: VaultDecryptContext
 ): VaultItem {
   const attachments: VaultAttachment[] = (row.item_attachments ?? []).map(
     (att) => ({
@@ -96,6 +107,15 @@ export function mapDbRowToVaultItem(
     })
   );
 
+  const decryptedNotes = decryptCtx
+    ? decryptSecretString(
+        row.notes,
+        decryptCtx.dek,
+        decryptCtx.householdId,
+        "notes"
+      )
+    : row.notes;
+
   const base = {
     id: row.id,
     title: row.title,
@@ -103,13 +123,17 @@ export function mapDbRowToVaultItem(
     status: row.status,
     expiresAt: row.expires_at,
     tags: normalizeTags(row.tags ?? []),
-    notes: row.notes ?? undefined,
+    notes: decryptedNotes ?? undefined,
     attachments,
     createdByName: row.created_by_name,
     createdAt: row.created_at,
   };
 
-  const meta = (row.metadata ?? {}) as Record<string, unknown>;
+  const rawMeta = (row.metadata ?? {}) as Record<string, unknown>;
+  const meta = decryptCtx
+    ? decryptVaultMetadataSecrets(rawMeta, decryptCtx.dek, decryptCtx.householdId)
+    : rawMeta;
+
   const previousBalance =
     typeof meta.previousBalance === "number" &&
     Number.isFinite(meta.previousBalance)
@@ -173,14 +197,14 @@ export function mapDbRowToVaultItem(
 }
 
 /**
- * Loads all family vault items from PostgreSQL (automatically scoped by RLS).
- *
- * Performance optimization: does NOT call `createSignedUrls()` during SSR
- * because grid cards never render attachment images — Signed URLs are fetched
- * lazily on demand when opening `ItemDetailSheet` (which also keeps them fresh
- * even after an iOS PWA stays suspended for >30 minutes).
+ * Loads all vault items for the active household (explicitly filtered by
+ * `household_id` in addition to PostgreSQL RLS) and transparently decrypts
+ * Option 1 envelope-encrypted secrets.
  */
-export async function listVaultItems(): Promise<VaultItem[]> {
+export async function listVaultItems(
+  householdId: string,
+  dek: Buffer | null
+): Promise<VaultItem[]> {
   const supabase = await createSupabaseServerClient();
 
   const { data, error } = await supabase
@@ -188,6 +212,7 @@ export async function listVaultItems(): Promise<VaultItem[]> {
     .select(
       `
       id,
+      household_id,
       item_type,
       title,
       merchant_or_issuer,
@@ -208,6 +233,7 @@ export async function listVaultItems(): Promise<VaultItem[]> {
       )
     `
     )
+    .eq("household_id", householdId)
     .order("created_at", { ascending: false });
 
   if (error || !data) {
@@ -216,15 +242,21 @@ export async function listVaultItems(): Promise<VaultItem[]> {
   }
 
   const rows = data as unknown as VaultItemDbRow[];
-  return rows.map((row) => mapDbRowToVaultItem(row));
+  const decryptCtx: VaultDecryptContext = { householdId, dek };
+  return rows.map((row) => mapDbRowToVaultItem(row, undefined, decryptCtx));
 }
 
-export async function listFamilyMembers(): Promise<FamilyMember[]> {
+export async function listFamilyMembers(
+  householdId: string,
+  householdName: string,
+  encryptionMode: "standard" | "e2ee"
+): Promise<FamilyMember[]> {
   const supabase = await createSupabaseServerClient();
 
   const { data, error } = await supabase
     .from("family_members")
-    .select("id, email, display_name, role, created_at")
+    .select("id, household_id, email, display_name, role, created_at")
+    .eq("household_id", householdId)
     .order("role", { ascending: true })
     .order("created_at", { ascending: true });
 
@@ -235,6 +267,9 @@ export async function listFamilyMembers(): Promise<FamilyMember[]> {
 
   return data.map((row) => ({
     id: row.id,
+    householdId: row.household_id,
+    householdName,
+    encryptionMode,
     email: row.email,
     displayName: row.display_name,
     role: row.role === "admin" ? "admin" : "member",

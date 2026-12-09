@@ -3,6 +3,11 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { getAuthorizedFamilyMember, type FamilyMember } from "@/lib/auth";
+import {
+  encryptSecretString,
+  encryptVaultMetadataSecrets,
+} from "@/lib/crypto/envelope";
+import { resolveHouseholdDek } from "@/lib/crypto/household-dek";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   SIGNED_URL_TTL_SECONDS,
@@ -139,11 +144,16 @@ function parseTagsFromFormData(formData: FormData): string[] {
   return normalizeTags(trimmed.split(","));
 }
 
-function isValidItemStoragePath(itemId: string, storagePath: string): boolean {
-  const prefix = `${itemId}/`;
-  if (!storagePath.startsWith(prefix)) return false;
-  const relativeName = storagePath.slice(prefix.length);
-  return STORAGE_FILENAME_RE.test(relativeName);
+function isValidItemStoragePath(
+  householdId: string,
+  itemId: string,
+  storagePath: string
+): boolean {
+  const householdPrefix = `${householdId}/${itemId}/`;
+  if (storagePath.startsWith(householdPrefix)) {
+    return STORAGE_FILENAME_RE.test(storagePath.slice(householdPrefix.length));
+  }
+  return false;
 }
 
 export async function createVaultItemAction(
@@ -179,8 +189,9 @@ export async function createVaultItemAction(
   }
 
   const input = parsed.data;
+  const householdId = auth.member.householdId;
   const tags = parseTagsFromFormData(formData);
-  const metadata =
+  const rawMetadata =
     input.itemType === "gift_card"
       ? {
           originalAmount: input.amount,
@@ -210,23 +221,38 @@ export async function createVaultItemAction(
           };
 
   const supabase = await createSupabaseServerClient();
+  const dek = await resolveHouseholdDek({
+    householdId,
+    wrappedDek: auth.wrappedDek,
+    supabase,
+    createIfMissing: true,
+  });
+
+  const encryptedMetadata = encryptVaultMetadataSecrets(
+    rawMetadata,
+    dek,
+    householdId
+  );
+  const encryptedNotes =
+    encryptSecretString(input.notes, dek, householdId, "notes") ?? null;
 
   const { data: insertedItem, error: insertError } = await supabase
     .from("vault_items")
     .insert({
+      household_id: householdId,
       item_type: input.itemType,
       title: input.title,
       merchant_or_issuer: input.merchantOrIssuer,
       status: "active",
       expires_at: input.expiresAt,
-      notes: input.notes,
+      notes: encryptedNotes,
       tags,
-      metadata,
+      metadata: encryptedMetadata,
       created_by_email: auth.member.email,
       created_by_name: auth.member.displayName,
     })
     .select(
-      "id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at"
+      "id, household_id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at"
     )
     .single();
 
@@ -235,10 +261,14 @@ export async function createVaultItemAction(
     return { error: "שמירת הפריט נכשלה. נסה שוב." };
   }
 
-  const item = mapDbRowToVaultItem({
-    ...(insertedItem as unknown as VaultItemDbRow),
-    item_attachments: [],
-  });
+  const item = mapDbRowToVaultItem(
+    {
+      ...(insertedItem as unknown as VaultItemDbRow),
+      item_attachments: [],
+    },
+    undefined,
+    { householdId, dek }
+  );
 
   return { item };
 }
@@ -292,15 +322,27 @@ export async function updateVaultItemAction(
   }
 
   const input = parsed.data;
+  const householdId = auth.member.householdId;
   const supabase = await createSupabaseServerClient();
 
-  const { data: existing, error: fetchError } = await supabase
-    .from("vault_items")
-    .select(
-      "id, item_type, status, metadata, updated_at, created_by_name, created_at, item_attachments(id, item_id, storage_path, file_name, mime_type, file_size_bytes)"
-    )
-    .eq("id", input.id)
-    .single();
+  const [existingRes, dek] = await Promise.all([
+    supabase
+      .from("vault_items")
+      .select(
+        "id, household_id, item_type, status, metadata, updated_at, created_by_name, created_at, item_attachments(id, item_id, storage_path, file_name, mime_type, file_size_bytes)"
+      )
+      .eq("id", input.id)
+      .eq("household_id", householdId)
+      .single(),
+    resolveHouseholdDek({
+      householdId,
+      wrappedDek: auth.wrappedDek,
+      supabase,
+      createIfMissing: true,
+    }),
+  ]);
+
+  const { data: existing, error: fetchError } = existingRes;
 
   if (fetchError || !existing) {
     return { error: "הפריט לא נמצא." };
@@ -359,7 +401,7 @@ export async function updateVaultItemAction(
         : existingPrevBalance
       : undefined;
 
-  const metadata =
+  const rawMetadata =
     itemType === "gift_card"
       ? {
           originalAmount: effectiveOriginal,
@@ -398,6 +440,14 @@ export async function updateVaultItemAction(
               : {}),
           };
 
+  const encryptedMetadata = encryptVaultMetadataSecrets(
+    rawMetadata,
+    dek,
+    householdId
+  );
+  const encryptedNotes =
+    encryptSecretString(input.notes, dek, householdId, "notes") ?? null;
+
   const tags = parseTagsFromFormData(formData);
   const existingAttachments = (existing.item_attachments ?? []) as AttachmentDbRow[];
   const removedSet = new Set(removedAttachmentIds);
@@ -414,14 +464,15 @@ export async function updateVaultItemAction(
         merchant_or_issuer: input.merchantOrIssuer,
         status: nextStatus,
         expires_at: input.expiresAt,
-        notes: input.notes,
+        notes: encryptedNotes,
         tags,
-        metadata,
+        metadata: encryptedMetadata,
       })
       .eq("id", input.id)
+      .eq("household_id", householdId)
       .eq("updated_at", existing.updated_at)
       .select(
-        "id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at"
+        "id, household_id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at"
       ),
     idsToDelete.length > 0
       ? supabase
@@ -429,6 +480,7 @@ export async function updateVaultItemAction(
           .delete()
           .in("id", idsToDelete)
           .eq("item_id", input.id)
+          .eq("household_id", householdId)
       : Promise.resolve({ error: null }),
   ]);
 
@@ -460,10 +512,14 @@ export async function updateVaultItemAction(
     });
   }
 
-  const item = mapDbRowToVaultItem({
-    ...(updatedRow as unknown as VaultItemDbRow),
-    item_attachments: keptAttachments,
-  });
+  const item = mapDbRowToVaultItem(
+    {
+      ...(updatedRow as unknown as VaultItemDbRow),
+      item_attachments: keptAttachments,
+    },
+    undefined,
+    { householdId, dek }
+  );
 
   return { item };
 }
@@ -480,9 +536,8 @@ const uploadedDescriptorSchema = z.object({
 
 /**
  * Registers metadata rows in `item_attachments` for files already uploaded
- * directly from the browser to the private Supabase Storage bucket (bypassing
- * Vercel's 4.5 MB Serverless Function payload cap) and returns fresh Signed URLs
- * concurrently in a single parallel round-trip.
+ * directly from the browser to the household-scoped private Supabase Storage
+ * folder and returns fresh Signed URLs concurrently in a single round-trip.
  */
 export async function registerAttachmentsAction(
   itemId: string,
@@ -515,8 +570,9 @@ export async function registerAttachmentsAction(
     return { error: "פרטי הקבצים שהועלו אינם תקינים." };
   }
 
+  const householdId = auth.member.householdId;
   for (const desc of parsed.data) {
-    if (!isValidItemStoragePath(itemId, desc.storagePath)) {
+    if (!isValidItemStoragePath(householdId, itemId, desc.storagePath)) {
       return { error: "נתיב קובץ לא תקין." };
     }
   }
@@ -530,6 +586,7 @@ export async function registerAttachmentsAction(
       .from("item_attachments")
       .insert(
         parsed.data.map((desc) => ({
+          household_id: householdId,
           item_id: itemId,
           storage_path: desc.storagePath,
           file_name: desc.fileName,
@@ -585,12 +642,14 @@ export async function deleteAttachmentAction(
     return { error: "מזהה קובץ לא תקין." };
   }
 
+  const householdId = auth.member.householdId;
   const supabase = await createSupabaseServerClient();
   const { data: row } = await supabase
     .from("item_attachments")
     .select("id, storage_path")
     .eq("id", attachmentId)
     .eq("item_id", itemId)
+    .eq("household_id", householdId)
     .maybeSingle();
 
   if (!row) {
@@ -601,7 +660,8 @@ export async function deleteAttachmentAction(
     .from("item_attachments")
     .delete()
     .eq("id", attachmentId)
-    .eq("item_id", itemId);
+    .eq("item_id", itemId)
+    .eq("household_id", householdId);
 
   if (delError) {
     console.error("[deleteAttachmentAction] Delete failed:", delError);
@@ -646,7 +706,8 @@ export async function getItemSignedUrlsAction(
   const { data: rows, error } = await supabase
     .from("item_attachments")
     .select("id, storage_path")
-    .eq("item_id", itemId);
+    .eq("item_id", itemId)
+    .eq("household_id", auth.member.householdId);
 
   if (error || !rows || rows.length === 0) {
     return { urlsById: {} };
@@ -706,11 +767,13 @@ export async function deductBalanceAction(
     return { error: "יש להזין סכום חיובי תקין." };
   }
 
+  const householdId = auth.member.householdId;
   const supabase = await createSupabaseServerClient();
   const { data: existing, error: fetchError } = await supabase
     .from("vault_items")
     .select("id, item_type, status, metadata, updated_at")
     .eq("id", itemId)
+    .eq("household_id", householdId)
     .single();
 
   if (fetchError || !existing) {
@@ -761,6 +824,7 @@ export async function deductBalanceAction(
       },
     })
     .eq("id", itemId)
+    .eq("household_id", householdId)
     .eq("updated_at", existing.updated_at)
     .select("id");
 
@@ -810,11 +874,13 @@ export async function setBalanceAction(
     return { error: "יש להזין יתרה תקינה (0 ומעלה)." };
   }
 
+  const householdId = auth.member.householdId;
   const supabase = await createSupabaseServerClient();
   const { data: existing, error: fetchError } = await supabase
     .from("vault_items")
     .select("id, item_type, status, metadata, updated_at")
     .eq("id", itemId)
+    .eq("household_id", householdId)
     .single();
 
   if (fetchError || !existing) {
@@ -870,6 +936,7 @@ export async function setBalanceAction(
       metadata: nextMeta,
     })
     .eq("id", itemId)
+    .eq("household_id", householdId)
     .eq("updated_at", existing.updated_at)
     .select("id");
 
@@ -908,11 +975,13 @@ export async function toggleUsedAction(itemId: string): Promise<{
     return { error: "מזהה פריט לא תקין." };
   }
 
+  const householdId = auth.member.householdId;
   const supabase = await createSupabaseServerClient();
   const { data: existing, error: fetchError } = await supabase
     .from("vault_items")
     .select("id, item_type, status, metadata, updated_at")
     .eq("id", itemId)
+    .eq("household_id", householdId)
     .single();
 
   if (fetchError || !existing) {
@@ -977,6 +1046,7 @@ export async function toggleUsedAction(itemId: string): Promise<{
       metadata: nextMeta,
     })
     .eq("id", itemId)
+    .eq("household_id", householdId)
     .eq("updated_at", existing.updated_at)
     .select("id");
 
@@ -1010,12 +1080,14 @@ export async function deleteVaultItemAction(
     return { error: "מזהה פריט לא תקין." };
   }
 
+  const householdId = auth.member.householdId;
   const supabase = await createSupabaseServerClient();
 
   const { data: attachments } = await supabase
     .from("item_attachments")
     .select("storage_path")
-    .eq("item_id", itemId);
+    .eq("item_id", itemId)
+    .eq("household_id", householdId);
 
   const paths = (attachments ?? [])
     .map((a) => a.storage_path)
@@ -1024,7 +1096,8 @@ export async function deleteVaultItemAction(
   const { error: deleteError } = await supabase
     .from("vault_items")
     .delete()
-    .eq("id", itemId);
+    .eq("id", itemId)
+    .eq("household_id", householdId);
 
   if (deleteError) {
     console.error("[deleteVaultItemAction] Delete failed:", deleteError);
@@ -1069,15 +1142,17 @@ export async function addFamilyMemberAction(input: {
     };
   }
 
+  const householdId = auth.member.householdId;
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("family_members")
     .insert({
+      household_id: householdId,
       email: parsed.data.email,
       display_name: parsed.data.displayName,
       role: parsed.data.role,
     })
-    .select("id, email, display_name, role, created_at")
+    .select("id, household_id, email, display_name, role, created_at")
     .single();
 
   if (error || !data) {
@@ -1091,6 +1166,9 @@ export async function addFamilyMemberAction(input: {
   return {
     member: {
       id: data.id,
+      householdId: data.household_id,
+      householdName: auth.member.householdName,
+      encryptionMode: auth.member.encryptionMode,
       email: data.email,
       displayName: data.display_name,
       role: data.role === "admin" ? "admin" : "member",
@@ -1119,7 +1197,8 @@ export async function removeFamilyMemberAction(
   const { error } = await supabase
     .from("family_members")
     .delete()
-    .eq("id", memberId);
+    .eq("id", memberId)
+    .eq("household_id", auth.member.householdId);
 
   if (error) {
     console.error("[removeFamilyMemberAction] Delete failed:", error);

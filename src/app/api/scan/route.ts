@@ -13,8 +13,20 @@ export const maxDuration = 60;
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB cap for direct FormData uploads
 const MAX_STAGED_SCAN_BYTES = 50 * 1024 * 1024; // 50 MB cap for Supabase-staged PDFs
-const STAGED_SCAN_PATH_RE =
-  /^_scan-tmp\/[0-9a-zA-Z_-]+\.(jpg|jpeg|png|webp|heic|heif|pdf)$/;
+const STAGED_SCAN_FILE_RE =
+  /^[0-9a-zA-Z_-]+\.(jpg|jpeg|png|webp|heic|heif|pdf)$/;
+
+function isValidStagedScanPath(path: string, householdId?: string): boolean {
+  if (path.length > 300) return false;
+  if (householdId) {
+    const prefix = `${householdId}/_scan-tmp/`;
+    if (!path.startsWith(prefix)) return false;
+    return STAGED_SCAN_FILE_RE.test(path.slice(prefix.length));
+  }
+  const legacyPrefix = "_scan-tmp/";
+  if (!path.startsWith(legacyPrefix)) return false;
+  return STAGED_SCAN_FILE_RE.test(path.slice(legacyPrefix.length));
+}
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 12;
@@ -76,7 +88,7 @@ export async function POST(request: NextRequest) {
 
   const rateKey =
     auth.status === "authorized"
-      ? `user:${auth.member.email}`
+      ? `household:${auth.member.householdId}:user:${auth.member.email}`
       : `ip:${
           request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
           request.headers.get("x-real-ip")?.trim() ||
@@ -110,7 +122,9 @@ export async function POST(request: NextRequest) {
 
     const path =
       typeof body.storagePath === "string" ? body.storagePath.trim() : "";
-    if (!STAGED_SCAN_PATH_RE.test(path) || path.length > 300) {
+    const activeHouseholdId =
+      auth.status === "authorized" ? auth.member.householdId : undefined;
+    if (!isValidStagedScanPath(path, activeHouseholdId)) {
       return NextResponse.json(
         { error: "נתיב הקובץ לסריקה אינו תקין." },
         { status: 400 }
