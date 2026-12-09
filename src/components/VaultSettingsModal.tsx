@@ -6,32 +6,39 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Check,
+  Copy,
   Download,
   FileJson,
   FileSpreadsheet,
+  HardDrive,
   Home,
   Loader2,
   Lock,
   LogOut,
+  MessageCircle,
   Monitor,
   Moon,
   Pencil,
   Plus,
   ScanBarcode,
   Settings,
+  Share2,
   Shield,
   Smartphone,
+  Sparkles,
   Sun,
   Trash2,
   X,
 } from "lucide-react";
 import {
   deleteHouseholdAction,
+  getHouseholdUsageSummaryAction,
   leaveHouseholdAction,
   renameHouseholdAction,
   switchHouseholdAction,
 } from "@/app/actions/household";
 import type { FamilyMember, HouseholdSummary } from "@/lib/auth";
+import { buildRecommendAppWhatsAppUrl } from "@/lib/invite-utils";
 import { useThemePreference, type ThemePreference } from "@/lib/theme";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { downloadVaultBackup } from "@/lib/vault-export";
@@ -62,6 +69,11 @@ const THEME_OPTIONS: {
 const INPUT_CLASS =
   "block h-10 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/85 px-3 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none sm:text-xs";
 
+function formatMbLabel(bytes: number): string {
+  const mb = Math.max(0, bytes) / (1024 * 1024);
+  return mb >= 100 ? `${Math.round(mb)} MB` : `${mb.toFixed(1)} MB`;
+}
+
 export function VaultSettingsModal({
   items,
   isLiveMode = false,
@@ -87,12 +99,47 @@ export function VaultSettingsModal({
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletingVault, setDeletingVault] = useState(false);
   const [householdError, setHouseholdError] = useState<string | null>(null);
+  const [copiedAppLink, setCopiedAppLink] = useState(false);
+  const [usage, setUsage] = useState<{
+    aiUsedToday: number;
+    aiDailyLimit: number;
+    storageUsedBytes: number;
+    storageQuotaBytes: number;
+  } | null>(null);
 
   const isBusy =
     switchingId !== null || renaming || leaving || deletingVault;
   const isAdmin = currentMember?.role === "admin";
+  const appOrigin =
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "https://family-gift-cards.vercel.app";
+  const canNativeShare =
+    typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   useBodyScrollLock(true);
+
+  useEffect(() => {
+    if (!isLiveMode || !currentMember) return;
+    let cancelled = false;
+    void getHouseholdUsageSummaryAction().then((res) => {
+      if (
+        !cancelled &&
+        res.aiDailyLimit !== undefined &&
+        res.storageQuotaBytes !== undefined
+      ) {
+        setUsage({
+          aiUsedToday: res.aiUsedToday ?? 0,
+          aiDailyLimit: res.aiDailyLimit,
+          storageUsedBytes: res.storageUsedBytes ?? 0,
+          storageQuotaBytes: res.storageQuotaBytes,
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLiveMode, currentMember]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -103,6 +150,30 @@ export function VaultSettingsModal({
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [onClose, isBusy]);
+
+  const handleCopyRecommendLink = async () => {
+    try {
+      await navigator.clipboard.writeText(appOrigin);
+      setCopiedAppLink(true);
+      onNotify("קישור האפליקציה הועתק — כל חבר יקבל כספת פרטית משלו!");
+      window.setTimeout(() => setCopiedAppLink(false), 2500);
+    } catch {
+      onNotify("לא ניתן להעתיק אוטומטית — נסה לשתף בוואטסאפ");
+    }
+  };
+
+  const handleNativeRecommendShare = async () => {
+    if (!canNativeShare) return;
+    try {
+      await navigator.share({
+        title: "הכספת המשפחתית",
+        text: 'אפליקציה חינמית ומאובטחת לניהול שוברי מתנה, זיכויים ומסמכים של המשפחה — פתח כספת פרטית משלך:',
+        url: appOrigin,
+      });
+    } catch {
+      // Dismissed by user
+    }
+  };
 
   const handleExport = (format: "csv" | "json") => {
     try {
@@ -560,6 +631,104 @@ export function VaultSettingsModal({
               הגדר
             </span>
           </button>
+
+          {/* Household Usage & Quotas (Live Mode) */}
+          {isLiveMode && usage && (
+            <section
+              id="settings-usage-quotas"
+              className="space-y-3 rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm"
+            >
+              <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                <HardDrive className="h-4 w-4 text-brand" />
+                <span>שימוש ומכסות הכספת</span>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-ink-secondary">נפח אחסון קבצים</span>
+                  <span dir="ltr" className="font-mono font-semibold text-ink">
+                    {formatMbLabel(usage.storageUsedBytes)} /{" "}
+                    {formatMbLabel(usage.storageQuotaBytes)}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-subtle">
+                  <div
+                    className="h-full rounded-full bg-brand transition-all duration-300"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round(
+                          (usage.storageUsedBytes /
+                            Math.max(1, usage.storageQuotaBytes)) *
+                            100
+                        )
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between rounded-2xl bg-subtle/70 px-3 py-2 text-[11px]">
+                <span className="flex items-center gap-1.5 text-ink-secondary">
+                  <Sparkles className="h-3.5 w-3.5 text-brand" />
+                  <span>סריקות AI היום</span>
+                </span>
+                <span className="font-bold text-ink tabular-nums">
+                  {usage.aiUsedToday} / {usage.aiDailyLimit}
+                </span>
+              </div>
+            </section>
+          )}
+
+          {/* Recommend a Friend (Shares standalone app URL — never sender's private vault!) */}
+          <section
+            id="settings-recommend-friend"
+            className="space-y-2.5 rounded-[22px] border border-brand/20 bg-brand-soft/30 p-4 backdrop-blur-sm"
+          >
+            <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+              <Sparkles className="h-4 w-4 text-brand" />
+              <span>המלץ לחברים ומשפחות אחרות</span>
+            </div>
+            <p className="text-[11px] leading-relaxed text-ink-secondary">
+              שתף את האפליקציה עם חברים — כל משפחה מקבלת כספת פרטית ומבודדת
+              משלה, ללא כל גישה לכספת שלך.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <a
+                id="recommend-friend-whatsapp"
+                href={buildRecommendAppWhatsAppUrl(appOrigin)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#25D366] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-opacity hover:opacity-90"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                <span>שתף בוואטסאפ</span>
+              </a>
+              <button
+                id="recommend-friend-copy"
+                type="button"
+                onClick={handleCopyRecommendLink}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-hairline bg-card/90 px-3.5 py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand"
+              >
+                {copiedAppLink ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+                <span>{copiedAppLink ? "הועתק!" : "העתק קישור"}</span>
+              </button>
+              {canNativeShare && (
+                <button
+                  type="button"
+                  onClick={handleNativeRecommendShare}
+                  aria-label="שתף אפליקציה"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-hairline bg-card/90 text-ink-secondary hover:border-brand hover:text-brand"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </section>
 
           {/* Danger Zone: Leave / Delete Vault (Live Mode) */}
           {isLiveMode && currentMember && (

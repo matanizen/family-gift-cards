@@ -90,3 +90,14 @@ export function buildWhatsAppInviteUrl(params: {
   const text = `היי! הוזמנת להצטרף לכספת המשפחתית "${params.householdName}" — כל שוברי המתנה, הזיכויים והמסמכים שלנו במקום אחד מאובטח.\n\nלהצטרפות מהירה:\n${params.inviteUrl}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
+
+/**
+ * Builds a WhatsApp share URL that recommends the app to friends so they can
+ * create their OWN isolated family vault (never links to the sender's vault).
+ */
+export function buildRecommendAppWhatsAppUrl(appOrigin: string): string {
+  const cleanOrigin = appOrigin.replace(/\/+$/, "");
+  const text = `ממליץ בחום על "הכספת המשפחתית" — אפליקציה מעולה לניהול כל שוברי המתנה, הזיכויים והמסמכים של המשפחה במקום אחד מאובטח ומוצפן (כולל תזכורות תפוגה וברקודים לקופה).\n\nלפתיחת כספת משפחתית פרטית משלכם בחינם:\n${cleanOrigin}`;
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+

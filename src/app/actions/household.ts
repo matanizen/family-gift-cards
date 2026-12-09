@@ -13,6 +13,7 @@ import {
   hashInviteToken,
   type HouseholdInviteSummary,
 } from "@/lib/invites";
+import { getHouseholdUsageSnapshot } from "@/lib/quotas";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   createSupabaseServerClient,
@@ -628,3 +629,27 @@ export async function acceptHouseholdInviteAction(input: {
     householdName,
   };
 }
+
+/**
+ * Returns today's AI scan usage + storage consumption vs. quota for the active household.
+ */
+export async function getHouseholdUsageSummaryAction(): Promise<{
+  aiUsedToday?: number;
+  aiDailyLimit?: number;
+  storageUsedBytes?: number;
+  storageQuotaBytes?: number;
+  error?: string;
+}> {
+  const auth = await getAuthorizedFamilyMember();
+  if (auth.status !== "authorized") {
+    return { error: "נדרשת התחברות." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const snapshot = await getHouseholdUsageSnapshot(
+    auth.member.householdId,
+    supabase
+  );
+  return snapshot;
+}
+
