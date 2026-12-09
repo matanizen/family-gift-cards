@@ -1,5 +1,6 @@
 "use client";
 
+import { encryptAttachmentBytes } from "@/lib/crypto/e2ee-client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { inferMimeTypeFromName } from "@/types/vault";
 
@@ -22,6 +23,8 @@ export interface UploadedFileDescriptor {
   fileName: string;
   mimeType: string;
   fileSizeBytes: number;
+  isEncrypted?: boolean;
+  encIv?: string;
 }
 
 function sanitizeFileExt(fileName: string, mimeType: string): string {
@@ -77,13 +80,17 @@ function formatUploadErrorHebrew(rawMessage: string): string {
  *
  * Uploads photos & large PDFs (up to 50 MB) directly from the user's browser
  * into the private Supabase Storage bucket (`vault-files`), completely bypassing
- * Vercel's 4.5 MB Serverless Function payload limit and cutting upload latency
- * in half. Still 100% protected by Supabase Storage RLS (`is_family_member()`).
+ * Vercel's 4.5 MB Serverless Function payload limit.
+ *
+ * When `e2eeVaultKey` is provided (Option 2 Zero-Knowledge E2EE mode), each file
+ * is encrypted client-side with AES-256-GCM before upload and stored as an
+ * opaque `.enc` (`application/octet-stream`) blob.
  */
 export async function uploadFilesDirectToSupabase(
   itemId: string,
   files: File[],
-  householdId?: string
+  householdId?: string,
+  e2eeVaultKey?: CryptoKey | null
 ): Promise<{
   uploaded: UploadedFileDescriptor[];
   failedCount: number;
@@ -107,8 +114,64 @@ export async function uploadFilesDirectToSupabase(
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
       const folderPrefix = householdId ? `${householdId}/${itemId}` : itemId;
-      const storagePath = `${folderPrefix}/${Date.now()}-${uniqueToken}.${ext}`;
 
+      if (e2eeVaultKey && householdId) {
+        try {
+          const plainBuf = await file.arrayBuffer();
+          const { encryptedBytes, ivB64Url } = await encryptAttachmentBytes(
+            plainBuf,
+            e2eeVaultKey,
+            householdId
+          );
+          const storagePath = `${folderPrefix}/${Date.now()}-${uniqueToken}.enc`;
+          const encryptedCopy = new Uint8Array(encryptedBytes.byteLength);
+          encryptedCopy.set(encryptedBytes);
+          const encBlob = new Blob([encryptedCopy], {
+            type: "application/octet-stream",
+          });
+
+          const { error } = await supabase.storage
+            .from(VAULT_BUCKET_NAME)
+            .upload(storagePath, encBlob, {
+              contentType: "application/octet-stream",
+              upsert: false,
+            });
+
+          if (error) {
+            console.error(
+              "[uploadFilesDirectToSupabase] Encrypted upload failed:",
+              error
+            );
+            failedCount += 1;
+            if (!firstErrorMessage) {
+              firstErrorMessage = formatUploadErrorHebrew(error.message ?? "");
+            }
+            return;
+          }
+
+          uploaded.push({
+            storagePath,
+            fileName: file.name || `attachment.${ext}`,
+            mimeType,
+            fileSizeBytes: encryptedBytes.byteLength,
+            isEncrypted: true,
+            encIv: ivB64Url,
+          });
+          return;
+        } catch (err) {
+          console.error(
+            "[uploadFilesDirectToSupabase] Client encryption failed:",
+            err
+          );
+          failedCount += 1;
+          if (!firstErrorMessage) {
+            firstErrorMessage = "הצפנת הקובץ בדפדפן נכשלה. נסה שוב.";
+          }
+          return;
+        }
+      }
+
+      const storagePath = `${folderPrefix}/${Date.now()}-${uniqueToken}.${ext}`;
       const { error } = await supabase.storage
         .from(VAULT_BUCKET_NAME)
         .upload(storagePath, file, {
@@ -135,6 +198,56 @@ export async function uploadFilesDirectToSupabase(
   );
 
   return { uploaded, failedCount, errorMessage: firstErrorMessage };
+}
+
+/**
+ * Encrypts raw plaintext bytes in-browser and uploads them as a `.enc` blob
+ * (used by the 1-click Standard -> Zero-Knowledge E2EE Upgrade Wizard).
+ */
+export async function uploadEncryptedBytesToSupabase(params: {
+  householdId: string;
+  itemId: string;
+  plainBytes: ArrayBuffer;
+  vaultKey: CryptoKey;
+}): Promise<{
+  storagePath: string;
+  encIv: string;
+  fileSizeBytes: number;
+}> {
+  const { encryptedBytes, ivB64Url } = await encryptAttachmentBytes(
+    params.plainBytes,
+    params.vaultKey,
+    params.householdId
+  );
+  const uniqueToken =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const storagePath = `${params.householdId}/${params.itemId}/${Date.now()}-${uniqueToken}.enc`;
+
+  const encryptedCopy = new Uint8Array(encryptedBytes.byteLength);
+  encryptedCopy.set(encryptedBytes);
+  const encBlob = new Blob([encryptedCopy], {
+    type: "application/octet-stream",
+  });
+
+  const supabase = createSupabaseBrowserClient();
+  const { error } = await supabase.storage
+    .from(VAULT_BUCKET_NAME)
+    .upload(storagePath, encBlob, {
+      contentType: "application/octet-stream",
+      upsert: false,
+    });
+
+  if (error) {
+    throw new Error(formatUploadErrorHebrew(error.message ?? ""));
+  }
+
+  return {
+    storagePath,
+    encIv: ivB64Url,
+    fileSizeBytes: encryptedBytes.byteLength,
+  };
 }
 
 /**

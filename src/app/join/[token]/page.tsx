@@ -128,7 +128,9 @@ async function JoinInviteLoader({
   return (
     <JoinInviteClient
       token={token}
+      householdId={preview.householdId}
       householdName={preview.householdName}
+      encryptionMode={preview.encryptionMode}
       role={preview.role}
       expiresAt={preview.expiresAt}
       isSignedIn={Boolean(userEmail)}

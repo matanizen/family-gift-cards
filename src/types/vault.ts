@@ -26,6 +26,12 @@ export interface VaultAttachment {
   storagePath?: string;
   /** Local object URL (demo/fresh upload) or short-lived Signed URL */
   previewUrl?: string;
+  /** True when stored as client-side AES-256-GCM `.enc` blob in Storage */
+  isEncrypted?: boolean;
+  /** Base64url 12-byte AES-GCM IV for `.enc` attachment decryption */
+  encIv?: string;
+  /** Optional RSA-OAEP-256 wrapped ephemeral key (for `/api/intake` sealed attachments) */
+  encSealedKey?: string;
 }
 
 export type BalanceHistoryActionType =
@@ -94,6 +100,12 @@ interface BaseVaultItem {
   attachments: VaultAttachment[];
   createdByName: string;
   createdAt: string;
+  /** True when stored client-encrypted (Option 2 Zero-Knowledge E2EE) */
+  isE2ee?: boolean;
+  /** Opaque client-encrypted JSON payload (`e2ee:v1:...`), cleared in memory after decrypt */
+  e2eePayload?: string;
+  /** RSA-OAEP-256 wrapped ephemeral key for `/api/intake` sealed items until unsealed */
+  e2eeSealedKey?: string;
 }
 
 export interface GiftCardItem extends BaseVaultItem {
