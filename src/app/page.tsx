@@ -22,7 +22,7 @@ async function AuthenticatedVaultLoader() {
   }
 
   if (auth.status === "unauthorized") {
-    redirect("/unauthorized");
+    redirect("/onboarding");
   }
 
   const dek = await resolveHouseholdDek({
@@ -47,6 +47,7 @@ async function AuthenticatedVaultLoader() {
       initialItems={items}
       isLiveMode={true}
       currentMember={auth.member}
+      households={auth.households}
       initialFamilyMembers={familyMembers}
     />
   );

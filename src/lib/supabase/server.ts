@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 
@@ -35,3 +36,18 @@ export const createSupabaseServerClient = cache(async () => {
     },
   });
 });
+
+/**
+ * Server-only Supabase Service Role client (bypasses RLS — use strictly after
+ * explicit application-level auth / token validation). Returns null if
+ * `SUPABASE_SERVICE_ROLE_KEY` is not set.
+ */
+export function createSupabaseServiceRoleClient(): SupabaseClient | null {
+  const { url } = getSupabaseConfig();
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !serviceKey) return null;
+  return createClient(url, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+}
+

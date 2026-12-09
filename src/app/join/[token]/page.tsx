@@ -1,0 +1,158 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { AlertTriangle, Clock, ShieldAlert } from "lucide-react";
+import { JoinInviteClient } from "@/components/JoinInviteClient";
+import { previewHouseholdInvite } from "@/lib/invites";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export const metadata = {
+  title: "הצטרפות לכספת המשפחתית",
+};
+
+function InvalidInviteCard({
+  title,
+  description,
+  icon: Icon,
+}: {
+  title: string;
+  description: string;
+  icon: typeof AlertTriangle;
+}) {
+  return (
+    <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
+      <section className="liquid-glass w-full max-w-md rounded-[32px] p-6 text-center sm:p-8">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-warning-soft text-warning">
+          <Icon className="h-7 w-7" />
+        </div>
+        <h1 className="mt-5 text-xl font-bold tracking-tight text-ink">
+          {title}
+        </h1>
+        <p className="mt-2.5 text-sm leading-relaxed text-ink-secondary">
+          {description}
+        </p>
+        <div className="mt-6 flex flex-col gap-2.5">
+          <Link
+            href="/onboarding"
+            className="liquid-brand-btn flex h-11 w-full items-center justify-center rounded-full text-sm font-semibold"
+          >
+            פתח כספת חדשה או הדבק קישור אחר
+          </Link>
+          <Link
+            href="/"
+            className="flex h-10 w-full items-center justify-center rounded-full text-xs font-semibold text-ink-secondary hover:bg-subtle hover:text-ink"
+          >
+            חזרה לדף הבית
+          </Link>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+async function JoinInviteLoader({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}) {
+  const { token } = await params;
+
+  if (!isSupabaseConfigured()) {
+    return (
+      <InvalidInviteCard
+        title="קישור ההזמנה אינו פעיל במצב דמו"
+        description="קישורי הזמנה משפחתיים פועלים רק כאשר חיבור הענן (Supabase) מוגדר."
+        icon={ShieldAlert}
+      />
+    );
+  }
+
+  const preview = await previewHouseholdInvite(token);
+
+  if (preview.status === "expired") {
+    return (
+      <InvalidInviteCard
+        title="תוקף קישור ההזמנה פג"
+        description="קישור ההזמנה הזה כבר אינו בתוקף. בקש ממנהל המשפחה ליצור קישור חדש מתוך 'ניהול משפחה' ולשלוח שוב בוואטסאפ."
+        icon={Clock}
+      />
+    );
+  }
+
+  if (preview.status === "exhausted") {
+    return (
+      <InvalidInviteCard
+        title="קישור ההזמנה כבר נוצל במלואו"
+        description="קישור זה הגיע למספר המרבי של מצטרפים. בקש ממנהל המשפחה לשלוח קישור הזמנה חדש."
+        icon={AlertTriangle}
+      />
+    );
+  }
+
+  if (preview.status === "unconfigured") {
+    return (
+      <InvalidInviteCard
+        title="שירות ההזמנות טרם הוגדר בשרת"
+        description="יש להגדיר את המשתנה SUPABASE_SERVICE_ROLE_KEY בשרת כדי להפעיל הצטרפות באמצעות קישור הזמנה."
+        icon={ShieldAlert}
+      />
+    );
+  }
+
+  if (preview.status !== "valid") {
+    return (
+      <InvalidInviteCard
+        title="קישור ההזמנה לא נמצא"
+        description="ייתכן שהקישור בוטל על ידי מנהל המשפחה או שנעתיק חלקית. בדוק שהקישור מלא ובקש קישור חדש במידת הצורך."
+        icon={ShieldAlert}
+      />
+    );
+  }
+
+  // Check if visitor is already signed in with Google
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const userEmail = user?.email?.trim().toLowerCase() ?? null;
+  const fullNameFromGoogle =
+    typeof user?.user_metadata?.full_name === "string"
+      ? user.user_metadata.full_name.trim()
+      : "";
+  const defaultDisplayName =
+    fullNameFromGoogle ||
+    (userEmail ? userEmail.split("@")[0]?.replace(/[._-]+/g, " ") : "") ||
+    "";
+
+  return (
+    <JoinInviteClient
+      token={token}
+      householdName={preview.householdName}
+      role={preview.role}
+      expiresAt={preview.expiresAt}
+      isSignedIn={Boolean(userEmail)}
+      userEmail={userEmail}
+      defaultDisplayName={defaultDisplayName}
+      isLiveMode={true}
+    />
+  );
+}
+
+export default function JoinInvitePage({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
+          <div className="liquid-glass h-80 w-full max-w-md animate-pulse rounded-[32px]" />
+        </main>
+      }
+    >
+      <JoinInviteLoader params={params} />
+    </Suspense>
+  );
+}

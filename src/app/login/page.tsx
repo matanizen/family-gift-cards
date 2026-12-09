@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { AlertCircle, Lock, ShieldCheck } from "lucide-react";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { sanitizeInternalRedirectPath } from "@/lib/invite-utils";
 
 export const metadata = {
   title: "התחברות",
@@ -14,36 +16,55 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   missing_code: "חסר קוד אימות מ-Google. נסה להתחבר שוב.",
 };
 
-async function LoginErrorBanner({
+async function LoginActions({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string | string[] }>;
+  searchParams: Promise<{
+    error?: string | string[];
+    next?: string | string[];
+  }>;
 }) {
   const params = await searchParams;
   const rawError = params.error;
   const errorKey = Array.isArray(rawError) ? rawError[0] : rawError;
-  if (!errorKey) return null;
+  const rawNext = params.next;
+  const nextParam = Array.isArray(rawNext) ? rawNext[0] : rawNext;
+  const safeNext = nextParam
+    ? sanitizeInternalRedirectPath(nextParam, "")
+    : undefined;
 
-  const message =
-    AUTH_ERROR_MESSAGES[errorKey] ??
-    "אירעה שגיאה בתהליך ההתחברות. נסה שוב בעוד רגע.";
+  const message = errorKey
+    ? AUTH_ERROR_MESSAGES[errorKey] ??
+      "אירעה שגיאה בתהליך ההתחברות. נסה שוב בעוד רגע."
+    : null;
 
   return (
-    <div
-      id="login-error-banner"
-      role="alert"
-      className="mt-5 flex items-start gap-2.5 rounded-2xl border border-danger/20 bg-danger-soft px-4 py-3 text-right text-xs font-medium text-danger"
-    >
-      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-      <span>{message}</span>
-    </div>
+    <>
+      {message && (
+        <div
+          id="login-error-banner"
+          role="alert"
+          className="mt-5 flex items-start gap-2.5 rounded-2xl border border-danger/20 bg-danger-soft px-4 py-3 text-right text-xs font-medium text-danger"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{message}</span>
+        </div>
+      )}
+
+      <div className="mt-6">
+        <GoogleSignInButton nextPath={safeNext} />
+      </div>
+    </>
   );
 }
 
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string | string[] }>;
+  searchParams: Promise<{
+    error?: string | string[];
+    next?: string | string[];
+  }>;
 }) {
   return (
     <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
@@ -62,32 +83,53 @@ export default function LoginPage({
             הכספת המשפחתית
           </h1>
           <p className="mt-2 max-w-xs text-sm leading-relaxed text-ink-secondary">
-            שוברי מתנה, זיכויים ומסמכים חשובים במקום אחד מאובטח לכל המשפחה.
+            שוברי מתנה, זיכויים ומסמכים חשובים במקום אחד מאובטח — לכל משפחה
+            כספת פרטית משלה.
           </p>
         </div>
 
-        <Suspense fallback={null}>
-          <LoginErrorBanner searchParams={searchParams} />
+        <Suspense
+          fallback={
+            <div className="mt-6">
+              <GoogleSignInButton />
+            </div>
+          }
+        >
+          <LoginActions searchParams={searchParams} />
         </Suspense>
-
-        <div className="mt-6">
-          <GoogleSignInButton />
-        </div>
 
         <div className="mt-6 space-y-2.5 rounded-[22px] border border-hairline/80 bg-card/65 p-4 text-xs text-ink-secondary backdrop-blur-sm">
           <div className="flex items-center gap-2 font-semibold text-brand">
             <ShieldCheck className="h-4 w-4 shrink-0" />
-            <span>גישה מאובטחת למשפחה בלבד</span>
+            <span>כספת משפחתית מבודדת ומוצפנת</span>
           </div>
           <p className="leading-relaxed">
-            רק כתובות Google המופיעות ברשימה המאושרת של המשפחה יכולות לצפות או
-            לערוך פריטים בכספת.
+            התחברו עם Google כדי ליצור כספת משפחתית חדשה בחינם או להצטרף לכספת
+            קיימת באמצעות קישור הזמנה.
           </p>
           <div className="flex items-center gap-1.5 pt-1 text-[11px] text-ink-muted">
             <Lock className="h-3.5 w-3.5 shrink-0" />
-            <span>מוגן באמצעות HTTPS, OAuth 2.0 ו-Row-Level Security</span>
+            <span>
+              מוגן ב-AES-256-GCM, OAuth 2.0 ובידוד נתונים מלא (RLS)
+            </span>
           </div>
         </div>
+
+        <footer className="mt-5 flex items-center justify-center gap-4 text-xs text-ink-muted">
+          <Link
+            href="/privacy"
+            className="transition-colors hover:text-brand hover:underline"
+          >
+            מדיניות פרטיות
+          </Link>
+          <span aria-hidden="true">•</span>
+          <Link
+            href="/terms"
+            className="transition-colors hover:text-brand hover:underline"
+          >
+            תנאי שימוש
+          </Link>
+        </footer>
       </section>
     </main>
   );
