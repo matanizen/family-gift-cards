@@ -5,7 +5,9 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import {
   ACTIVE_HOUSEHOLD_COOKIE,
+  HOUSEHOLD_MISMATCH_ERROR,
   getAuthorizedFamilyMember,
+  isExpectedHouseholdMatch,
 } from "@/lib/auth";
 import { resolveHouseholdDek } from "@/lib/crypto/household-dek";
 import {
@@ -75,6 +77,14 @@ async function setActiveHouseholdCookie(householdId: string | null) {
 }
 
 /**
+ * Clears the HttpOnly `fv_household_id` cookie during Sign Out so a shared
+ * device or next login never inherits the previous session's selected vault.
+ */
+export async function clearActiveHouseholdCookieAction(): Promise<void> {
+  await setActiveHouseholdCookie(null);
+}
+
+/**
  * Self-serve household creation (used on `/onboarding` and "צור כספת נוספת").
  * Calls the atomic `create_household_with_admin` Postgres RPC so any signed-in
  * Google user can immediately spin up their own isolated family vault.
@@ -114,6 +124,12 @@ export async function createHouseholdAction(input: {
 
   if (rpcError) {
     console.error("[createHouseholdAction] RPC failed:", rpcError);
+    if (rpcError.message?.includes("MAX_HOUSEHOLDS_REACHED")) {
+      return {
+        error:
+          "הגעת למגבלת 10 כספות למשתמש. ניתן למחוק כספת שאינה בשימוש ונסה שוב.",
+      };
+    }
     return {
       error: "יצירת הכספת נכשלה. ודא שמיגרציית 005 הורצה ב-Supabase ונסה שוב.",
     };
@@ -165,10 +181,19 @@ export async function switchHouseholdAction(
  */
 export async function renameHouseholdAction(input: {
   name: string;
+  expectedHouseholdId?: string;
 }): Promise<{ name?: string; error?: string }> {
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized" || auth.member.role !== "admin") {
     return { error: "רק מנהל משפחה יכול לשנות את שם הכספת." };
+  }
+  if (
+    !isExpectedHouseholdMatch(
+      auth.member.householdId,
+      input.expectedHouseholdId
+    )
+  ) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   const parsed = renameHouseholdSchema.safeParse(input);
@@ -196,7 +221,9 @@ export async function renameHouseholdAction(input: {
  * Prevents leaving an orphaned household if the user is the sole remaining admin
  * while other members are still inside.
  */
-export async function leaveHouseholdAction(): Promise<{
+export async function leaveHouseholdAction(
+  expectedHouseholdId?: string
+): Promise<{
   ok?: boolean;
   hasRemainingVaults?: boolean;
   error?: string;
@@ -204,6 +231,9 @@ export async function leaveHouseholdAction(): Promise<{
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized") {
     return { error: "נדרשת התחברות." };
+  }
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   const householdId = auth.member.householdId;
@@ -276,10 +306,19 @@ export async function leaveHouseholdAction(): Promise<{
  */
 export async function deleteHouseholdAction(input: {
   confirmName: string;
+  expectedHouseholdId?: string;
 }): Promise<{ ok?: boolean; hasRemainingVaults?: boolean; error?: string }> {
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized" || auth.member.role !== "admin") {
     return { error: "רק מנהל משפחה יכול למחוק את הכספת לצמיתות." };
+  }
+  if (
+    !isExpectedHouseholdMatch(
+      auth.member.householdId,
+      input.expectedHouseholdId
+    )
+  ) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   const expected = auth.member.householdName.trim();
@@ -400,6 +439,7 @@ export async function createHouseholdInviteAction(input?: {
   role?: "member" | "admin";
   expiresInDays?: number;
   maxUses?: number;
+  expectedHouseholdId?: string;
 }): Promise<{
   token?: string;
   invite?: HouseholdInviteSummary;
@@ -408,6 +448,14 @@ export async function createHouseholdInviteAction(input?: {
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized" || auth.member.role !== "admin") {
     return { error: "רק מנהל משפחה יכול ליצור קישור הזמנה." };
+  }
+  if (
+    !isExpectedHouseholdMatch(
+      auth.member.householdId,
+      input?.expectedHouseholdId
+    )
+  ) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   const parsed = createInviteSchema.safeParse({
@@ -464,11 +512,15 @@ export async function createHouseholdInviteAction(input?: {
  * Revokes an active household invite link immediately (admin only).
  */
 export async function revokeHouseholdInviteAction(
-  inviteId: string
+  inviteId: string,
+  expectedHouseholdId?: string
 ): Promise<{ ok?: boolean; error?: string }> {
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized" || auth.member.role !== "admin") {
     return { error: "רק מנהל משפחה יכול לבטל קישור הזמנה." };
+  }
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   const supabase = await createSupabaseServerClient();

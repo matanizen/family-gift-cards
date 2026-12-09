@@ -2,7 +2,11 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
-import { getAuthorizedFamilyMember } from "@/lib/auth";
+import {
+  HOUSEHOLD_MISMATCH_ERROR,
+  getAuthorizedFamilyMember,
+  isExpectedHouseholdMatch,
+} from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export interface IntakeTokenSummary {
@@ -67,7 +71,8 @@ export async function listIntakeTokensAction(): Promise<{
 }
 
 export async function createIntakeTokenAction(
-  rawLabel?: string
+  rawLabel?: string,
+  expectedHouseholdId?: string
 ): Promise<{
   token?: IntakeTokenSummary;
   rawSecret?: string;
@@ -77,6 +82,9 @@ export async function createIntakeTokenAction(
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized") {
     return { error: "אין הרשאה ליצור טוקן." };
+  }
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   const label = (rawLabel ?? "").trim().slice(0, 60) || "iPhone Shortcut";
@@ -140,11 +148,15 @@ export async function createIntakeTokenAction(
 }
 
 export async function revokeIntakeTokenAction(
-  tokenId: string
+  tokenId: string,
+  expectedHouseholdId?: string
 ): Promise<{ error?: string }> {
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized") {
     return { error: "אין הרשאה לבטל טוקן." };
+  }
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   if (!uuidSchema.safeParse(tokenId).success) {

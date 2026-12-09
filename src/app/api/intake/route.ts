@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
 
   const publicConfig = getSupabaseConfig();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!publicConfig || !serviceRoleKey) {
+  if (!publicConfig.url || !serviceRoleKey) {
     return intakeError(
       "השרת אינו מוגדר לחיבור Supabase (חסר SUPABASE_SERVICE_ROLE_KEY).",
       503
@@ -164,12 +164,20 @@ export async function POST(request: NextRequest) {
 
   const memberDisplayName =
     (memberRes.data.display_name as string)?.trim() || "משפחה";
-  const isE2eeHousehold =
-    householdRes.data.encryption_mode === "e2ee" &&
-    Boolean(householdRes.data.e2ee_public_key_jwk);
+  const isE2eeHousehold = householdRes.data.encryption_mode === "e2ee";
   const e2eePublicKeyJwk = isE2eeHousehold
-    ? (householdRes.data.e2ee_public_key_jwk as Record<string, unknown>)
+    ? (householdRes.data.e2ee_public_key_jwk as Record<string, unknown> | null)
     : null;
+
+  if (isE2eeHousehold && !e2eePublicKeyJwk) {
+    console.error(
+      `[/api/intake] Refusing plaintext fallback for E2EE household ${householdId}: missing e2ee_public_key_jwk`
+    );
+    return intakeError(
+      "מפתח ההצפנה הציבורי של הכספת חסר. לא ניתן לשמור פריט ללא הצפנה.",
+      500
+    );
+  }
 
   const dek = isE2eeHousehold
     ? null
@@ -403,19 +411,25 @@ export async function POST(request: NextRequest) {
       // Zero-Knowledge Public-Key Sealed Box:
       // Server encrypts with household's RSA-OAEP-256 public key & discards the
       // ephemeral AES key immediately; only unlocked family devices can unseal.
-      const sealed = sealPayloadForE2eeHousehold({
-        householdId,
-        publicKeyJwk: e2eePublicKeyJwk,
-        payload: {
-          v: 1,
-          title: scanned.title,
-          merchantOrIssuer: scanned.merchantOrIssuer,
-          ...(scanned.notes ? { notes: scanned.notes } : {}),
-          tags,
-          metadata: rawMetadata,
-        },
-        attachmentBytes: fileBuffer,
-      });
+      let sealed: ReturnType<typeof sealPayloadForE2eeHousehold>;
+      try {
+        sealed = sealPayloadForE2eeHousehold({
+          householdId,
+          publicKeyJwk: e2eePublicKeyJwk,
+          payload: {
+            v: 1,
+            title: scanned.title,
+            merchantOrIssuer: scanned.merchantOrIssuer,
+            ...(scanned.notes ? { notes: scanned.notes } : {}),
+            tags,
+            metadata: rawMetadata,
+          },
+          attachmentBytes: fileBuffer,
+        });
+      } catch (sealErr) {
+        console.error("[/api/intake] E2EE sealing failed:", sealErr);
+        return intakeError("הצפנת הפריט עבור הכספת נכשלה.", 500);
+      }
 
       const { data: inserted, error: insertErr } = await supabase
         .from("vault_items")

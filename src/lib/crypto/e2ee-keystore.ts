@@ -34,16 +34,28 @@ function openKeystoreDb(): Promise<IDBDatabase | null> {
   });
 }
 
+function buildKeystoreId(householdId: string, userScope?: string | null): string {
+  const normalizedUser = userScope?.trim().toLowerCase();
+  return normalizedUser ? `${normalizedUser}:${householdId}` : householdId;
+}
+
 export async function saveHouseholdVaultKey(
   householdId: string,
-  key: CryptoKey
+  key: CryptoKey,
+  userScope?: string | null
 ): Promise<boolean> {
   const db = await openKeystoreDb();
   if (!db) return false;
+  const scopedKey = buildKeystoreId(householdId, userScope);
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).put(key, householdId);
+      const store = tx.objectStore(STORE_NAME);
+      store.put(key, scopedKey);
+      // Remove any legacy unscoped entry so another account on this device cannot inherit it
+      if (scopedKey !== householdId) {
+        store.delete(householdId);
+      }
       tx.oncomplete = () => {
         db.close();
         resolve(true);
@@ -60,14 +72,16 @@ export async function saveHouseholdVaultKey(
 }
 
 export async function loadHouseholdVaultKey(
-  householdId: string
+  householdId: string,
+  userScope?: string | null
 ): Promise<CryptoKey | null> {
   const db = await openKeystoreDb();
   if (!db) return null;
+  const scopedKey = buildKeystoreId(householdId, userScope);
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_NAME, "readonly");
-      const req = tx.objectStore(STORE_NAME).get(householdId);
+      const req = tx.objectStore(STORE_NAME).get(scopedKey);
       req.onsuccess = () => {
         db.close();
         const val = req.result;
@@ -84,13 +98,21 @@ export async function loadHouseholdVaultKey(
   });
 }
 
-export async function clearHouseholdVaultKey(householdId: string): Promise<void> {
+export async function clearHouseholdVaultKey(
+  householdId: string,
+  userScope?: string | null
+): Promise<void> {
   const db = await openKeystoreDb();
   if (!db) return;
+  const scopedKey = buildKeystoreId(householdId, userScope);
   await new Promise<void>((resolve) => {
     try {
       const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).delete(householdId);
+      const store = tx.objectStore(STORE_NAME);
+      store.delete(scopedKey);
+      if (scopedKey !== householdId) {
+        store.delete(householdId);
+      }
       tx.oncomplete = () => {
         db.close();
         resolve();
@@ -104,6 +126,45 @@ export async function clearHouseholdVaultKey(householdId: string): Promise<void>
       resolve();
     }
   });
+}
+
+/**
+ * Purges ALL cached E2EE Household Vault Keys from IndexedDB (called on Sign Out
+ * so shared devices/iPads never retain decryption keys for signed-out accounts).
+ */
+export async function clearAllHouseholdVaultKeys(): Promise<void> {
+  const db = await openKeystoreDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).clear();
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve();
+      };
+      tx.onabort = () => {
+        db.close();
+        resolve();
+      };
+    } catch {
+      db.close();
+      resolve();
+    }
+  });
+}
+
+export function clearPendingInviteVaultKey(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(PENDING_FRAGMENT_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 /**

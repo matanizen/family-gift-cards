@@ -24,6 +24,7 @@ import { formatHebrewDateTime } from "@/types/vault";
 
 interface IosShortcutModalProps {
   isLiveMode: boolean;
+  householdId?: string;
   onClose: () => void;
   onNotify: (message: string) => void;
 }
@@ -32,6 +33,7 @@ const DEFAULT_APP_URL = "https://family-gift-cards.vercel.app";
 
 export function IosShortcutModal({
   isLiveMode,
+  householdId,
   onClose,
   onNotify,
 }: IosShortcutModalProps) {
@@ -108,7 +110,7 @@ export function IosShortcutModal({
     setError(null);
     setCreating(true);
     try {
-      const res = await createIntakeTokenAction(labelInput);
+      const res = await createIntakeTokenAction(labelInput, householdId);
       if (res.migrationRequired) {
         setMigrationRequired(true);
       }
@@ -132,7 +134,7 @@ export function IosShortcutModal({
     setRevokingId(tokenId);
     setError(null);
     try {
-      const res = await revokeIntakeTokenAction(tokenId);
+      const res = await revokeIntakeTokenAction(tokenId, householdId);
       if (res.error) {
         setError(res.error);
         return;

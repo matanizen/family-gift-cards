@@ -7,6 +7,7 @@ import {
 } from "@/lib/balance-sync";
 import { balanceSyncAiSchema } from "@/lib/balance-sync-schema";
 import { consumeHouseholdAiScanQuota } from "@/lib/quotas";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   MAX_MONETARY_AMOUNT,
   inferMimeTypeFromName,
@@ -209,7 +210,11 @@ export async function POST(request: NextRequest) {
 
   // Enforce per-household daily AI quota before invoking Gemini
   if (auth.status === "authorized") {
-    const quota = await consumeHouseholdAiScanQuota(auth.member.householdId);
+    const quotaClient = await createSupabaseServerClient();
+    const quota = await consumeHouseholdAiScanQuota(
+      auth.member.householdId,
+      quotaClient
+    );
     if (!quota.allowed) {
       if (text && !imageFile) {
         const localFallback = parseBalanceTextLocally(

@@ -356,7 +356,7 @@ async function cleanupOrphanedScanTempFiles(
       .from("households")
       .select("id, name, encryption_mode")
       .in("id", householdIds),
-    resendKey
+    resendKey || hasPush
       ? supabase
           .from("family_members")
           .select("household_id, email")
@@ -365,7 +365,7 @@ async function cleanupOrphanedScanTempFiles(
     hasPush
       ? supabase
           .from("push_subscriptions")
-          .select("household_id, endpoint, p256dh, auth")
+          .select("household_id, member_email, endpoint, p256dh, auth")
           .in("household_id", householdIds)
       : Promise.resolve({ data: [], error: null }),
   ]);
@@ -382,6 +382,7 @@ async function cleanupOrphanedScanTempFiles(
   }
 
   const emailsByHousehold = new Map<string, string[]>();
+  const activeMemberEmailsByHousehold = new Map<string, Set<string>>();
   for (const m of membersRes.data ?? []) {
     const hid = m.household_id as string;
     const email = String(m.email ?? "").trim();
@@ -389,12 +390,26 @@ async function cleanupOrphanedScanTempFiles(
     const list = emailsByHousehold.get(hid) ?? [];
     list.push(email);
     emailsByHousehold.set(hid, list);
+
+    const activeSet = activeMemberEmailsByHousehold.get(hid) ?? new Set<string>();
+    activeSet.add(email.toLowerCase());
+    activeMemberEmailsByHousehold.set(hid, activeSet);
   }
 
   const subsByHousehold = new Map<string, StoredPushSubscription[]>();
   for (const s of subsRes.data ?? []) {
     const hid = s.household_id as string;
+    const subEmail = String(
+      (s as { member_email?: string | null }).member_email ?? ""
+    )
+      .trim()
+      .toLowerCase();
     if (!hid) continue;
+    const activeSet = activeMemberEmailsByHousehold.get(hid);
+    // Defense-in-depth: never send Push alerts to a member removed from the household
+    if (subEmail && (!activeSet || !activeSet.has(subEmail))) {
+      continue;
+    }
     const list = subsByHousehold.get(hid) ?? [];
     list.push({
       endpoint: s.endpoint as string,

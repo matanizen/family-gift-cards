@@ -2,7 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getAuthorizedFamilyMember } from "@/lib/auth";
+import {
+  HOUSEHOLD_MISMATCH_ERROR,
+  getAuthorizedFamilyMember,
+  isExpectedHouseholdMatch,
+} from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   mapDbRowToVaultItem,
@@ -15,6 +19,8 @@ import { isValidIsoDate, type VaultItem } from "@/types/vault";
 
 const E2EE_PLACEHOLDER_TITLE = "פריט מוצפן";
 const E2EE_PLACEHOLDER_MERCHANT = "מוצפן מקצה לקצה";
+const E2EE_REQUIRED_ERROR =
+  "הכספת אינה פועלת במצב הצפנה מקצה לקצה. רענן את הדף ונסה שוב.";
 
 const uuidSchema = z.string().uuid("מזהה פריט לא תקין");
 
@@ -28,6 +34,7 @@ const e2eePayloadSchema = z
   );
 
 const enableE2eeSchema = z.object({
+  expectedHouseholdId: uuidSchema.optional(),
   bundle: z.object({
     salt: z.string().min(8).max(128),
     wrappedKeyPassphrase: e2eePayloadSchema,
@@ -55,6 +62,7 @@ const enableE2eeSchema = z.object({
 });
 
 const createE2eeItemSchema = z.object({
+  expectedHouseholdId: uuidSchema.optional(),
   itemType: z.enum(["gift_card", "store_credit", "document"]),
   expiresAt: z
     .string()
@@ -66,6 +74,7 @@ const createE2eeItemSchema = z.object({
 });
 
 const updateE2eeItemSchema = z.object({
+  expectedHouseholdId: uuidSchema.optional(),
   id: uuidSchema,
   itemType: z.enum(["gift_card", "store_credit", "document"]).optional(),
   status: z.enum(["active", "used", "expired", "archived"]).optional(),
@@ -86,7 +95,9 @@ const updateE2eeItemSchema = z.object({
  * Wizard to fetch signed download URLs for all unencrypted household attachments
  * so the browser can re-encrypt them into `.enc` blobs client-side.
  */
-export async function getAllHouseholdAttachmentSignedUrlsAction(): Promise<{
+export async function getAllHouseholdAttachmentSignedUrlsAction(
+  expectedHouseholdId?: string
+): Promise<{
   attachments?: Array<{
     id: string;
     itemId: string;
@@ -99,6 +110,9 @@ export async function getAllHouseholdAttachmentSignedUrlsAction(): Promise<{
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized" || auth.member.role !== "admin") {
     return { error: "רק מנהל משפחה יכול להפעיל הצפנה מקצה לקצה." };
+  }
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   const householdId = auth.member.householdId;
@@ -154,11 +168,12 @@ export async function getAllHouseholdAttachmentSignedUrlsAction(): Promise<{
 }
 
 /**
- * Commits the 1-click upgrade from Standard Mode to Zero-Knowledge E2EE Mode:
- * - Saves the client-wrapped key bundle + RSA public key onto `public.households`
- * - Replaces every migrated item's plaintext columns with placeholders + `e2ee_payload`
- * - Points migrated `item_attachments` rows to their new `.enc` blobs & removes
- *   the old plaintext Storage files.
+ * Atomically commits the 1-click upgrade from Standard Mode to Zero-Knowledge
+ * E2EE Mode via Migration 007's `enable_household_e2ee_tx` PostgreSQL transaction.
+ *
+ * All item updates, attachment pointer updates, and household key-bundle updates
+ * commit or roll back together — eliminating partial-failure data corruption —
+ * and old plaintext Storage objects are only removed after DB commit succeeds.
  */
 export async function enableHouseholdE2eeAction(
   input: z.infer<typeof enableE2eeSchema>
@@ -166,10 +181,6 @@ export async function enableHouseholdE2eeAction(
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized" || auth.member.role !== "admin") {
     return { error: "רק מנהל משפחה יכול להפעיל הצפנה מקצה לקצה." };
-  }
-
-  if (auth.member.encryptionMode === "e2ee") {
-    return { error: "הכספת כבר פועלת במצב הצפנה מקצה לקצה." };
   }
 
   const parsed = enableE2eeSchema.safeParse(input);
@@ -180,89 +191,84 @@ export async function enableHouseholdE2eeAction(
     };
   }
 
+  if (
+    !isExpectedHouseholdMatch(
+      auth.member.householdId,
+      parsed.data.expectedHouseholdId
+    )
+  ) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
+  }
+
+  if (auth.member.encryptionMode === "e2ee") {
+    return { error: "הכספת כבר פועלת במצב הצפנה מקצה לקצה." };
+  }
+
   const householdId = auth.member.householdId;
   const supabase = await createSupabaseServerClient();
 
-  // Validate newStoragePath ownership strictly inside this household
+  // Validate newStoragePath ownership strictly inside this household (must end in .enc)
+  const newUploadedPaths: string[] = [];
   for (const att of parsed.data.migratedAttachments) {
     const expectedPrefix = `${householdId}/${att.itemId}/`;
     if (
       !att.newStoragePath.startsWith(expectedPrefix) ||
+      !att.newStoragePath.endsWith(".enc") ||
       att.newStoragePath.includes("..")
     ) {
       return { error: "נתיב קובץ מוצפן אינו תקין." };
     }
+    newUploadedPaths.push(att.newStoragePath);
   }
 
-  // 1. Update every migrated vault item to E2EE ciphertext (clearing plaintext columns)
-  for (const item of parsed.data.migratedItems) {
-    const { error: itemErr } = await supabase
-      .from("vault_items")
-      .update({
-        title: E2EE_PLACEHOLDER_TITLE,
-        merchant_or_issuer: E2EE_PLACEHOLDER_MERCHANT,
-        notes: null,
-        tags: [],
-        metadata: {},
-        is_e2ee: true,
-        e2ee_payload: item.e2eePayload,
-        e2ee_sealed_key: null,
-      })
-      .eq("id", item.id)
-      .eq("household_id", householdId);
+  const { bundle, migratedItems, migratedAttachments } = parsed.data;
+  const { error: txErr } = await supabase.rpc("enable_household_e2ee_tx", {
+    p_household_id: householdId,
+    p_salt: bundle.salt,
+    p_wrapped_key_passphrase: bundle.wrappedKeyPassphrase,
+    p_wrapped_key_recovery: bundle.wrappedKeyRecovery,
+    p_key_verifier: bundle.keyVerifier,
+    p_public_key_jwk: bundle.publicKeyJwk,
+    p_wrapped_private_key: bundle.wrappedPrivateKey,
+    p_items: migratedItems,
+    p_attachments: migratedAttachments,
+  });
 
-    if (itemErr) {
-      console.error("[enableHouseholdE2eeAction] Item update failed:", itemErr);
-      return { error: "שמירת הפריטים המוצפנים נכשלה. נסה שוב." };
+  if (txErr) {
+    // Roll back any newly uploaded `.enc` blobs so failed upgrades never leak Storage
+    if (newUploadedPaths.length > 0) {
+      for (let i = 0; i < newUploadedPaths.length; i += 100) {
+        await supabase.storage
+          .from(VAULT_STORAGE_BUCKET)
+          .remove(newUploadedPaths.slice(i, i + 100));
+      }
     }
-  }
-
-  // 2. Point migrated attachments to `.enc` paths and mark encrypted
-  const oldPathsToDelete: string[] = [];
-  for (const att of parsed.data.migratedAttachments) {
-    const { error: attErr } = await supabase
-      .from("item_attachments")
-      .update({
-        storage_path: att.newStoragePath,
-        file_size_bytes: att.fileSizeBytes,
-        is_encrypted: true,
-        enc_iv: att.encIv,
-        enc_sealed_key: null,
-      })
-      .eq("id", att.id)
-      .eq("item_id", att.itemId)
-      .eq("household_id", householdId);
-
-    if (attErr) {
-      console.error("[enableHouseholdE2eeAction] Attachment update failed:", attErr);
-      return { error: "עדכון הקבצים המוצפנים נכשל. נסה שוב." };
+    console.error("[enableHouseholdE2eeAction] Atomic RPC failed:", txErr);
+    if (txErr.message?.includes("CONCURRENT_ITEMS_CHANGED")) {
+      return {
+        error:
+          "נוספו או נמחקו פריטים בכספת בזמן ההצפנה. רענן את הדף ונסה להפעיל שוב — אף נתון לא אבד.",
+      };
     }
-    if (att.oldStoragePath !== att.newStoragePath) {
-      oldPathsToDelete.push(att.oldStoragePath);
+    if (
+      txErr.code === "42883" ||
+      txErr.message?.toLowerCase().includes("enable_household_e2ee_tx")
+    ) {
+      return {
+        error:
+          "נדרש להריץ את מיגרציה 007_security_and_integrity_hardening.sql ב-Supabase לפני הפעלת הצפנה מקצה לקצה.",
+      };
     }
+    return {
+      error: "שדרוג ההצפנה בוטל באופן מלא כדי להגן על הנתונים. נסה שוב.",
+    };
   }
 
-  // 3. Flip household row to Zero-Knowledge E2EE mode with wrapped keys
-  const { bundle } = parsed.data;
-  const { error: houseErr } = await supabase
-    .from("households")
-    .update({
-      encryption_mode: "e2ee",
-      e2ee_salt: bundle.salt,
-      e2ee_wrapped_key_passphrase: bundle.wrappedKeyPassphrase,
-      e2ee_wrapped_key_recovery: bundle.wrappedKeyRecovery,
-      e2ee_key_verifier: bundle.keyVerifier,
-      e2ee_public_key_jwk: bundle.publicKeyJwk,
-      e2ee_wrapped_private_key: bundle.wrappedPrivateKey,
-    })
-    .eq("id", householdId);
+  // Transaction committed cleanly: now remove old plaintext attachment blobs
+  const oldPathsToDelete = migratedAttachments
+    .filter((att) => att.oldStoragePath !== att.newStoragePath)
+    .map((att) => att.oldStoragePath);
 
-  if (houseErr) {
-    console.error("[enableHouseholdE2eeAction] Household update failed:", houseErr);
-    return { error: "הפעלת מצב ההצפנה מקצה לקצה על הכספת נכשלה." };
-  }
-
-  // 4. Best-effort cleanup of old plaintext attachment objects in Storage
   if (oldPathsToDelete.length > 0) {
     for (let i = 0; i < oldPathsToDelete.length; i += 100) {
       await supabase.storage
@@ -280,6 +286,7 @@ export async function enableHouseholdE2eeAction(
  * Zero plaintext title, merchant, cardCode, PIN, balance, or notes touch the DB.
  */
 export async function createE2eeVaultItemAction(input: {
+  expectedHouseholdId?: string;
   itemType: "gift_card" | "store_credit" | "document";
   expiresAt: string | null;
   e2eePayload: string;
@@ -294,6 +301,19 @@ export async function createE2eeVaultItemAction(input: {
     return {
       error: parsed.error.issues[0]?.message ?? "הנתונים המוצפנים אינם תקינים.",
     };
+  }
+
+  if (
+    !isExpectedHouseholdMatch(
+      auth.member.householdId,
+      parsed.data.expectedHouseholdId
+    )
+  ) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
+  }
+
+  if (auth.member.encryptionMode !== "e2ee") {
+    return { error: E2EE_REQUIRED_ERROR };
   }
 
   const householdId = auth.member.householdId;
@@ -340,6 +360,7 @@ export async function createE2eeVaultItemAction(input: {
  * deductions, set balance, AI sync, mark used/undo, and unsealing).
  */
 export async function updateE2eeVaultItemAction(input: {
+  expectedHouseholdId?: string;
   id: string;
   itemType?: "gift_card" | "store_credit" | "document";
   status?: "active" | "used" | "expired" | "archived";
@@ -357,6 +378,19 @@ export async function updateE2eeVaultItemAction(input: {
     return {
       error: parsed.error.issues[0]?.message ?? "הנתונים המוצפנים אינם תקינים.",
     };
+  }
+
+  if (
+    !isExpectedHouseholdMatch(
+      auth.member.householdId,
+      parsed.data.expectedHouseholdId
+    )
+  ) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
+  }
+
+  if (auth.member.encryptionMode !== "e2ee") {
+    return { error: E2EE_REQUIRED_ERROR };
   }
 
   const householdId = auth.member.householdId;
@@ -458,15 +492,28 @@ export async function updateE2eeVaultItemAction(input: {
 
 /**
  * Silently replaces an `/api/intake` RSA-sealed item with its HVK-encrypted
- * ciphertext and clears `e2ee_sealed_key`.
+ * ciphertext and clears `e2ee_sealed_key` (guarded so already-unsealed items
+ * are never overwritten).
  */
 export async function unsealE2eeVaultItemAction(input: {
+  expectedHouseholdId?: string;
   id: string;
   e2eePayload: string;
 }): Promise<{ ok?: boolean; error?: string }> {
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized") {
     return { error: "אין הרשאה." };
+  }
+  if (
+    !isExpectedHouseholdMatch(
+      auth.member.householdId,
+      input.expectedHouseholdId
+    )
+  ) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
+  }
+  if (auth.member.encryptionMode !== "e2ee") {
+    return { error: E2EE_REQUIRED_ERROR };
   }
   if (!uuidSchema.safeParse(input.id).success) {
     return { error: "מזהה לא תקין." };
@@ -483,7 +530,8 @@ export async function unsealE2eeVaultItemAction(input: {
       e2ee_sealed_key: null,
     })
     .eq("id", input.id)
-    .eq("household_id", auth.member.householdId);
+    .eq("household_id", auth.member.householdId)
+    .not("e2ee_sealed_key", "is", null);
 
   if (error) {
     console.error("[unsealE2eeVaultItemAction] Failed:", error);

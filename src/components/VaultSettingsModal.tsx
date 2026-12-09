@@ -38,7 +38,9 @@ import {
   switchHouseholdAction,
 } from "@/app/actions/household";
 import type { FamilyMember, HouseholdSummary } from "@/lib/auth";
+import { clearHouseholdVaultKey } from "@/lib/crypto/e2ee-keystore";
 import { buildRecommendAppWhatsAppUrl } from "@/lib/invite-utils";
+import { clearOfflineVaultCache } from "@/lib/offline-cache";
 import { useThemePreference, type ThemePreference } from "@/lib/theme";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { downloadVaultBackup } from "@/lib/vault-export";
@@ -216,7 +218,10 @@ export function VaultSettingsModal({
     setHouseholdError(null);
     setRenaming(true);
     try {
-      const res = await renameHouseholdAction({ name: trimmed });
+      const res = await renameHouseholdAction({
+        name: trimmed,
+        expectedHouseholdId: currentMember.householdId,
+      });
       if (res.error) {
         setHouseholdError(res.error);
         return;
@@ -235,11 +240,17 @@ export function VaultSettingsModal({
     setHouseholdError(null);
     setLeaving(true);
     try {
-      const res = await leaveHouseholdAction();
+      const res = await leaveHouseholdAction(currentMember?.householdId);
       if (res.error) {
         setHouseholdError(res.error);
         setConfirmLeave(false);
         return;
+      }
+      if (currentMember) {
+        await Promise.allSettled([
+          clearHouseholdVaultKey(currentMember.householdId, currentMember.email),
+          clearOfflineVaultCache(),
+        ]);
       }
       onNotify("עזבת את הכספת בהצלחה");
       onClose();
@@ -263,10 +274,17 @@ export function VaultSettingsModal({
     try {
       const res = await deleteHouseholdAction({
         confirmName: deleteConfirmText,
+        expectedHouseholdId: currentMember?.householdId,
       });
       if (res.error) {
         setHouseholdError(res.error);
         return;
+      }
+      if (currentMember) {
+        await Promise.allSettled([
+          clearHouseholdVaultKey(currentMember.householdId, currentMember.email),
+          clearOfflineVaultCache(),
+        ]);
       }
       onNotify("הכספת וכל הנתונים נמחקו לצמיתות");
       onClose();
