@@ -29,16 +29,26 @@
 
   /* Liquid Glass Optical Primitives */
   --glass-bg: rgba(255, 255, 255, 0.68);
-  --glass-bg-elevated: rgba(255, 255, 255, 0.82);
-  --glass-bg-sheet: rgba(246, 250, 255, 0.86);
-  --glass-bg-active: rgba(255, 255, 255, 0.94);
+  --glass-bg-elevated: rgba(255, 255, 255, 0.86);
+  --glass-bg-sheet: rgba(246, 250, 255, 0.88);
+  --glass-bg-active: rgba(255, 255, 255, 0.96);
   --glass-border: rgba(255, 255, 255, 0.82);
   --glass-border-outer: rgba(15, 35, 66, 0.07);
-  --glass-specular: rgba(255, 255, 255, 0.92);
+  --glass-specular: rgba(255, 255, 255, 0.94);
   --glass-shadow-sm: rgba(15, 35, 66, 0.06);
   --glass-shadow-lg: rgba(15, 45, 92, 0.11);
   --glass-shadow-hover: rgba(0, 102, 224, 0.14);
   --glass-surface: rgba(237, 242, 248, 0.72);
+  --tab-indicator-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(235, 245, 255, 0.94) 100%
+  );
+  --tab-indicator-border: rgba(0, 122, 255, 0.16);
+  --tab-indicator-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 4px 16px -4px rgba(0, 122, 255, 0.22),
+    0 2px 6px -2px rgba(15, 35, 66, 0.08);
   --canvas-mesh:
     radial-gradient(62% 48% at 88% 4%, rgba(10, 132, 255, 0.16) 0%, transparent 66%),
     radial-gradient(56% 46% at 10% 24%, rgba(120, 188, 255, 0.2) 0%, transparent 68%),
@@ -76,16 +86,25 @@
     --status-danger-soft: rgba(255, 69, 58, 0.18);
 
     --glass-bg: rgba(22, 32, 46, 0.64);
-    --glass-bg-elevated: rgba(28, 41, 58, 0.78);
-    --glass-bg-sheet: rgba(18, 27, 39, 0.88);
-    --glass-bg-active: rgba(255, 255, 255, 0.14);
+    --glass-bg-elevated: rgba(24, 36, 52, 0.86);
+    --glass-bg-sheet: rgba(18, 27, 39, 0.9);
+    --glass-bg-active: rgba(41, 151, 255, 0.22);
     --glass-border: rgba(255, 255, 255, 0.14);
     --glass-border-outer: rgba(0, 0, 0, 0.35);
-    --glass-specular: rgba(255, 255, 255, 0.22);
+    --glass-specular: rgba(255, 255, 255, 0.24);
     --glass-shadow-sm: rgba(0, 0, 0, 0.32);
     --glass-shadow-lg: rgba(0, 0, 0, 0.52);
     --glass-shadow-hover: rgba(41, 151, 255, 0.2);
     --glass-surface: rgba(10, 16, 24, 0.72);
+    --tab-indicator-bg: linear-gradient(
+      180deg,
+      rgba(52, 156, 255, 0.28) 0%,
+      rgba(26, 114, 224, 0.2) 100%
+    );
+    --tab-indicator-border: rgba(112, 188, 255, 0.34);
+    --tab-indicator-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.26),
+      0 6px 20px -4px rgba(10, 132, 255, 0.36);
     --canvas-mesh:
       radial-gradient(60% 45% at 88% 6%, rgba(10, 132, 255, 0.2) 0%, transparent 64%),
       radial-gradient(54% 46% at 12% 28%, rgba(46, 118, 214, 0.14) 0%, transparent 68%),
@@ -123,16 +142,25 @@
   --status-danger-soft: rgba(255, 69, 58, 0.18);
 
   --glass-bg: rgba(22, 32, 46, 0.64);
-  --glass-bg-elevated: rgba(28, 41, 58, 0.78);
-  --glass-bg-sheet: rgba(18, 27, 39, 0.88);
-  --glass-bg-active: rgba(255, 255, 255, 0.14);
+  --glass-bg-elevated: rgba(24, 36, 52, 0.86);
+  --glass-bg-sheet: rgba(18, 27, 39, 0.9);
+  --glass-bg-active: rgba(41, 151, 255, 0.22);
   --glass-border: rgba(255, 255, 255, 0.14);
   --glass-border-outer: rgba(0, 0, 0, 0.35);
-  --glass-specular: rgba(255, 255, 255, 0.22);
+  --glass-specular: rgba(255, 255, 255, 0.24);
   --glass-shadow-sm: rgba(0, 0, 0, 0.32);
   --glass-shadow-lg: rgba(0, 0, 0, 0.52);
   --glass-shadow-hover: rgba(41, 151, 255, 0.2);
   --glass-surface: rgba(10, 16, 24, 0.72);
+  --tab-indicator-bg: linear-gradient(
+    180deg,
+    rgba(52, 156, 255, 0.28) 0%,
+    rgba(26, 114, 224, 0.2) 100%
+  );
+  --tab-indicator-border: rgba(112, 188, 255, 0.34);
+  --tab-indicator-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 6px 20px -4px rgba(10, 132, 255, 0.36);
   --canvas-mesh:
     radial-gradient(60% 45% at 88% 6%, rgba(10, 132, 255, 0.2) 0%, transparent 64%),
     radial-gradient(54% 46% at 12% 28%, rgba(46, 118, 214, 0.14) 0%, transparent 68%),
@@ -396,3 +424,92 @@ input[type="date"]::-webkit-date-and-time-value {
 .animate-sheet-up {
   animation: sheet-up 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+/* ============================================================================
+ * Smooth Apple iOS 26 Gliding Tab Indicator & Directional Content Transitions
+ * ============================================================================ */
+
+/* Spring-gliding Liquid Glass bubble indicator for mobile dock, desktop rail & segmented controls */
+.liquid-tab-indicator {
+  background-image: var(--tab-indicator-bg);
+  border: 1px solid var(--tab-indicator-border);
+  box-shadow: var(--tab-indicator-shadow);
+  will-change: transform, opacity;
+  transition:
+    transform 380ms cubic-bezier(0.28, 1.06, 0.36, 1),
+    opacity 200ms ease;
+}
+
+/* High-contrast pure-white gliding pill for CashierCodeModal */
+.liquid-tab-indicator-cashier {
+  background-color: #ffffff;
+  box-shadow:
+    0 2px 8px -2px rgba(0, 0, 0, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.06);
+  will-change: transform;
+  transition: transform 340ms cubic-bezier(0.28, 1.06, 0.36, 1);
+}
+
+/* Directional RTL page tab transitions (forward = right-to-left, backward = left-to-right) */
+@keyframes tab-enter-forward {
+  from {
+    opacity: 0;
+    transform: translate3d(-22px, 0, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tab-enter-backward {
+  from {
+    opacity: 0;
+    transform: translate3d(22px, 0, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tab-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-tab-enter-forward {
+  animation: tab-enter-forward 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.animate-tab-enter-backward {
+  animation: tab-enter-backward 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.animate-tab-panel-in {
+  animation: tab-panel-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-tab-indicator,
+  .liquid-tab-indicator-cashier {
+    transition-duration: 120ms;
+    transition-timing-function: ease;
+  }
+
+  .animate-tab-enter-forward,
+  .animate-tab-enter-backward,
+  .animate-tab-panel-in {
+    animation-duration: 1ms;
+  }
+}
+

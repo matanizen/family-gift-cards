@@ -167,53 +167,66 @@ export function CashierCodeModal({
 
         {/* Scrollable Pure-White High-Contrast Scanning Surface */}
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
-          {/* Format Toggle: Barcode vs QR */}
+          {/* Format Toggle: Barcode vs QR with Gliding Pill Indicator */}
           <div
             role="tablist"
             aria-label="פורמט סריקה"
-            className="grid grid-cols-2 gap-1 rounded-full bg-neutral-100 p-1"
+            className="rounded-full bg-neutral-100 p-1"
           >
-            <button
-              id="cashier-mode-barcode"
-              type="button"
-              role="tab"
-              aria-selected={effectiveFormat === "barcode"}
-              disabled={!activeSupportsBarcode}
-              onClick={() => setFormat("barcode")}
-              className={`flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors disabled:opacity-40 ${
-                effectiveFormat === "barcode"
-                  ? "bg-white text-neutral-950 shadow-xs"
-                  : "text-neutral-600 hover:text-neutral-900"
-              }`}
-            >
-              <ScanBarcode className="h-4 w-4" />
-              <span>ברקוד (Code 128)</span>
-            </button>
-            <button
-              id="cashier-mode-qr"
-              type="button"
-              role="tab"
-              aria-selected={effectiveFormat === "qr"}
-              onClick={() => setFormat("qr")}
-              className={`flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors ${
-                effectiveFormat === "qr"
-                  ? "bg-white text-neutral-950 shadow-xs"
-                  : "text-neutral-600 hover:text-neutral-900"
-              }`}
-            >
-              <QrCode className="h-4 w-4" />
-              <span>קוד QR</span>
-            </button>
+            <div className="relative grid grid-cols-2">
+              <span
+                aria-hidden="true"
+                className="liquid-tab-indicator-cashier pointer-events-none absolute inset-y-0 right-0 w-1/2 rounded-full"
+                style={{
+                  transform: `translate3d(${
+                    effectiveFormat === "barcode" ? 0 : -100
+                  }%, 0, 0)`,
+                }}
+              />
+              <button
+                id="cashier-mode-barcode"
+                type="button"
+                role="tab"
+                aria-selected={effectiveFormat === "barcode"}
+                disabled={!activeSupportsBarcode}
+                onClick={() => setFormat("barcode")}
+                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors duration-200 disabled:opacity-40 ${
+                  effectiveFormat === "barcode"
+                    ? "text-neutral-950"
+                    : "text-neutral-600 hover:text-neutral-900"
+                }`}
+              >
+                <ScanBarcode className="h-4 w-4" />
+                <span>ברקוד (Code 128)</span>
+              </button>
+              <button
+                id="cashier-mode-qr"
+                type="button"
+                role="tab"
+                aria-selected={effectiveFormat === "qr"}
+                onClick={() => setFormat("qr")}
+                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors duration-200 ${
+                  effectiveFormat === "qr"
+                    ? "text-neutral-950"
+                    : "text-neutral-600 hover:text-neutral-900"
+                }`}
+              >
+                <QrCode className="h-4 w-4" />
+                <span>קוד QR</span>
+              </button>
+            </div>
           </div>
 
           {/* Pure White High-Contrast Code Box */}
           <div className="rounded-2xl border-2 border-neutral-200 bg-white px-4 py-6">
-            <CheckoutCodeSvg
-              value={activeCode}
-              format={effectiveFormat}
-              barcodeHeight={116}
-              qrSize={220}
-            />
+            <div key={effectiveFormat} className="animate-tab-panel-in">
+              <CheckoutCodeSvg
+                value={activeCode}
+                format={effectiveFormat}
+                barcodeHeight={116}
+                qrSize={220}
+              />
+            </div>
 
             <div
               id="cashier-active-code"

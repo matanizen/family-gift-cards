@@ -404,71 +404,87 @@ export function SmartBalancePanel({
           </div>
         ) : (
           <>
-            {/* 3-Tab Smart Balance Pill Switcher */}
+            {/* 3-Tab Smart Balance Pill Switcher with Gliding Liquid Glass Indicator */}
             <div
               role="tablist"
               aria-label="אפשרויות עדכון יתרה"
-              className="mt-4 grid grid-cols-3 gap-1 rounded-full bg-subtle/85 p-1"
+              className="mt-4 rounded-full bg-subtle/85 p-1"
             >
-              <button
-                id="balance-tab-deduct"
-                type="button"
-                role="tab"
-                aria-selected={effectiveTab === "deduct"}
-                disabled={isUsed}
-                onClick={() => {
-                  setActiveTab("deduct");
-                  setDeductError(null);
-                }}
-                className={`flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-all disabled:opacity-40 sm:px-2 sm:text-xs ${
-                  effectiveTab === "deduct"
-                    ? "liquid-pill-active"
-                    : "text-ink-secondary hover:text-ink"
-                }`}
-              >
-                <Minus className="h-3.5 w-3.5 shrink-0" />
-                <span>ניכוי</span>
-              </button>
+              <div className="relative grid grid-cols-3">
+                <span
+                  aria-hidden="true"
+                  className="liquid-tab-indicator pointer-events-none absolute inset-y-0 right-0 w-1/3 rounded-full"
+                  style={{
+                    transform: `translate3d(${
+                      (effectiveTab === "deduct"
+                        ? 0
+                        : effectiveTab === "set"
+                          ? 1
+                          : 2) * -100
+                    }%, 0, 0)`,
+                  }}
+                />
+                <button
+                  id="balance-tab-deduct"
+                  type="button"
+                  role="tab"
+                  aria-selected={effectiveTab === "deduct"}
+                  disabled={isUsed}
+                  onClick={() => {
+                    setActiveTab("deduct");
+                    setDeductError(null);
+                  }}
+                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-colors duration-200 disabled:opacity-40 sm:px-2 sm:text-xs ${
+                    effectiveTab === "deduct"
+                      ? "text-brand"
+                      : "text-ink-secondary hover:text-ink"
+                  }`}
+                >
+                  <Minus className="h-3.5 w-3.5 shrink-0" />
+                  <span>ניכוי</span>
+                </button>
 
-              <button
-                id="balance-tab-set"
-                type="button"
-                role="tab"
-                aria-selected={effectiveTab === "set"}
-                onClick={() => {
-                  setActiveTab("set");
-                  setSetError(null);
-                }}
-                className={`flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-all sm:px-2 sm:text-xs ${
-                  effectiveTab === "set"
-                    ? "liquid-pill-active"
-                    : "text-ink-secondary hover:text-ink"
-                }`}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
-                <span>יתרה</span>
-              </button>
+                <button
+                  id="balance-tab-set"
+                  type="button"
+                  role="tab"
+                  aria-selected={effectiveTab === "set"}
+                  onClick={() => {
+                    setActiveTab("set");
+                    setSetError(null);
+                  }}
+                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-colors duration-200 sm:px-2 sm:text-xs ${
+                    effectiveTab === "set"
+                      ? "text-brand"
+                      : "text-ink-secondary hover:text-ink"
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                  <span>יתרה</span>
+                </button>
 
-              <button
-                id="balance-tab-ai"
-                type="button"
-                role="tab"
-                aria-selected={effectiveTab === "ai"}
-                onClick={() => {
-                  setActiveTab("ai");
-                  setAiError(null);
-                }}
-                className={`flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-all sm:px-2 sm:text-xs ${
-                  effectiveTab === "ai"
-                    ? "liquid-pill-active"
-                    : "text-ink-secondary hover:text-ink"
-                }`}
-              >
-                <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                <span>סנכרון AI</span>
-              </button>
+                <button
+                  id="balance-tab-ai"
+                  type="button"
+                  role="tab"
+                  aria-selected={effectiveTab === "ai"}
+                  onClick={() => {
+                    setActiveTab("ai");
+                    setAiError(null);
+                  }}
+                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-colors duration-200 sm:px-2 sm:text-xs ${
+                    effectiveTab === "ai"
+                      ? "text-brand"
+                      : "text-ink-secondary hover:text-ink"
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span>סנכרון AI</span>
+                </button>
+              </div>
             </div>
 
+            <div key={effectiveTab} className="animate-tab-panel-in">
             {/* Tab 1: Deduct Spend (default for active cards) */}
             {effectiveTab === "deduct" && !isUsed && (
               <form onSubmit={handleDeductSubmit} noValidate className="mt-3">
@@ -703,6 +719,7 @@ export function SmartBalancePanel({
                 )}
               </form>
             )}
+            </div>
           </>
         )}
       </div>

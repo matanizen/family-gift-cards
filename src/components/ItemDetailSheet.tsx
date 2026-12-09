@@ -465,33 +465,44 @@ export function ItemDetailSheet({
                   >
                     <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                       <div className="inline-flex rounded-full bg-subtle/85 p-1">
-                        <button
-                          id="sheet-code-format-barcode"
-                          type="button"
-                          disabled={!cardCodeSupportsBarcode}
-                          onClick={() => setCodeFormat("barcode")}
-                          className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-all disabled:opacity-40 ${
-                            effectiveCodeFormat === "barcode"
-                              ? "liquid-pill-active"
-                              : "text-ink-muted hover:text-ink"
-                          }`}
-                        >
-                          <ScanBarcode className="h-3.5 w-3.5" />
-                          ברקוד
-                        </button>
-                        <button
-                          id="sheet-code-format-qr"
-                          type="button"
-                          onClick={() => setCodeFormat("qr")}
-                          className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-all ${
-                            effectiveCodeFormat === "qr"
-                              ? "liquid-pill-active"
-                              : "text-ink-muted hover:text-ink"
-                          }`}
-                        >
-                          <QrCode className="h-3.5 w-3.5" />
-                          QR
-                        </button>
+                        <div className="relative grid grid-cols-2">
+                          <span
+                            aria-hidden="true"
+                            className="liquid-tab-indicator pointer-events-none absolute inset-y-0 right-0 w-1/2 rounded-full"
+                            style={{
+                              transform: `translate3d(${
+                                effectiveCodeFormat === "barcode" ? 0 : -100
+                              }%, 0, 0)`,
+                            }}
+                          />
+                          <button
+                            id="sheet-code-format-barcode"
+                            type="button"
+                            disabled={!cardCodeSupportsBarcode}
+                            onClick={() => setCodeFormat("barcode")}
+                            className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors duration-200 disabled:opacity-40 ${
+                              effectiveCodeFormat === "barcode"
+                                ? "text-brand"
+                                : "text-ink-muted hover:text-ink"
+                            }`}
+                          >
+                            <ScanBarcode className="h-3.5 w-3.5" />
+                            ברקוד
+                          </button>
+                          <button
+                            id="sheet-code-format-qr"
+                            type="button"
+                            onClick={() => setCodeFormat("qr")}
+                            className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors duration-200 ${
+                              effectiveCodeFormat === "qr"
+                                ? "text-brand"
+                                : "text-ink-muted hover:text-ink"
+                            }`}
+                          >
+                            <QrCode className="h-3.5 w-3.5" />
+                            QR
+                          </button>
+                        </div>
                       </div>
 
                       <button
@@ -513,12 +524,14 @@ export function ItemDetailSheet({
                       aria-label="הגדל ברקוד או קוד QR לסריקה בקופה"
                       className="block w-full rounded-2xl border border-neutral-200 bg-white px-3 py-3.5 transition-colors hover:border-brand/50"
                     >
-                      <CheckoutCodeSvg
-                        value={cardCode}
-                        format={effectiveCodeFormat}
-                        barcodeHeight={64}
-                        qrSize={138}
-                      />
+                      <div key={effectiveCodeFormat} className="animate-tab-panel-in">
+                        <CheckoutCodeSvg
+                          value={cardCode}
+                          format={effectiveCodeFormat}
+                          barcodeHeight={64}
+                          qrSize={138}
+                        />
+                      </div>
                       <span
                         dir="ltr"
                         className="mt-2 block truncate text-center font-mono text-[11px] font-semibold tracking-wider text-neutral-700"
