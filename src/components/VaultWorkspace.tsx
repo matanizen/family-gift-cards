@@ -388,6 +388,9 @@ export function VaultWorkspace({
   );
 
   const [activeTab, setActiveTab] = useState<NavTab>("home");
+  const [tabTransitionDir, setTabTransitionDir] = useState<
+    "forward" | "backward" | "none"
+  >("none");
   const [searchQuery, setSearchQuery] = useState("");
   const [voucherFilter, setVoucherFilter] = useState<VoucherFilter>("all");
   const [docCategoryFilter, setDocCategoryFilter] = useState<
@@ -1504,12 +1507,31 @@ export function VaultWorkspace({
     }
   };
 
+  const navItems: { id: NavTab; label: string; icon: typeof Home }[] = [
+    { id: "home", label: "ראשי", icon: Home },
+    { id: "vouchers", label: "שוברים וזיכויים", icon: Gift },
+    { id: "documents", label: "מסמכים", icon: FileText },
+  ];
+
+  const activeNavIndex = searchQuery
+    ? -1
+    : navItems.findIndex((item) => item.id === activeTab);
+
   /**
-   * Resets sub-filters on tab switch and scrolls back to top (instant on switch,
-   * smooth when tapping the already-active tab, matching native iOS behavior).
+   * Resets sub-filters on tab switch, records directional RTL transition, and scrolls back to top
+   * (instant on switch, smooth when tapping the already-active tab, matching native iOS behavior).
    */
   const handleNavigateTab = (id: NavTab) => {
     const isSameTab = activeTab === id && !searchQuery && !activeTagFilter;
+    const prevIndex = navItems.findIndex((item) => item.id === activeTab);
+    const nextIndex = navItems.findIndex((item) => item.id === id);
+
+    if (nextIndex !== prevIndex) {
+      setTabTransitionDir(nextIndex > prevIndex ? "forward" : "backward");
+    } else if (searchQuery) {
+      setTabTransitionDir("backward");
+    }
+
     setActiveTab(id);
     setSearchQuery("");
     setActiveTagFilter(null);
@@ -1546,12 +1568,6 @@ export function VaultWorkspace({
   const defaultAddType: VaultItemType =
     activeTab === "documents" ? "document" : "gift_card";
 
-  const navItems: { id: NavTab; label: string; icon: typeof Home }[] = [
-    { id: "home", label: "ראשי", icon: Home },
-    { id: "vouchers", label: "שוברים וזיכויים", icon: Gift },
-    { id: "documents", label: "מסמכים", icon: FileText },
-  ];
-
   const isAdmin = currentMember?.role === "admin";
   const pageTitle = searchQuery
     ? "תוצאות חיפוש"
@@ -1560,6 +1576,14 @@ export function VaultWorkspace({
       : activeTab === "vouchers"
         ? "שוברים וזיכויים"
         : "מסמכים חשובים";
+
+  const tabContentAnimClass = searchQuery
+    ? ""
+    : tabTransitionDir === "forward"
+      ? "animate-tab-enter-forward"
+      : tabTransitionDir === "backward"
+        ? "animate-tab-enter-backward"
+        : "";
 
   return (
     <div
@@ -1608,25 +1632,40 @@ export function VaultWorkspace({
           </button>
 
           <nav aria-label="ניווט ראשי" className="mt-5 space-y-1">
-            {navItems.map(({ id, label, icon: Icon }) => {
-              const active = activeTab === id && !searchQuery;
-              return (
-                <button
-                  key={id}
-                  id={`desktop-nav-${id}`}
-                  type="button"
-                  onClick={() => handleNavigateTab(id)}
-                  className={`flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium transition-all ${
-                    active
-                      ? "liquid-pill-active font-semibold text-brand"
-                      : "text-ink-secondary hover:bg-subtle hover:text-ink"
-                  }`}
-                >
-                  <Icon className="h-4.5 w-4.5" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
+            <div className="relative grid grid-rows-3 gap-1.5">
+              <span
+                aria-hidden="true"
+                className="liquid-tab-indicator pointer-events-none absolute inset-x-0 top-0 h-11 rounded-full"
+                style={{
+                  transform: `translate3d(0, calc(${Math.max(0, activeNavIndex)} * (100% + 6px)), 0)`,
+                  opacity: activeNavIndex >= 0 ? 1 : 0,
+                }}
+              />
+              {navItems.map(({ id, label, icon: Icon }) => {
+                const active = activeTab === id && !searchQuery;
+                return (
+                  <button
+                    key={id}
+                    id={`desktop-nav-${id}`}
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => handleNavigateTab(id)}
+                    className={`relative z-10 flex h-11 w-full items-center gap-3 rounded-full px-4 text-sm transition-colors duration-200 ${
+                      active
+                        ? "font-semibold text-brand"
+                        : "font-medium text-ink-secondary hover:bg-subtle/60 hover:text-ink"
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4.5 w-4.5 transition-transform duration-250 ${
+                        active ? "scale-110" : "scale-100"
+                      }`}
+                    />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
             <div className="my-2.5 h-px bg-hairline/80" />
 
@@ -1753,7 +1792,14 @@ export function VaultWorkspace({
                   className="shrink-0 rounded-2xl shadow-sm ring-1 ring-white/50 lg:hidden"
                 />
                 <div className="min-w-0">
-                  <h1 className="truncate text-lg font-bold leading-tight tracking-tight text-ink lg:text-2xl">
+                  <h1
+                    key={searchQuery ? "search" : activeTab}
+                    className={`truncate text-lg font-bold leading-tight tracking-tight text-ink lg:text-2xl ${
+                      tabTransitionDir !== "none" || searchQuery
+                        ? "animate-tab-panel-in"
+                        : ""
+                    }`}
+                  >
                     {pageTitle}
                   </h1>
                   <p className="truncate text-[11px] text-ink-muted lg:hidden">
@@ -1877,6 +1923,8 @@ export function VaultWorkspace({
             </div>
           )}
 
+          {/* Directional RTL Animated Tab Viewport */}
+          <div key={activeTab} className={tabContentAnimClass}>
           {/* Apple Wallet Ocean Blue Liquid Glass Hero Card (Home Tab) */}
           {activeTab === "home" && !searchQuery && (
             <section
@@ -2152,68 +2200,80 @@ export function VaultWorkspace({
           </div>
 
           {/* Vault Items Grid */}
-          {visibleItems.length > 0 ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {visibleItems.map((item) => (
-                <VaultItemCard
-                  key={item.id}
-                  item={item}
-                  todayIso={todayIso}
-                  isCopied={copiedId === item.id}
-                  activeTagFilter={activeTagFilter}
-                  onSelect={handleSelectCard}
-                  onCopyCode={handleCopyCode}
-                  onSelectTag={handleToggleTagFilter}
-                  onShowCashierCode={handleShowCashierCard}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="liquid-glass rounded-[30px] px-6 py-12 text-center">
-              <p className="text-sm font-semibold text-ink">
-                {items.length === 0
-                  ? "הכספת המשפחתית עדיין ריקה"
-                  : "לא נמצאו פריטים להצגה"}
-              </p>
-              <p className="mt-1 text-xs text-ink-muted">
-                {items.length === 0
-                  ? "הוסף את השובר, הזיכוי או המסמך הראשון — אפשר גם לסרוק ישירות מתמונה!"
-                  : "נסה לשנות את הסינון או הוסף פריט חדש לכספת המשפחתית."}
-              </p>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                {searchQuery && (
-                  <button
-                    id="empty-clear-search"
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    נקה חיפוש
-                  </button>
-                )}
-                {activeTagFilter && (
-                  <button
-                    id="empty-clear-tag"
-                    type="button"
-                    onClick={() => setActiveTagFilter(null)}
-                    className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    נקה סינון תגית
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setIsAddOpen(true)}
-                  className="liquid-brand-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white"
-                >
-                  <Plus className="h-4 w-4" />
-                  הוסף פריט חדש
-                </button>
+          <div
+            key={`${voucherFilter}-${effectiveDocCategoryFilter}-${activeTagFilter ?? ""}`}
+            className={
+              voucherFilter !== "all" ||
+              effectiveDocCategoryFilter !== "הכל" ||
+              activeTagFilter !== null
+                ? "animate-tab-panel-in"
+                : undefined
+            }
+          >
+            {visibleItems.length > 0 ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {visibleItems.map((item) => (
+                  <VaultItemCard
+                    key={item.id}
+                    item={item}
+                    todayIso={todayIso}
+                    isCopied={copiedId === item.id}
+                    activeTagFilter={activeTagFilter}
+                    onSelect={handleSelectCard}
+                    onCopyCode={handleCopyCode}
+                    onSelectTag={handleToggleTagFilter}
+                    onShowCashierCode={handleShowCashierCard}
+                  />
+                ))}
               </div>
-            </div>
-          )}
+            ) : (
+              <div className="liquid-glass rounded-[30px] px-6 py-12 text-center">
+                <p className="text-sm font-semibold text-ink">
+                  {items.length === 0
+                    ? "הכספת המשפחתית עדיין ריקה"
+                    : "לא נמצאו פריטים להצגה"}
+                </p>
+                <p className="mt-1 text-xs text-ink-muted">
+                  {items.length === 0
+                    ? "הוסף את השובר, הזיכוי או המסמך הראשון — אפשר גם לסרוק ישירות מתמונה!"
+                    : "נסה לשנות את הסינון או הוסף פריט חדש לכספת המשפחתית."}
+                </p>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  {searchQuery && (
+                    <button
+                      id="empty-clear-search"
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      נקה חיפוש
+                    </button>
+                  )}
+                  {activeTagFilter && (
+                    <button
+                      id="empty-clear-tag"
+                      type="button"
+                      onClick={() => setActiveTagFilter(null)}
+                      className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      נקה סינון תגית
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsAddOpen(true)}
+                    className="liquid-brand-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white"
+                  >
+                    <Plus className="h-4 w-4" />
+                    הוסף פריט חדש
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+          </div>
         </main>
       </div>
 
@@ -2223,27 +2283,42 @@ export function VaultWorkspace({
         className="bottom-safe-float pointer-events-none fixed inset-x-0 z-40 px-4 lg:hidden"
       >
         <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-2.5">
-          {/* Floating Liquid Glass Capsule */}
-          <div className="liquid-dock flex flex-1 items-center justify-between gap-1 rounded-full p-1.5">
-            {navItems.map(({ id, label, icon: Icon }) => {
-              const active = activeTab === id && !searchQuery;
-              return (
-                <button
-                  key={id}
-                  id={`mobile-nav-${id}`}
-                  type="button"
-                  onClick={() => handleNavigateTab(id)}
-                  className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-2 py-2 text-[10px] font-medium transition-all active:scale-95 ${
-                    active
-                      ? "liquid-pill-active font-semibold text-brand"
-                      : "text-ink-secondary hover:text-ink"
-                  }`}
-                >
-                  <Icon className="h-4.5 w-4.5" />
-                  <span className="truncate">{label}</span>
-                </button>
-              );
-            })}
+          {/* Floating Liquid Glass Capsule with Spring-Gliding Active Pill */}
+          <div className="liquid-dock flex-1 rounded-full p-1.5">
+            <div className="relative grid grid-cols-3">
+              <span
+                aria-hidden="true"
+                className="liquid-tab-indicator pointer-events-none absolute inset-y-0 right-0 w-1/3 rounded-full"
+                style={{
+                  transform: `translate3d(${Math.max(0, activeNavIndex) * -100}%, 0, 0)`,
+                  opacity: activeNavIndex >= 0 ? 1 : 0,
+                }}
+              />
+              {navItems.map(({ id, label, icon: Icon }) => {
+                const active = activeTab === id && !searchQuery;
+                return (
+                  <button
+                    key={id}
+                    id={`mobile-nav-${id}`}
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => handleNavigateTab(id)}
+                    className={`relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-full px-2 py-2 text-[10px] transition-colors duration-200 active:scale-95 ${
+                      active
+                        ? "font-semibold text-brand"
+                        : "font-medium text-ink-secondary hover:text-ink"
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4.5 w-4.5 transition-transform duration-300 ${
+                        active ? "-translate-y-0.5 scale-110" : "scale-100"
+                      }`}
+                    />
+                    <span className="truncate">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Detached Circular Ocean Blue Liquid Glass "+" Orb */}

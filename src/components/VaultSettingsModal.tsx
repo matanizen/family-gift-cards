@@ -127,29 +127,43 @@ export function VaultSettingsModal({
             <div
               role="radiogroup"
               aria-label="בחירת ערכת נושא"
-              className="mt-3 grid grid-cols-3 gap-1 rounded-full bg-subtle/85 p-1"
+              className="mt-3 rounded-full bg-subtle/85 p-1"
             >
-              {THEME_OPTIONS.map(({ id, label, icon: Icon }) => {
-                const active = preference === id;
-                return (
-                  <button
-                    key={id}
-                    id={`theme-option-${id}`}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setPreference(id)}
-                    className={`flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-all ${
-                      active
-                        ? "liquid-pill-active"
-                        : "text-ink-secondary hover:text-ink"
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
+              <div className="relative grid grid-cols-3">
+                <span
+                  aria-hidden="true"
+                  className="liquid-tab-indicator pointer-events-none absolute inset-y-0 right-0 w-1/3 rounded-full"
+                  style={{
+                    transform: `translate3d(${
+                      Math.max(
+                        0,
+                        THEME_OPTIONS.findIndex((opt) => opt.id === preference)
+                      ) * -100
+                    }%, 0, 0)`,
+                  }}
+                />
+                {THEME_OPTIONS.map(({ id, label, icon: Icon }) => {
+                  const active = preference === id;
+                  return (
+                    <button
+                      key={id}
+                      id={`theme-option-${id}`}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setPreference(id)}
+                      className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-colors duration-200 ${
+                        active
+                          ? "text-brand"
+                          : "text-ink-secondary hover:text-ink"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="mt-3 flex items-center gap-1.5 text-[11px] text-ink-muted">

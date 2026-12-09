@@ -1019,39 +1019,62 @@ export function AddItemModal({
             )}
           </div>
 
-          {/* Dynamic Item Type Picker (Create Mode only) */}
+          {/* Dynamic Item Type Picker (Create Mode only) with Gliding Liquid Glass Indicator */}
           {!isEdit && (
-            <div className="grid grid-cols-3 gap-2 rounded-[22px] bg-subtle/70 p-1.5">
-              {(
-                ["gift_card", "store_credit", "document"] as VaultItemType[]
-              ).map((type) => {
-                const cfg = VAULT_TYPE_REGISTRY[type];
-                const active = itemType === type;
-                return (
-                  <button
-                    key={type}
-                    id={`pick-type-${type}`}
-                    type="button"
-                    onClick={() => {
-                      dirtyFieldsRef.current.add("itemType");
-                      setItemType(type);
-                      if (saveError) setSaveError(null);
-                    }}
-                    className={`flex min-w-0 flex-col items-center gap-1.5 rounded-2xl p-2.5 text-xs font-semibold transition-all ${
-                      active
-                        ? "liquid-pill-active"
-                        : "text-ink-secondary hover:bg-card/50 hover:text-ink"
-                    }`}
-                  >
-                    {type === "gift_card" && <Gift className="h-5 w-5" />}
-                    {type === "store_credit" && (
-                      <ReceiptText className="h-5 w-5" />
-                    )}
-                    {type === "document" && <FileText className="h-5 w-5" />}
-                    <span className="truncate">{cfg.labelSingular}</span>
-                  </button>
-                );
-              })}
+            <div className="rounded-[22px] bg-subtle/75 p-1.5">
+              <div className="relative grid grid-cols-3">
+                <span
+                  aria-hidden="true"
+                  className="liquid-tab-indicator pointer-events-none absolute inset-y-0 right-0 w-1/3 rounded-2xl"
+                  style={{
+                    transform: `translate3d(${
+                      (itemType === "gift_card"
+                        ? 0
+                        : itemType === "store_credit"
+                          ? 1
+                          : 2) * -100
+                    }%, 0, 0)`,
+                  }}
+                />
+                {(
+                  ["gift_card", "store_credit", "document"] as VaultItemType[]
+                ).map((type) => {
+                  const cfg = VAULT_TYPE_REGISTRY[type];
+                  const active = itemType === type;
+                  return (
+                    <button
+                      key={type}
+                      id={`pick-type-${type}`}
+                      type="button"
+                      onClick={() => {
+                        dirtyFieldsRef.current.add("itemType");
+                        setItemType(type);
+                        if (saveError) setSaveError(null);
+                      }}
+                      className={`relative z-10 flex min-w-0 flex-col items-center gap-1.5 rounded-2xl p-2.5 text-xs font-semibold transition-colors duration-200 ${
+                        active
+                          ? "text-brand"
+                          : "text-ink-secondary hover:text-ink"
+                      }`}
+                    >
+                      <span
+                        className={`transition-transform duration-250 ${
+                          active ? "scale-110" : "scale-100"
+                        }`}
+                      >
+                        {type === "gift_card" && <Gift className="h-5 w-5" />}
+                        {type === "store_credit" && (
+                          <ReceiptText className="h-5 w-5" />
+                        )}
+                        {type === "document" && (
+                          <FileText className="h-5 w-5" />
+                        )}
+                      </span>
+                      <span className="truncate">{cfg.labelSingular}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
