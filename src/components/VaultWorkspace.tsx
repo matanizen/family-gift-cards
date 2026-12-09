@@ -45,6 +45,7 @@ import {
   updateE2eeVaultItemAction,
 } from "@/app/actions/e2ee";
 import type { SaveVaultItemPayload } from "@/components/AddItemModal";
+import { MobileHeaderMenu } from "@/components/MobileHeaderMenu";
 import { SignOutButton } from "@/components/SignOutButton";
 import { VaultItemCard } from "@/components/VaultItemCard";
 import type {
@@ -2171,7 +2172,10 @@ export function VaultWorkspace({
               })}
             </div>
 
-            <div className="my-2.5 h-px bg-hairline/80" />
+            <div className="my-3 h-px bg-hairline/80" />
+            <div className="px-4 pb-1 text-[11px] font-semibold tracking-wide text-ink-muted">
+              כלים וניהול
+            </div>
 
             <button
               id="desktop-expiry-reminders-button"
@@ -2297,7 +2301,7 @@ export function VaultWorkspace({
         {/* Sticky Translucent Liquid Glass Header */}
         <header className="glass-bar header-safe-top sticky top-0 z-30 border-b border-hairline/60 px-4 pb-3 lg:px-8 lg:py-4">
           <div className="mx-auto flex max-w-4xl flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
-            {/* Top Row: Brand/Title + Floating Circular Glass Orbs (Mobile) */}
+            {/* Top Row: Brand/Title + Clean 2-Orb Action Cluster (Mobile) */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <Image
@@ -2326,21 +2330,8 @@ export function VaultWorkspace({
                 </div>
               </div>
 
-              {/* Mobile Floating Circular Glass Orbs (Sync + Reminders + Settings + Admin + Sign-out) */}
+              {/* Mobile Floating Glass Orbs (Option A: Reminders Bell + Liquid Glass Menu Dropdown) */}
               <div className="flex shrink-0 items-center gap-2 lg:hidden">
-                {isLiveMode && (
-                  <button
-                    id="mobile-sync-button"
-                    type="button"
-                    onClick={handleManualRefresh}
-                    aria-label="סנכרן נתונים מהענן"
-                    className="liquid-orb flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand"
-                  >
-                    <RefreshCw
-                      className={`h-4 w-4 ${isRefreshing ? "animate-spin text-brand" : ""}`}
-                    />
-                  </button>
-                )}
                 <button
                   id="mobile-expiry-reminders-button"
                   type="button"
@@ -2357,35 +2348,25 @@ export function VaultWorkspace({
                     </span>
                   )}
                 </button>
-                <button
-                  id="mobile-settings-button"
-                  type="button"
-                  onClick={() => setIsSettingsOpen(true)}
-                  aria-label="הגדרות וגיבוי"
-                  className="liquid-orb flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand"
-                >
-                  <Settings className="h-4.5 w-4.5" />
-                </button>
-                {isLiveMode && isAdmin && (
-                  <button
-                    id="mobile-family-members-button"
-                    type="button"
-                    onClick={() => {
-                      if (isOffline) {
-                        showToast("ניהול חברי משפחה זמין רק עם חיבור לאינטרנט");
-                        return;
-                      }
-                      setIsMembersOpen(true);
-                    }}
-                    aria-label="ניהול חברי משפחה"
-                    className="liquid-orb flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand"
-                  >
-                    <Users className="h-4.5 w-4.5" />
-                  </button>
-                )}
-                {isLiveMode && (
-                  <SignOutButton id="mobile-sign-out-button" iconOnly />
-                )}
+
+                <MobileHeaderMenu
+                  isLiveMode={isLiveMode}
+                  isAdmin={isAdmin}
+                  isOffline={isOffline}
+                  isRefreshing={isRefreshing}
+                  currentMember={currentMember}
+                  households={households}
+                  onManualRefresh={handleManualRefresh}
+                  onOpenShortcut={() => setIsShortcutOpen(true)}
+                  onOpenMembers={() => {
+                    if (isOffline) {
+                      showToast("ניהול חברי משפחה זמין רק עם חיבור לאינטרנט");
+                      return;
+                    }
+                    setIsMembersOpen(true);
+                  }}
+                  onOpenSettings={() => setIsSettingsOpen(true)}
+                />
               </div>
             </div>
 
