@@ -13,6 +13,10 @@ import {
   deleteGeminiTempFile,
   extractVaultItemWithGemini,
 } from "@/lib/gemini-extract";
+import {
+  checkHouseholdStorageQuota,
+  consumeHouseholdAiScanQuota,
+} from "@/lib/quotas";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import {
   VAULT_STORAGE_BUCKET,
@@ -249,6 +253,29 @@ export async function POST(request: NextRequest) {
     return intakeError("יש לשלוח תמונה, קובץ PDF או הודעת טקסט/קישור לשמירה.", 400);
   }
 
+  // Enforce per-household daily AI scan quota before calling Gemini
+  const aiQuota = await consumeHouseholdAiScanQuota(householdId, supabase);
+  if (!aiQuota.allowed) {
+    return intakeError(
+      aiQuota.errorHebrew ?? "הכספת הגיעה למכסת סריקות ה-AI היומית.",
+      429
+    );
+  }
+
+  // Enforce per-household Storage quota if an attachment is included
+  let attachmentSkippedForQuota = false;
+  if (fileBuffer && fileBuffer.byteLength > 0) {
+    const storageQuota = await checkHouseholdStorageQuota(
+      householdId,
+      fileBuffer.byteLength,
+      supabase
+    );
+    if (!storageQuota.allowed) {
+      // Still allow Gemini extraction of the voucher text/codes, just skip storing the blob
+      attachmentSkippedForQuota = true;
+    }
+  }
+
   let geminiFileName: string | null = null;
   try {
     const extracted = await extractVaultItemWithGemini({
@@ -259,6 +286,10 @@ export async function POST(request: NextRequest) {
       logPrefix: "[/api/intake]",
     });
     geminiFileName = extracted.geminiUploadedFileName;
+
+    if (attachmentSkippedForQuota) {
+      fileBuffer = null;
+    }
 
     if (!extracted.ok) {
       return intakeError(extracted.error, extracted.status);

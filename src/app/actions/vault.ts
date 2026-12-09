@@ -8,6 +8,7 @@ import {
   encryptVaultMetadataSecrets,
 } from "@/lib/crypto/envelope";
 import { resolveHouseholdDek } from "@/lib/crypto/household-dek";
+import { checkHouseholdStorageQuota } from "@/lib/quotas";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   SIGNED_URL_TTL_SECONDS,
@@ -583,6 +584,25 @@ export async function registerAttachmentsAction(
 
   const supabase = await createSupabaseServerClient();
   const paths = parsed.data.map((desc) => desc.storagePath);
+  const totalIncomingBytes = parsed.data.reduce(
+    (sum, desc) => sum + desc.fileSizeBytes,
+    0
+  );
+
+  const storageQuota = await checkHouseholdStorageQuota(
+    householdId,
+    totalIncomingBytes,
+    supabase
+  );
+  if (!storageQuota.allowed) {
+    // Clean up the just-uploaded blobs so rejected files don't linger in Storage
+    await supabase.storage.from(VAULT_STORAGE_BUCKET).remove(paths);
+    return {
+      error:
+        storageQuota.errorHebrew ??
+        "חריגה מנפח האחסון המרבי של הכספת. מחק קבצים ישנים ונסה שוב.",
+    };
+  }
 
   // Insert DB rows and mint fresh Signed URLs concurrently (saves 1 full RTT)
   const [insertRes, signedRes] = await Promise.all([

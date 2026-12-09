@@ -5,6 +5,7 @@ import {
   deleteGeminiTempFile,
   extractVaultItemWithGemini,
 } from "@/lib/gemini-extract";
+import { consumeHouseholdAiScanQuota } from "@/lib/quotas";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { VAULT_STORAGE_BUCKET } from "@/lib/vault-repository";
 import { inferMimeTypeFromName } from "@/types/vault";
@@ -99,6 +100,16 @@ export async function POST(request: NextRequest) {
       { error: "בוצעו יותר מדי סריקות בדקה האחרונה. נסה שוב בעוד רגע." },
       { status: 429 }
     );
+  }
+
+  if (auth.status === "authorized") {
+    const quota = await consumeHouseholdAiScanQuota(auth.member.householdId);
+    if (!quota.allowed) {
+      return NextResponse.json(
+        { error: quota.errorHebrew, code: "DAILY_QUOTA_EXCEEDED" },
+        { status: 429 }
+      );
+    }
   }
 
   const contentType = request.headers.get("content-type") ?? "";

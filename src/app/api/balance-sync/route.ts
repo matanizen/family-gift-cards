@@ -6,6 +6,7 @@ import {
   parseBalanceTextLocally,
 } from "@/lib/balance-sync";
 import { balanceSyncAiSchema } from "@/lib/balance-sync-schema";
+import { consumeHouseholdAiScanQuota } from "@/lib/quotas";
 import {
   MAX_MONETARY_AMOUNT,
   inferMimeTypeFromName,
@@ -204,6 +205,27 @@ export async function POST(request: NextRequest) {
       },
       { status: 503 }
     );
+  }
+
+  // Enforce per-household daily AI quota before invoking Gemini
+  if (auth.status === "authorized") {
+    const quota = await consumeHouseholdAiScanQuota(auth.member.householdId);
+    if (!quota.allowed) {
+      if (text && !imageFile) {
+        const localFallback = parseBalanceTextLocally(
+          text,
+          currentBalance,
+          currency
+        );
+        if (localFallback) {
+          return NextResponse.json({ suggestion: localFallback });
+        }
+      }
+      return NextResponse.json(
+        { error: quota.errorHebrew, code: "DAILY_QUOTA_EXCEEDED" },
+        { status: 429 }
+      );
+    }
   }
 
   // Build multimodal prompt parts for Gemini

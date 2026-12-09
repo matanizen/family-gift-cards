@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthorizedFamilyMember } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -233,9 +233,71 @@ export async function GET(request: NextRequest) {
     });
   }
 
+const ORPHAN_TEMP_MAX_AGE_MS = 60 * 60 * 1000; // 1 hour
+
+/**
+ * Removes orphaned staged scan files (`{householdId}/_scan-tmp/*` and legacy
+ * `_scan-tmp/*`) older than 1 hour so aborted PDF/image scans never accumulate
+ * inside the private Storage bucket.
+ */
+async function cleanupOrphanedScanTempFiles(
+  supabase: SupabaseClient
+): Promise<number> {
+  const cutoffMs = Date.now() - ORPHAN_TEMP_MAX_AGE_MS;
+  const foldersToCheck: string[] = ["_scan-tmp"];
+
+  try {
+    const { data: households } = await supabase
+      .from("households")
+      .select("id")
+      .limit(1000);
+    for (const h of (households ?? []) as Array<{ id: string }>) {
+      if (h.id) foldersToCheck.push(`${h.id}/_scan-tmp`);
+    }
+  } catch {
+    // Still clean legacy root folder if households query fails
+  }
+
+  let totalRemoved = 0;
+  for (const folder of foldersToCheck) {
+    try {
+      const { data: files, error } = await supabase.storage
+        .from("vault-files")
+        .list(folder, { limit: 100 });
+      if (error || !files || files.length === 0) continue;
+
+      const stalePaths: string[] = [];
+      for (const file of files) {
+        if (!file.name || file.name === ".emptyFolderPlaceholder") continue;
+        const createdIso = file.created_at ?? file.updated_at;
+        const createdMs = createdIso ? Date.parse(createdIso) : 0;
+        if (createdMs > 0 && createdMs < cutoffMs) {
+          stalePaths.push(`${folder}/${file.name}`);
+        }
+      }
+
+      if (stalePaths.length > 0) {
+        const { error: rmErr } = await supabase.storage
+          .from("vault-files")
+          .remove(stalePaths);
+        if (!rmErr) {
+          totalRemoved += stalePaths.length;
+        }
+      }
+    } catch {
+      // Best-effort cleanup per household folder
+    }
+  }
+
+  return totalRemoved;
+}
+
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  // Always clean up orphaned `_scan-tmp` staged scans regardless of expiring items
+  const cleanedTempFilesPromise = cleanupOrphanedScanTempFiles(supabase);
 
   const todayIso = getIsraelTodayIso();
   const maxDateIso = addDaysToIso(todayIso, 31);
@@ -277,12 +339,14 @@ export async function GET(request: NextRequest) {
   }
 
   if (dueByHousehold.size === 0) {
+    const cleanedTempFiles = await cleanedTempFilesPromise;
     return NextResponse.json({
       ok: true,
       householdsNotified: 0,
       matchedItems: 0,
       pushSent: 0,
       emailSent: 0,
+      cleanedTempFiles,
     });
   }
 
@@ -404,12 +468,15 @@ export async function GET(request: NextRequest) {
       .in("endpoint", expiredEndpoints);
   }
 
+  const cleanedTempFiles = await cleanedTempFilesPromise;
+
   return NextResponse.json({
     ok: true,
     householdsNotified: dueByHousehold.size,
     matchedItems: totalMatched,
     pushSent: totalPushSent,
     emailSent: totalEmailSent,
+    cleanedTempFiles,
   });
 }
 
