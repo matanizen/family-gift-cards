@@ -48,6 +48,7 @@ async function AuthenticatedVaultLoader() {
       isLiveMode={true}
       currentMember={auth.member}
       households={auth.households}
+      e2eeMetadata={auth.e2eeMetadata}
       initialFamilyMembers={familyMembers}
     />
   );

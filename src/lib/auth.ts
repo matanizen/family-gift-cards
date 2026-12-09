@@ -14,6 +14,15 @@ export interface HouseholdSummary {
   encryptionMode: HouseholdEncryptionMode;
 }
 
+export interface HouseholdE2eeMetadata {
+  salt: string;
+  wrappedKeyPassphrase: string;
+  wrappedKeyRecovery: string;
+  keyVerifier: string;
+  publicKeyJwk: Record<string, unknown> | null;
+  wrappedPrivateKey: string | null;
+}
+
 export interface FamilyMember {
   id: string;
   householdId: string;
@@ -33,6 +42,8 @@ export type AuthCheckResult =
       status: "authorized";
       member: FamilyMember;
       households: HouseholdSummary[];
+      /** Public/wrapped E2EE key metadata when household is in Zero-Knowledge mode */
+      e2eeMetadata: HouseholdE2eeMetadata | null;
       /** Server-only wrapped DEK for Option 1 envelope encryption — NEVER pass to client! */
       wrappedDek: string | null;
       email: string;
@@ -44,6 +55,12 @@ interface JoinedHouseholdRow {
   name: string;
   encryption_mode: string | null;
   wrapped_dek: string | null;
+  e2ee_salt: string | null;
+  e2ee_wrapped_key_passphrase: string | null;
+  e2ee_wrapped_key_recovery: string | null;
+  e2ee_key_verifier: string | null;
+  e2ee_public_key_jwk: Record<string, unknown> | null;
+  e2ee_wrapped_private_key: string | null;
 }
 
 interface MemberQueryRow {
@@ -126,7 +143,13 @@ export const getAuthorizedFamilyMember = cache(
           id,
           name,
           encryption_mode,
-          wrapped_dek
+          wrapped_dek,
+          e2ee_salt,
+          e2ee_wrapped_key_passphrase,
+          e2ee_wrapped_key_recovery,
+          e2ee_key_verifier,
+          e2ee_public_key_jwk,
+          e2ee_wrapped_private_key
         )
       `
       )
@@ -162,6 +185,22 @@ export const getAuthorizedFamilyMember = cache(
     const encryptionMode: HouseholdEncryptionMode =
       selectedHousehold?.encryption_mode === "e2ee" ? "e2ee" : "standard";
 
+    const e2eeMetadata: HouseholdE2eeMetadata | null =
+      encryptionMode === "e2ee" &&
+      selectedHousehold?.e2ee_salt &&
+      selectedHousehold.e2ee_wrapped_key_passphrase &&
+      selectedHousehold.e2ee_wrapped_key_recovery &&
+      selectedHousehold.e2ee_key_verifier
+        ? {
+            salt: selectedHousehold.e2ee_salt,
+            wrappedKeyPassphrase: selectedHousehold.e2ee_wrapped_key_passphrase,
+            wrappedKeyRecovery: selectedHousehold.e2ee_wrapped_key_recovery,
+            keyVerifier: selectedHousehold.e2ee_key_verifier,
+            publicKeyJwk: selectedHousehold.e2ee_public_key_jwk ?? null,
+            wrappedPrivateKey: selectedHousehold.e2ee_wrapped_private_key ?? null,
+          }
+        : null;
+
     const households: HouseholdSummary[] = rows.map((row) => {
       const h = unwrapHousehold(row.households);
       return {
@@ -177,6 +216,7 @@ export const getAuthorizedFamilyMember = cache(
       email: normalizedEmail,
       userId,
       households,
+      e2eeMetadata,
       wrappedDek: selectedHousehold?.wrapped_dek ?? null,
       member: {
         id: selectedRow.id,

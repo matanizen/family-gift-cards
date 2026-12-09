@@ -44,6 +44,8 @@ interface VaultSettingsModalProps {
   households?: HouseholdSummary[];
   onClose: () => void;
   onOpenShortcutSetup: () => void;
+  onOpenE2eeUpgrade?: () => void;
+  onLockE2eeDevice?: () => void;
   onNotify: (message: string) => void;
 }
 
@@ -67,6 +69,8 @@ export function VaultSettingsModal({
   households = [],
   onClose,
   onOpenShortcutSetup,
+  onOpenE2eeUpgrade,
+  onLockE2eeDevice,
   onNotify,
 }: VaultSettingsModalProps) {
   const router = useRouter();
@@ -379,6 +383,60 @@ export function VaultSettingsModal({
                   {householdError}
                 </p>
               )}
+
+              {/* Security & Zero-Knowledge E2EE Upgrade / Lock */}
+              <div className="space-y-2 border-t border-hairline/70 pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-ink-secondary">
+                    רמת אבטחת נתונים
+                  </span>
+                  <span className="text-[11px] font-bold text-brand">
+                    {currentMember.encryptionMode === "e2ee"
+                      ? "Zero-Knowledge (מקצה לקצה)"
+                      : "הצפנת מעטפה AES-256"}
+                  </span>
+                </div>
+
+                {currentMember.encryptionMode === "e2ee" ? (
+                  <div className="space-y-2">
+                    <p className="text-[11px] leading-relaxed text-ink-muted">
+                      כל הפריטים, הקודים והקבצים המצורפים מוצפנים בדפדפן בלבד.
+                    </p>
+                    {onLockE2eeDevice && (
+                      <button
+                        id="settings-lock-e2ee-button"
+                        type="button"
+                        disabled={isBusy}
+                        onClick={onLockE2eeDevice}
+                        className="flex w-full items-center justify-center gap-1.5 rounded-full border border-hairline bg-card/90 py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand disabled:opacity-50"
+                      >
+                        <Lock className="h-3.5 w-3.5 text-brand" />
+                        <span>נעל כספת במכשיר זה</span>
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  isAdmin &&
+                  onOpenE2eeUpgrade && (
+                    <div className="space-y-2">
+                      <p className="text-[11px] leading-relaxed text-ink-muted">
+                        רוצה שגם שרת האפליקציה לא יוכל לקרוא שמות שוברים, קודים
+                        או תמונות? שדרג להצפנה מקצה לקצה עם מפתח שחזור אישי.
+                      </p>
+                      <button
+                        id="settings-upgrade-e2ee-button"
+                        type="button"
+                        disabled={isBusy}
+                        onClick={onOpenE2eeUpgrade}
+                        className="flex w-full items-center justify-center gap-1.5 rounded-full border border-brand/35 bg-brand-soft/45 py-2 text-xs font-semibold text-brand transition-colors hover:bg-brand-soft disabled:opacity-50"
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                        <span>שדרג להצפנה מקצה לקצה (Zero-Knowledge)</span>
+                      </button>
+                    </div>
+                  )
+                )}
+              </div>
             </section>
           )}
 

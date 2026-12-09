@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarPlus,
   Check,
@@ -36,6 +36,10 @@ import {
 import { SmartBalancePanel } from "@/components/SmartBalancePanel";
 import { canEncodeCode128 } from "@/lib/checkout-codes";
 import {
+  decryptAttachmentBytes,
+  unsealEphemeralKey,
+} from "@/lib/crypto/e2ee-client";
+import {
   buildSafeIcsFileName,
   downloadIcsFile,
   generateVaultItemIcs,
@@ -59,6 +63,9 @@ interface ItemDetailSheetProps {
   todayIso: string | null;
   isLiveMode: boolean;
   isOffline?: boolean;
+  householdId?: string;
+  e2eeVaultKey?: CryptoKey | null;
+  e2eeRsaPrivateKey?: CryptoKey | null;
   copiedItemId: string | null;
   onClose: () => void;
   onEdit: (item: VaultItem) => void;
@@ -92,6 +99,9 @@ export function ItemDetailSheet({
   todayIso,
   isLiveMode,
   isOffline = false,
+  householdId,
+  e2eeVaultKey = null,
+  e2eeRsaPrivateKey = null,
   copiedItemId,
   onClose,
   onEdit,
@@ -117,11 +127,23 @@ export function ItemDetailSheet({
   const [codeFormat, setCodeFormat] = useState<CheckoutCodeFormat>("barcode");
   const [cashierOpen, setCashierOpen] = useState(false);
 
-  // Lazy-loaded & auto-refreshable Signed URLs for Private Storage attachments
+  // Lazy-loaded & auto-refreshable Signed URLs (and decrypted blob URLs for E2EE `.enc` files)
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
   const [urlsFetchedForId, setUrlsFetchedForId] = useState<string | null>(null);
   const signedAtRef = useRef<number>(0);
   const refreshedOnceRef = useRef<Set<string>>(new Set());
+  const decryptedBlobUrlsRef = useRef<Set<string>>(new Set());
+
+  const revokeDecryptedBlobs = useCallback(() => {
+    decryptedBlobUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    decryptedBlobUrlsRef.current.clear();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      revokeDecryptedBlobs();
+    };
+  }, [revokeDecryptedBlobs]);
 
   const typeConfig = VAULT_TYPE_REGISTRY[item.itemType];
   const balanceItem = isBalanceItem(item);
@@ -152,18 +174,78 @@ export function ItemDetailSheet({
   const needsSigning =
     isLiveMode &&
     !isOffline &&
-    item.attachments.some(
-      (att) => att.storagePath && !att.previewUrl && !signedUrls[att.id]
-    );
+    item.attachments.some((att) => {
+      if (att.isEncrypted) {
+        return !signedUrls[att.id];
+      }
+      return Boolean(att.storagePath && !att.previewUrl && !signedUrls[att.id]);
+    });
   const loadingUrls = needsSigning && urlsFetchedForId !== item.id;
 
   const isBusy =
     balanceBusy || isToggling || isDeleting || uploadingFiles || deletingAttId !== null;
 
+  const resolveAttachmentsToViewableUrls = useCallback(
+    async (rawUrlsById: Record<string, string>): Promise<Record<string, string>> => {
+      const resolved: Record<string, string> = {};
+      await Promise.all(
+        item.attachments.map(async (att) => {
+          const rawUrl = rawUrlsById[att.id] ?? att.previewUrl;
+          if (!rawUrl) return;
+
+          if (!att.isEncrypted) {
+            resolved[att.id] = rawUrl;
+            return;
+          }
+
+          if (!att.encIv || !householdId) return;
+          try {
+            let decryptKey: CryptoKey | null = e2eeVaultKey;
+            if (att.encSealedKey) {
+              if (!e2eeRsaPrivateKey) return;
+              decryptKey = await unsealEphemeralKey(
+                att.encSealedKey,
+                e2eeRsaPrivateKey
+              );
+            }
+            if (!decryptKey) return;
+
+            const resp = await fetch(rawUrl);
+            if (!resp.ok) return;
+            const cipherBuf = await resp.arrayBuffer();
+            const plainBytes = await decryptAttachmentBytes({
+              encryptedBytes: cipherBuf,
+              ivB64Url: att.encIv,
+              key: decryptKey,
+              householdId,
+            });
+            const plainCopy = new Uint8Array(plainBytes.byteLength);
+            plainCopy.set(plainBytes);
+            const blobUrl = URL.createObjectURL(
+              new Blob([plainCopy], { type: att.mimeType })
+            );
+            decryptedBlobUrlsRef.current.add(blobUrl);
+            resolved[att.id] = blobUrl;
+          } catch (err) {
+            console.error(
+              `[ItemDetailSheet] Failed decrypting attachment ${att.id}:`,
+              err
+            );
+          }
+        })
+      );
+      return resolved;
+    },
+    [item.attachments, householdId, e2eeVaultKey, e2eeRsaPrivateKey]
+  );
+
   const viewableAttachments = useMemo<ViewableAttachment[]>(() => {
     const list: ViewableAttachment[] = [];
     for (const att of item.attachments) {
-      const url = signedUrls[att.id] ?? att.previewUrl;
+      // Never expose raw `.enc` Storage signed URLs directly to <img>/<iframe>
+      const url = att.isEncrypted
+        ? signedUrls[att.id]
+        : signedUrls[att.id] ?? att.previewUrl;
       if (url) {
         list.push({
           id: att.id,
@@ -193,19 +275,32 @@ export function ItemDetailSheet({
     };
   }, [onClose, isBusy, viewerIndex, cashierOpen]);
 
-  // Fetch fresh Signed URLs lazily when opening a live item that has private attachments
+  // Fetch fresh Signed URLs (and decrypt `.enc` blobs in E2EE mode) lazily on open
   useEffect(() => {
     if (!needsSigning) return;
 
     let cancelled = false;
-    getItemSignedUrlsAction(item.id)
-      .then((res) => {
-        if (!cancelled && res.urlsById) {
-          setSignedUrls((prev) => ({ ...prev, ...res.urlsById }));
-          signedAtRef.current = new Date().getTime();
-          refreshedOnceRef.current.clear();
+    const missingSignedUrl = item.attachments.some(
+      (att) => att.storagePath && !att.previewUrl && !signedUrls[att.id]
+    );
+
+    const loadUrls = async () => {
+      let rawUrlsById: Record<string, string> = {};
+      if (missingSignedUrl) {
+        const res = await getItemSignedUrlsAction(item.id);
+        if (res.urlsById) {
+          rawUrlsById = res.urlsById;
         }
-      })
+      }
+      const finalUrls = await resolveAttachmentsToViewableUrls(rawUrlsById);
+      if (!cancelled && Object.keys(finalUrls).length > 0) {
+        setSignedUrls((prev) => ({ ...prev, ...finalUrls }));
+        signedAtRef.current = new Date().getTime();
+        refreshedOnceRef.current.clear();
+      }
+    };
+
+    void loadUrls()
       .catch(() => {
         // Ignore transient network errors; image onError will retry
       })
@@ -216,7 +311,7 @@ export function ItemDetailSheet({
     return () => {
       cancelled = true;
     };
-  }, [item.id, needsSigning]);
+  }, [item.id, item.attachments, needsSigning, signedUrls, resolveAttachmentsToViewableUrls]);
 
   // Refresh Signed URLs automatically if an iOS PWA resumes after >25 min suspension
   useEffect(() => {
@@ -229,9 +324,12 @@ export function ItemDetailSheet({
         return;
       }
       getItemSignedUrlsAction(item.id)
-        .then((res) => {
+        .then(async (res) => {
           if (res.urlsById) {
-            setSignedUrls((prev) => ({ ...prev, ...res.urlsById }));
+            const finalUrls = await resolveAttachmentsToViewableUrls(
+              res.urlsById
+            );
+            setSignedUrls((prev) => ({ ...prev, ...finalUrls }));
             signedAtRef.current = new Date().getTime();
             refreshedOnceRef.current.clear();
           }
@@ -243,7 +341,7 @@ export function ItemDetailSheet({
     return () => {
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [hasPrivateAttachments, item.id]);
+  }, [hasPrivateAttachments, item.id, resolveAttachmentsToViewableUrls]);
 
   const handleAttachmentImageError = async (attachmentId: string) => {
     if (!isLiveMode || refreshedOnceRef.current.has(attachmentId)) return;
@@ -251,7 +349,8 @@ export function ItemDetailSheet({
     try {
       const res = await getItemSignedUrlsAction(item.id);
       if (res.urlsById) {
-        setSignedUrls((prev) => ({ ...prev, ...res.urlsById }));
+        const finalUrls = await resolveAttachmentsToViewableUrls(res.urlsById);
+        setSignedUrls((prev) => ({ ...prev, ...finalUrls }));
         signedAtRef.current = new Date().getTime();
       }
     } catch {
@@ -813,7 +912,9 @@ export function ItemDetailSheet({
               {item.attachments.length > 0 ? (
                 <ul className="space-y-2.5">
                   {item.attachments.map((att) => {
-                    const resolvedUrl = signedUrls[att.id] ?? att.previewUrl;
+                    const resolvedUrl = att.isEncrypted
+                      ? signedUrls[att.id]
+                      : signedUrls[att.id] ?? att.previewUrl;
                     const isImage = att.mimeType.startsWith("image/");
                     const isPdf = att.mimeType === "application/pdf";
                     const sizeKb = Math.max(

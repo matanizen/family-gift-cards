@@ -6,6 +6,7 @@ import {
   encryptVaultMetadataSecrets,
 } from "@/lib/crypto/envelope";
 import { resolveHouseholdDek } from "@/lib/crypto/household-dek";
+import { sealPayloadForE2eeHousehold } from "@/lib/crypto/sealed-box-server";
 import { findPotentialDuplicate } from "@/lib/duplicate-check";
 import {
   ALLOWED_SCAN_MIME_TYPES,
@@ -148,7 +149,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle(),
     supabase
       .from("households")
-      .select("id, wrapped_dek, encryption_mode")
+      .select("id, wrapped_dek, encryption_mode, e2ee_public_key_jwk")
       .eq("id", householdId)
       .maybeSingle(),
   ]);
@@ -159,13 +160,21 @@ export async function POST(request: NextRequest) {
 
   const memberDisplayName =
     (memberRes.data.display_name as string)?.trim() || "משפחה";
+  const isE2eeHousehold =
+    householdRes.data.encryption_mode === "e2ee" &&
+    Boolean(householdRes.data.e2ee_public_key_jwk);
+  const e2eePublicKeyJwk = isE2eeHousehold
+    ? (householdRes.data.e2ee_public_key_jwk as Record<string, unknown>)
+    : null;
 
-  const dek = await resolveHouseholdDek({
-    householdId,
-    wrappedDek: householdRes.data.wrapped_dek as string | null,
-    supabase,
-    createIfMissing: true,
-  });
+  const dek = isE2eeHousehold
+    ? null
+    : await resolveHouseholdDek({
+        householdId,
+        wrappedDek: householdRes.data.wrapped_dek as string | null,
+        supabase,
+        createIfMissing: true,
+      });
 
   // Parse input: multipart/form-data (file + optional text) OR JSON ({ text })
   const contentType = request.headers.get("content-type") ?? "";
@@ -258,7 +267,8 @@ export async function POST(request: NextRequest) {
     const scanned = extracted.item;
 
     // Duplicate guard strictly scoped to THIS household's active items
-    if (!allowDuplicate) {
+    // (Skipped for Zero-Knowledge E2EE households since server cannot read existing codes)
+    if (!allowDuplicate && !isE2eeHousehold) {
       const { data: existingRows } = await supabase
         .from("vault_items")
         .select(
@@ -356,60 +366,133 @@ export async function POST(request: NextRequest) {
               ...(safeRedeemUrl ? { redeemUrl: safeRedeemUrl } : {}),
             };
 
-    const encryptedMetadata = encryptVaultMetadataSecrets(
-      rawMetadata,
-      dek,
-      householdId
-    );
-    const encryptedNotes =
-      encryptSecretString(scanned.notes ?? null, dek, householdId, "notes") ??
-      null;
+    let newItemId: string;
 
-    const { data: inserted, error: insertErr } = await supabase
-      .from("vault_items")
-      .insert({
-        household_id: householdId,
-        item_type: scanned.itemType,
-        title: scanned.title,
-        merchant_or_issuer: scanned.merchantOrIssuer,
-        status: "active",
-        expires_at: expiresAt,
-        notes: encryptedNotes,
-        tags,
-        metadata: encryptedMetadata,
-        created_by_email: memberEmail,
-        created_by_name: memberDisplayName,
-      })
-      .select("id")
-      .single();
+    if (isE2eeHousehold && e2eePublicKeyJwk) {
+      // Zero-Knowledge Public-Key Sealed Box:
+      // Server encrypts with household's RSA-OAEP-256 public key & discards the
+      // ephemeral AES key immediately; only unlocked family devices can unseal.
+      const sealed = sealPayloadForE2eeHousehold({
+        householdId,
+        publicKeyJwk: e2eePublicKeyJwk,
+        payload: {
+          v: 1,
+          title: scanned.title,
+          merchantOrIssuer: scanned.merchantOrIssuer,
+          ...(scanned.notes ? { notes: scanned.notes } : {}),
+          tags,
+          metadata: rawMetadata,
+        },
+        attachmentBytes: fileBuffer,
+      });
 
-    if (insertErr || !inserted) {
-      console.error("[/api/intake] Insert failed:", insertErr);
-      return intakeError("שמירת הפריט בכספת נכשלה.", 500);
-    }
-
-    const newItemId = inserted.id as string;
-
-    // Upload attached image/PDF directly to household-scoped private Storage folder
-    if (fileBuffer) {
-      const ext = MIME_TO_EXT[mimeType] ?? "jpg";
-      const storagePath = `${householdId}/${newItemId}/${randomUUID()}.${ext}`;
-      const { error: uploadErr } = await supabase.storage
-        .from(VAULT_STORAGE_BUCKET)
-        .upload(storagePath, fileBuffer, {
-          contentType: mimeType,
-          upsert: false,
-        });
-
-      if (!uploadErr) {
-        await supabase.from("item_attachments").insert({
+      const { data: inserted, error: insertErr } = await supabase
+        .from("vault_items")
+        .insert({
           household_id: householdId,
-          item_id: newItemId,
-          storage_path: storagePath,
-          file_name: fileName.slice(0, 200),
-          mime_type: mimeType,
-          file_size_bytes: fileBuffer.byteLength,
-        });
+          item_type: scanned.itemType,
+          title: "פריט מוצפן",
+          merchant_or_issuer: "מוצפן מקצה לקצה",
+          status: "active",
+          expires_at: expiresAt,
+          notes: null,
+          tags: [],
+          metadata: {},
+          is_e2ee: true,
+          e2ee_payload: sealed.e2eePayload,
+          e2ee_sealed_key: sealed.e2eeSealedKey,
+          created_by_email: memberEmail,
+          created_by_name: memberDisplayName,
+        })
+        .select("id")
+        .single();
+
+      if (insertErr || !inserted) {
+        console.error("[/api/intake] E2EE sealed insert failed:", insertErr);
+        return intakeError("שמירת הפריט המוצפן בכספת נכשלה.", 500);
+      }
+
+      newItemId = inserted.id as string;
+
+      if (sealed.encryptedAttachment) {
+        const storagePath = `${householdId}/${newItemId}/${randomUUID()}.enc`;
+        const { error: uploadErr } = await supabase.storage
+          .from(VAULT_STORAGE_BUCKET)
+          .upload(storagePath, sealed.encryptedAttachment.bytes, {
+            contentType: "application/octet-stream",
+            upsert: false,
+          });
+
+        if (!uploadErr) {
+          await supabase.from("item_attachments").insert({
+            household_id: householdId,
+            item_id: newItemId,
+            storage_path: storagePath,
+            file_name: fileName.slice(0, 200),
+            mime_type: mimeType,
+            file_size_bytes: sealed.encryptedAttachment.bytes.byteLength,
+            is_encrypted: true,
+            enc_iv: sealed.encryptedAttachment.ivB64Url,
+            enc_sealed_key: sealed.e2eeSealedKey,
+          });
+        }
+      }
+    } else {
+      const encryptedMetadata = encryptVaultMetadataSecrets(
+        rawMetadata,
+        dek,
+        householdId
+      );
+      const encryptedNotes =
+        encryptSecretString(scanned.notes ?? null, dek, householdId, "notes") ??
+        null;
+
+      const { data: inserted, error: insertErr } = await supabase
+        .from("vault_items")
+        .insert({
+          household_id: householdId,
+          item_type: scanned.itemType,
+          title: scanned.title,
+          merchant_or_issuer: scanned.merchantOrIssuer,
+          status: "active",
+          expires_at: expiresAt,
+          notes: encryptedNotes,
+          tags,
+          metadata: encryptedMetadata,
+          created_by_email: memberEmail,
+          created_by_name: memberDisplayName,
+        })
+        .select("id")
+        .single();
+
+      if (insertErr || !inserted) {
+        console.error("[/api/intake] Insert failed:", insertErr);
+        return intakeError("שמירת הפריט בכספת נכשלה.", 500);
+      }
+
+      newItemId = inserted.id as string;
+
+      // Upload attached image/PDF directly to household-scoped private Storage folder
+      if (fileBuffer) {
+        const ext = MIME_TO_EXT[mimeType] ?? "jpg";
+        const storagePath = `${householdId}/${newItemId}/${randomUUID()}.${ext}`;
+        const { error: uploadErr } = await supabase.storage
+          .from(VAULT_STORAGE_BUCKET)
+          .upload(storagePath, fileBuffer, {
+            contentType: mimeType,
+            upsert: false,
+          });
+
+        if (!uploadErr) {
+          await supabase.from("item_attachments").insert({
+            household_id: householdId,
+            item_id: newItemId,
+            storage_path: storagePath,
+            file_name: fileName.slice(0, 200),
+            mime_type: mimeType,
+            file_size_bytes: fileBuffer.byteLength,
+          });
+        }
       }
     }
 
@@ -429,7 +512,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         ok: true,
-        message: `נוסף לכספת: ${scanned.title}${amountSuffix}`,
+        e2eeSealed: isE2eeHousehold,
+        message: isE2eeHousehold
+          ? `נוסף ומוצפן מקצה לקצה: ${scanned.title}${amountSuffix}`
+          : `נוסף לכספת: ${scanned.title}${amountSuffix}`,
         item: {
           id: newItemId,
           title: scanned.title,

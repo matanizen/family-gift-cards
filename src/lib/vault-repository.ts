@@ -68,6 +68,9 @@ export interface AttachmentDbRow {
   file_name: string;
   mime_type: string;
   file_size_bytes: number;
+  is_encrypted?: boolean | null;
+  enc_iv?: string | null;
+  enc_sealed_key?: string | null;
 }
 
 export interface VaultItemDbRow {
@@ -83,6 +86,9 @@ export interface VaultItemDbRow {
   metadata: Record<string, unknown> | null;
   created_by_name: string;
   created_at: string;
+  is_e2ee?: boolean | null;
+  e2ee_payload?: string | null;
+  e2ee_sealed_key?: string | null;
   item_attachments?: AttachmentDbRow[];
 }
 
@@ -104,17 +110,22 @@ export function mapDbRowToVaultItem(
       fileSizeBytes: Number(att.file_size_bytes) || 0,
       storagePath: att.storage_path,
       previewUrl: signedUrlByPath?.get(att.storage_path),
+      ...(att.is_encrypted ? { isEncrypted: true } : {}),
+      ...(att.enc_iv ? { encIv: att.enc_iv } : {}),
+      ...(att.enc_sealed_key ? { encSealedKey: att.enc_sealed_key } : {}),
     })
   );
 
-  const decryptedNotes = decryptCtx
-    ? decryptSecretString(
-        row.notes,
-        decryptCtx.dek,
-        decryptCtx.householdId,
-        "notes"
-      )
-    : row.notes;
+  const isE2ee = Boolean(row.is_e2ee && row.e2ee_payload);
+  const decryptedNotes =
+    !isE2ee && decryptCtx
+      ? decryptSecretString(
+          row.notes,
+          decryptCtx.dek,
+          decryptCtx.householdId,
+          "notes"
+        )
+      : row.notes;
 
   const base = {
     id: row.id,
@@ -127,12 +138,16 @@ export function mapDbRowToVaultItem(
     attachments,
     createdByName: row.created_by_name,
     createdAt: row.created_at,
+    ...(isE2ee ? { isE2ee: true } : {}),
+    ...(row.e2ee_payload ? { e2eePayload: row.e2ee_payload } : {}),
+    ...(row.e2ee_sealed_key ? { e2eeSealedKey: row.e2ee_sealed_key } : {}),
   };
 
   const rawMeta = (row.metadata ?? {}) as Record<string, unknown>;
-  const meta = decryptCtx
-    ? decryptVaultMetadataSecrets(rawMeta, decryptCtx.dek, decryptCtx.householdId)
-    : rawMeta;
+  const meta =
+    !isE2ee && decryptCtx
+      ? decryptVaultMetadataSecrets(rawMeta, decryptCtx.dek, decryptCtx.householdId)
+      : rawMeta;
 
   const previousBalance =
     typeof meta.previousBalance === "number" &&
@@ -199,7 +214,8 @@ export function mapDbRowToVaultItem(
 /**
  * Loads all vault items for the active household (explicitly filtered by
  * `household_id` in addition to PostgreSQL RLS) and transparently decrypts
- * Option 1 envelope-encrypted secrets.
+ * Option 1 envelope-encrypted secrets. Option 2 E2EE items are returned with
+ * their opaque `e2eePayload` to be decrypted strictly inside the browser.
  */
 export async function listVaultItems(
   householdId: string,
@@ -223,13 +239,19 @@ export async function listVaultItems(
       metadata,
       created_by_name,
       created_at,
+      is_e2ee,
+      e2ee_payload,
+      e2ee_sealed_key,
       item_attachments (
         id,
         item_id,
         storage_path,
         file_name,
         mime_type,
-        file_size_bytes
+        file_size_bytes,
+        is_encrypted,
+        enc_iv,
+        enc_sealed_key
       )
     `
     )

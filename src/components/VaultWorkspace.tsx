@@ -39,10 +39,33 @@ import {
   toggleUsedAction,
   updateVaultItemAction,
 } from "@/app/actions/vault";
+import {
+  createE2eeVaultItemAction,
+  unsealE2eeVaultItemAction,
+  updateE2eeVaultItemAction,
+} from "@/app/actions/e2ee";
 import type { SaveVaultItemPayload } from "@/components/AddItemModal";
 import { SignOutButton } from "@/components/SignOutButton";
 import { VaultItemCard } from "@/components/VaultItemCard";
-import type { FamilyMember, HouseholdSummary } from "@/lib/auth";
+import type {
+  FamilyMember,
+  HouseholdE2eeMetadata,
+  HouseholdSummary,
+} from "@/lib/auth";
+import {
+  decryptSealedVaultItemPayload,
+  decryptVaultItemPayload,
+  encryptVaultItemPayload,
+  unlockVaultFromFragmentKey,
+  unwrapHouseholdRsaPrivateKey,
+  verifyVaultKey,
+} from "@/lib/crypto/e2ee-client";
+import {
+  clearHouseholdVaultKey,
+  consumePendingInviteVaultKey,
+  loadHouseholdVaultKey,
+  saveHouseholdVaultKey,
+} from "@/lib/crypto/e2ee-keystore";
 import {
   uploadFilesDirectToSupabase,
   validateClientFiles,
@@ -70,6 +93,9 @@ import {
   type BalanceVaultItem,
   type CurrencyCode,
   type DocumentCategory,
+  type DocumentMetadata,
+  type GiftCardMetadata,
+  type StoreCreditMetadata,
   type VaultAttachment,
   type VaultItem,
   type VaultItemType,
@@ -155,6 +181,22 @@ const VaultSettingsModal = dynamic(
     ),
   { ssr: false, loading: ModalLoadingBackdrop }
 );
+const VaultLockScreen = dynamic(
+  () =>
+    retryDynamicImport(() =>
+      import("@/components/VaultLockScreen").then((m) => m.VaultLockScreen)
+    ),
+  { ssr: false }
+);
+const E2eeUpgradeWizardModal = dynamic(
+  () =>
+    retryDynamicImport(() =>
+      import("@/components/E2eeUpgradeWizardModal").then(
+        (m) => m.E2eeUpgradeWizardModal
+      )
+    ),
+  { ssr: false, loading: ModalLoadingBackdrop }
+);
 
 function createLocalId(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -179,6 +221,7 @@ interface VaultWorkspaceProps {
   isLiveMode?: boolean;
   currentMember?: FamilyMember | null;
   households?: HouseholdSummary[];
+  e2eeMetadata?: HouseholdE2eeMetadata | null;
   initialFamilyMembers?: FamilyMember[];
 }
 
@@ -203,6 +246,7 @@ export function VaultWorkspace({
   isLiveMode = false,
   currentMember = null,
   households = [],
+  e2eeMetadata = null,
   initialFamilyMembers = [],
 }: VaultWorkspaceProps) {
   const router = useRouter();
@@ -213,20 +257,251 @@ export function VaultWorkspace({
       ? `live:${currentMember.householdId}:${currentMember.email}`
       : "demo";
 
+  const isE2eeMode = Boolean(
+    isLiveMode && currentMember?.encryptionMode === "e2ee" && e2eeMetadata
+  );
+  const currentHouseholdIdForE2ee = currentMember?.householdId;
+  const [e2eeKeyEntry, setE2eeKeyEntry] = useState<{
+    householdId: string;
+    key: CryptoKey;
+  } | null>(null);
+  const [e2eeRsaEntry, setE2eeRsaEntry] = useState<{
+    householdId: string;
+    key: CryptoKey;
+  } | null>(null);
+  const [e2eeCheckedHouseholdId, setE2eeCheckedHouseholdId] = useState<
+    string | null
+  >(null);
+  const [isE2eeUpgradeOpen, setIsE2eeUpgradeOpen] = useState(false);
+
+  const e2eeVaultKey =
+    isE2eeMode &&
+    currentHouseholdIdForE2ee &&
+    e2eeKeyEntry?.householdId === currentHouseholdIdForE2ee
+      ? e2eeKeyEntry.key
+      : null;
+  const e2eeRsaPrivateKey =
+    isE2eeMode &&
+    currentHouseholdIdForE2ee &&
+    e2eeRsaEntry?.householdId === currentHouseholdIdForE2ee
+      ? e2eeRsaEntry.key
+      : null;
+  const e2eeCheckingKeystore =
+    isE2eeMode &&
+    Boolean(currentHouseholdIdForE2ee) &&
+    !e2eeVaultKey &&
+    e2eeCheckedHouseholdId !== currentHouseholdIdForE2ee;
+
   const [items, setItems] = useState<VaultItem[]>(initialItems);
+  const [prevInitialItems, setPrevInitialItems] =
+    useState<VaultItem[]>(initialItems);
+  if (prevInitialItems !== initialItems) {
+    setPrevInitialItems(initialItems);
+    if (!isE2eeMode) {
+      setItems(initialItems);
+    }
+  }
+
   const [familyMembers, setFamilyMembers] =
     useState<FamilyMember[]>(initialFamilyMembers);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [offlineReady, setOfflineReady] = useState(false);
 
-  // Sync local state if the server sends refreshed props (e.g. via router.refresh())
-  const prevInitialItemsRef = useRef(initialItems);
+  // Auto-unlock E2EE vault from pending `#vk=` invite fragment or IndexedDB keystore
   useEffect(() => {
-    if (prevInitialItemsRef.current !== initialItems) {
-      prevInitialItemsRef.current = initialItems;
-      setItems(initialItems);
+    if (!isE2eeMode || !currentHouseholdIdForE2ee || !e2eeMetadata) {
+      return;
     }
-  }, [initialItems]);
+
+    let cancelled = false;
+    const targetHouseholdId = currentHouseholdIdForE2ee;
+
+    const attemptAutoUnlock = async () => {
+      try {
+        // 1. Check `#vk=` fragment stashed from a WhatsApp E2EE spouse invite
+        const pendingKeyB64 = consumePendingInviteVaultKey(targetHouseholdId);
+        if (pendingKeyB64) {
+          const imported = await unlockVaultFromFragmentKey({
+            householdId: targetHouseholdId,
+            rawKeyB64Url: pendingKeyB64,
+            keyVerifier: e2eeMetadata.keyVerifier,
+          });
+          await saveHouseholdVaultKey(targetHouseholdId, imported);
+          if (!cancelled) {
+            setE2eeKeyEntry({ householdId: targetHouseholdId, key: imported });
+            setE2eeCheckedHouseholdId(targetHouseholdId);
+          }
+          return;
+        }
+
+        // 2. Check non-extractable CryptoKey persisted in IndexedDB on this device
+        const storedKey = await loadHouseholdVaultKey(targetHouseholdId);
+        if (storedKey) {
+          const valid = await verifyVaultKey(
+            storedKey,
+            e2eeMetadata.keyVerifier,
+            targetHouseholdId
+          );
+          if (valid && !cancelled) {
+            setE2eeKeyEntry({ householdId: targetHouseholdId, key: storedKey });
+            setE2eeCheckedHouseholdId(targetHouseholdId);
+            return;
+          }
+        }
+      } catch {
+        // Fall through to VaultLockScreen
+      }
+
+      if (!cancelled) {
+        setE2eeCheckedHouseholdId(targetHouseholdId);
+      }
+    };
+
+    void attemptAutoUnlock();
+    return () => {
+      cancelled = true;
+    };
+  }, [isE2eeMode, currentHouseholdIdForE2ee, e2eeMetadata]);
+
+  // Transparently decrypt all E2EE items in-browser (and auto-unseal any `/api/intake` RSA-sealed items)
+  useEffect(() => {
+    if (
+      !isE2eeMode ||
+      !e2eeVaultKey ||
+      !currentHouseholdIdForE2ee ||
+      !e2eeMetadata
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const decryptAll = async () => {
+      let rsaPrivKey: CryptoKey | null = e2eeRsaPrivateKey;
+      const needsRsa =
+        Boolean(e2eeMetadata.wrappedPrivateKey) &&
+        initialItems.some(
+          (it) =>
+            Boolean(it.e2eeSealedKey) ||
+            it.attachments.some((att) => Boolean(att.encSealedKey))
+        );
+
+      if (needsRsa && !rsaPrivKey && e2eeMetadata.wrappedPrivateKey) {
+        try {
+          rsaPrivKey = await unwrapHouseholdRsaPrivateKey({
+            wrappedPrivateKey: e2eeMetadata.wrappedPrivateKey,
+            vaultKey: e2eeVaultKey,
+            householdId: currentHouseholdIdForE2ee,
+          });
+          if (!cancelled) {
+            setE2eeRsaEntry({
+              householdId: currentHouseholdIdForE2ee,
+              key: rsaPrivKey,
+            });
+          }
+        } catch (err) {
+          console.error("[E2EE] Failed unwrapping RSA private key:", err);
+        }
+      }
+
+      const decryptedList = await Promise.all(
+        initialItems.map(async (item): Promise<VaultItem> => {
+          if (!item.isE2ee || !item.e2eePayload) {
+            return item;
+          }
+
+          try {
+            const payload =
+              item.e2eeSealedKey && rsaPrivKey
+                ? await decryptSealedVaultItemPayload({
+                    e2eePayload: item.e2eePayload,
+                    e2eeSealedKey: item.e2eeSealedKey,
+                    rsaPrivateKey: rsaPrivKey,
+                    householdId: currentHouseholdIdForE2ee,
+                  })
+                : await decryptVaultItemPayload(
+                    item.e2eePayload,
+                    e2eeVaultKey,
+                    currentHouseholdIdForE2ee
+                  );
+
+            // Re-encrypt sealed `/api/intake` item under shared HVK in background
+            if (item.e2eeSealedKey) {
+              void encryptVaultItemPayload(
+                {
+                  title: payload.title,
+                  merchantOrIssuer: payload.merchantOrIssuer,
+                  notes: payload.notes,
+                  tags: payload.tags,
+                  metadata: payload.metadata,
+                },
+                e2eeVaultKey,
+                currentHouseholdIdForE2ee
+              ).then((reencrypted) =>
+                unsealE2eeVaultItemAction({
+                  id: item.id,
+                  e2eePayload: reencrypted,
+                })
+              );
+            }
+
+            const decryptedBase = {
+              id: item.id,
+              title: payload.title,
+              merchantOrIssuer: payload.merchantOrIssuer,
+              status: item.status,
+              expiresAt: item.expiresAt,
+              tags: payload.tags ?? [],
+              notes: payload.notes,
+              attachments: item.attachments,
+              createdByName: item.createdByName,
+              createdAt: item.createdAt,
+              isE2ee: true,
+            };
+
+            if (item.itemType === "gift_card") {
+              return {
+                ...decryptedBase,
+                itemType: "gift_card",
+                metadata: payload.metadata as GiftCardMetadata,
+              };
+            }
+            if (item.itemType === "store_credit") {
+              return {
+                ...decryptedBase,
+                itemType: "store_credit",
+                metadata: payload.metadata as StoreCreditMetadata,
+              };
+            }
+            return {
+              ...decryptedBase,
+              itemType: "document",
+              metadata: payload.metadata as DocumentMetadata,
+            };
+          } catch (err) {
+            console.error(`[E2EE] Failed decrypting item ${item.id}:`, err);
+            return item;
+          }
+        })
+      );
+
+      if (!cancelled) {
+        setItems(decryptedList);
+      }
+    };
+
+    void decryptAll();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isE2eeMode,
+    e2eeVaultKey,
+    e2eeRsaPrivateKey,
+    currentHouseholdIdForE2ee,
+    e2eeMetadata,
+    initialItems,
+  ]);
 
   const prevInitialMembersRef = useRef(initialFamilyMembers);
   useEffect(() => {
@@ -345,6 +620,12 @@ export function VaultWorkspace({
     if (!isOnline || (typeof navigator !== "undefined" && !navigator.onLine)) {
       return;
     }
+    if (
+      isE2eeMode &&
+      (!e2eeVaultKey || items.some((it) => Boolean(it.e2eePayload)))
+    ) {
+      return;
+    }
     let cancelled = false;
     void saveOfflineVaultSnapshot(ownerKey, items).then((savedAt) => {
       if (!cancelled && savedAt) {
@@ -354,7 +635,7 @@ export function VaultWorkspace({
     return () => {
       cancelled = true;
     };
-  }, [isOnline, ownerKey, items]);
+  }, [isOnline, isE2eeMode, e2eeVaultKey, ownerKey, items]);
 
   // When offline (e.g. cold-opening cached PWA shell in a zero-signal mall),
   // hydrate items from the latest IndexedDB snapshot instead of stale HTML.
@@ -845,40 +1126,40 @@ export function VaultWorkspace({
     if (!previousItem || !isBalanceItem(previousItem)) return;
     const nowIso = new Date().toISOString();
 
+    const currentBalance = previousItem.metadata.remainingBalance;
+    const nextBalance = Math.max(
+      0,
+      Number((currentBalance - amountSpent).toFixed(2))
+    );
+    const nextStatus: "active" | "used" =
+      nextBalance === 0 ? "used" : "active";
+    const nextHistory = appendBalanceHistory(
+      previousItem.metadata.balanceHistory,
+      {
+        id: createLocalId("bh-local"),
+        timestamp: nowIso,
+        type: "deduct",
+        previousBalance: currentBalance,
+        newBalance: nextBalance,
+        delta: Number((nextBalance - currentBalance).toFixed(2)),
+        note: note?.trim() || undefined,
+        actorName,
+      }
+    );
+    const optimisticNext: VaultItem = {
+      ...previousItem,
+      status: nextStatus,
+      metadata: {
+        ...previousItem.metadata,
+        remainingBalance: nextBalance,
+        lastBalanceCheckAt: nowIso,
+        balanceHistory: nextHistory,
+        ...(nextStatus === "used" ? { previousBalance: currentBalance } : {}),
+      },
+    } as VaultItem;
+
     setItems((prev) =>
-      prev.map((item) => {
-        if (item.id !== id || !isBalanceItem(item)) return item;
-        const currentBalance = item.metadata.remainingBalance;
-        const nextBalance = Math.max(
-          0,
-          Number((currentBalance - amountSpent).toFixed(2))
-        );
-        const nextStatus: "active" | "used" =
-          nextBalance === 0 ? "used" : "active";
-        const nextHistory = appendBalanceHistory(item.metadata.balanceHistory, {
-          id: createLocalId("bh-local"),
-          timestamp: nowIso,
-          type: "deduct",
-          previousBalance: currentBalance,
-          newBalance: nextBalance,
-          delta: Number((nextBalance - currentBalance).toFixed(2)),
-          note: note?.trim() || undefined,
-          actorName,
-        });
-        return {
-          ...item,
-          status: nextStatus,
-          metadata: {
-            ...item.metadata,
-            remainingBalance: nextBalance,
-            lastBalanceCheckAt: nowIso,
-            balanceHistory: nextHistory,
-            ...(nextStatus === "used"
-              ? { previousBalance: currentBalance }
-              : {}),
-          },
-        };
-      })
+      prev.map((item) => (item.id === id ? optimisticNext : item))
     );
 
     if (!isLiveMode) {
@@ -888,6 +1169,28 @@ export function VaultWorkspace({
 
     markLocalMutation();
     try {
+      if (isE2eeMode && e2eeVaultKey && activeHouseholdId) {
+        const e2eePayload = await encryptVaultItemPayload(
+          optimisticNext,
+          e2eeVaultKey,
+          activeHouseholdId
+        );
+        const res = await updateE2eeVaultItemAction({
+          id,
+          status: nextStatus,
+          e2eePayload,
+        });
+        if (res.error) {
+          setItems((prev) =>
+            prev.map((item) => (item.id === id ? previousItem : item))
+          );
+          showToast(res.error);
+          return { error: res.error };
+        }
+        showToast("היתרה עודכנה והוצפנה בענן");
+        return;
+      }
+
       const res = await deductBalanceAction(id, amountSpent, note);
       if (res.error) {
         setItems((prev) =>
@@ -939,40 +1242,43 @@ export function VaultWorkspace({
     const safeBalance = Number(Math.max(0, newBalance).toFixed(2));
     const entryType = options?.source === "ai_sync" ? "ai_sync" : "set";
 
+    const currentBalance = previousItem.metadata.remainingBalance;
+    const nextOriginal = Number(
+      Math.max(previousItem.metadata.originalAmount, safeBalance).toFixed(2)
+    );
+    const nextStatus: "active" | "used" =
+      safeBalance === 0 ? "used" : "active";
+    const nextHistory = appendBalanceHistory(
+      previousItem.metadata.balanceHistory,
+      {
+        id: createLocalId("bh-local"),
+        timestamp: nowIso,
+        type: entryType,
+        previousBalance: currentBalance,
+        newBalance: safeBalance,
+        delta: Number((safeBalance - currentBalance).toFixed(2)),
+        note: options?.note?.trim() || undefined,
+        actorName,
+      }
+    );
+    const optimisticNext: VaultItem = {
+      ...previousItem,
+      status: nextStatus,
+      metadata: {
+        ...previousItem.metadata,
+        originalAmount: nextOriginal,
+        remainingBalance: safeBalance,
+        previousBalance:
+          nextStatus === "used" && currentBalance > 0
+            ? currentBalance
+            : undefined,
+        lastBalanceCheckAt: nowIso,
+        balanceHistory: nextHistory,
+      },
+    } as VaultItem;
+
     setItems((prev) =>
-      prev.map((item) => {
-        if (item.id !== id || !isBalanceItem(item)) return item;
-        const currentBalance = item.metadata.remainingBalance;
-        const nextOriginal = Number(
-          Math.max(item.metadata.originalAmount, safeBalance).toFixed(2)
-        );
-        const nextStatus = safeBalance === 0 ? "used" : "active";
-        const nextHistory = appendBalanceHistory(item.metadata.balanceHistory, {
-          id: createLocalId("bh-local"),
-          timestamp: nowIso,
-          type: entryType,
-          previousBalance: currentBalance,
-          newBalance: safeBalance,
-          delta: Number((safeBalance - currentBalance).toFixed(2)),
-          note: options?.note?.trim() || undefined,
-          actorName,
-        });
-        return {
-          ...item,
-          status: nextStatus,
-          metadata: {
-            ...item.metadata,
-            originalAmount: nextOriginal,
-            remainingBalance: safeBalance,
-            previousBalance:
-              nextStatus === "used" && currentBalance > 0
-                ? currentBalance
-                : undefined,
-            lastBalanceCheckAt: nowIso,
-            balanceHistory: nextHistory,
-          },
-        };
-      })
+      prev.map((item) => (item.id === id ? optimisticNext : item))
     );
 
     if (!isLiveMode) {
@@ -986,6 +1292,32 @@ export function VaultWorkspace({
 
     markLocalMutation();
     try {
+      if (isE2eeMode && e2eeVaultKey && activeHouseholdId) {
+        const e2eePayload = await encryptVaultItemPayload(
+          optimisticNext,
+          e2eeVaultKey,
+          activeHouseholdId
+        );
+        const res = await updateE2eeVaultItemAction({
+          id,
+          status: nextStatus,
+          e2eePayload,
+        });
+        if (res.error) {
+          setItems((prev) =>
+            prev.map((item) => (item.id === id ? previousItem : item))
+          );
+          showToast(res.error);
+          return { error: res.error };
+        }
+        showToast(
+          entryType === "ai_sync"
+            ? "היתרה סונכרנה והוצפנה בענן"
+            : "היתרה עודכנה והוצפנה בענן"
+        );
+        return;
+      }
+
       const res = await setBalanceAction(id, safeBalance, options);
       if (res.error) {
         setItems((prev) =>
@@ -1041,48 +1373,52 @@ export function VaultWorkspace({
     if (!previousItem || !isBalanceItem(previousItem)) return;
     const nowIso = new Date().toISOString();
 
-    setItems((prev) =>
-      prev.map((item) => {
-        if (item.id !== id || !isBalanceItem(item)) return item;
-        const nextUsed = item.status !== "used";
-        const currentBalance = item.metadata.remainingBalance;
-        const restoredBalance =
-          item.metadata.previousBalance && item.metadata.previousBalance > 0
-            ? item.metadata.previousBalance
-            : item.metadata.originalAmount;
+    const nextUsed = previousItem.status !== "used";
+    const currentBalance = previousItem.metadata.remainingBalance;
+    const restoredBalance =
+      previousItem.metadata.previousBalance &&
+      previousItem.metadata.previousBalance > 0
+        ? previousItem.metadata.previousBalance
+        : previousItem.metadata.originalAmount;
 
-        const nextBalance = nextUsed
-          ? 0
-          : currentBalance > 0
+    const nextBalance = nextUsed
+      ? 0
+      : currentBalance > 0
+        ? currentBalance
+        : restoredBalance;
+
+    const nextHistory = appendBalanceHistory(
+      previousItem.metadata.balanceHistory,
+      {
+        id: createLocalId("bh-local"),
+        timestamp: nowIso,
+        type: nextUsed ? "mark_used" : "reactivate",
+        previousBalance: currentBalance,
+        newBalance: nextBalance,
+        delta: Number((nextBalance - currentBalance).toFixed(2)),
+        actorName,
+      }
+    );
+
+    const nextStatus: "active" | "used" = nextUsed ? "used" : "active";
+    const optimisticNext: VaultItem = {
+      ...previousItem,
+      status: nextStatus,
+      metadata: {
+        ...previousItem.metadata,
+        remainingBalance: nextBalance,
+        lastBalanceCheckAt: nowIso,
+        balanceHistory: nextHistory,
+        previousBalance: nextUsed
+          ? currentBalance > 0
             ? currentBalance
-            : restoredBalance;
+            : restoredBalance
+          : undefined,
+      },
+    } as VaultItem;
 
-        const nextHistory = appendBalanceHistory(item.metadata.balanceHistory, {
-          id: createLocalId("bh-local"),
-          timestamp: nowIso,
-          type: nextUsed ? "mark_used" : "reactivate",
-          previousBalance: currentBalance,
-          newBalance: nextBalance,
-          delta: Number((nextBalance - currentBalance).toFixed(2)),
-          actorName,
-        });
-
-        return {
-          ...item,
-          status: nextUsed ? "used" : "active",
-          metadata: {
-            ...item.metadata,
-            remainingBalance: nextBalance,
-            lastBalanceCheckAt: nowIso,
-            balanceHistory: nextHistory,
-            previousBalance: nextUsed
-              ? currentBalance > 0
-                ? currentBalance
-                : restoredBalance
-              : undefined,
-          },
-        };
-      })
+    setItems((prev) =>
+      prev.map((item) => (item.id === id ? optimisticNext : item))
     );
 
     if (!isLiveMode) {
@@ -1092,6 +1428,28 @@ export function VaultWorkspace({
 
     markLocalMutation();
     try {
+      if (isE2eeMode && e2eeVaultKey && activeHouseholdId) {
+        const e2eePayload = await encryptVaultItemPayload(
+          optimisticNext,
+          e2eeVaultKey,
+          activeHouseholdId
+        );
+        const res = await updateE2eeVaultItemAction({
+          id,
+          status: nextStatus,
+          e2eePayload,
+        });
+        if (res.error) {
+          setItems((prev) =>
+            prev.map((item) => (item.id === id ? previousItem : item))
+          );
+          showToast(res.error);
+          return { error: res.error };
+        }
+        showToast("הסטטוס עודכן והוצפן בענן");
+        return;
+      }
+
       const res = await toggleUsedAction(id);
       if (res.error) {
         setItems((prev) =>
@@ -1220,7 +1578,8 @@ export function VaultWorkspace({
       const directRes = await uploadFilesDirectToSupabase(
         itemId,
         files,
-        activeHouseholdId
+        activeHouseholdId,
+        isE2eeMode ? e2eeVaultKey : null
       );
       return registerUploadedFiles(itemId, directRes);
     } catch {
@@ -1263,6 +1622,100 @@ export function VaultWorkspace({
         showToast("נוסף לכספת (תצוגת דמו)");
       }
       return;
+    }
+
+    // Zero-Knowledge E2EE Mode: encrypt all fields & `.enc` attachments strictly in browser
+    if (isE2eeMode && e2eeVaultKey && activeHouseholdId) {
+      markLocalMutation();
+      try {
+        const e2eePayload = await encryptVaultItemPayload(
+          draftItem,
+          e2eeVaultKey,
+          activeHouseholdId
+        );
+
+        if (isEdit) {
+          const [res, directUploadRes] = await Promise.all([
+            updateE2eeVaultItemAction({
+              id: draftItem.id,
+              itemType: draftItem.itemType,
+              status: draftItem.status,
+              expiresAt: draftItem.expiresAt,
+              e2eePayload,
+              removedAttachmentIds,
+            }),
+            newFiles.length > 0
+              ? uploadFilesDirectToSupabase(
+                  draftItem.id,
+                  newFiles,
+                  activeHouseholdId,
+                  e2eeVaultKey
+                ).catch(() => ({
+                  uploaded: [],
+                  failedCount: newFiles.length,
+                  errorMessage: "שגיאת תקשורת בהעלאת הקבצים המוצפנים.",
+                }))
+              : Promise.resolve(null),
+          ]);
+
+          if (res.error || !res.item) {
+            return { error: res.error ?? "עדכון הפריט המוצפן נכשל." };
+          }
+
+          const { attachments: uploadedAttachments, warning: uploadWarning } =
+            directUploadRes
+              ? await registerUploadedFiles(res.item.id, directUploadRes)
+              : { attachments: [] as VaultAttachment[], warning: undefined };
+
+          const decryptedUpdated: VaultItem = {
+            ...draftItem,
+            id: res.item.id,
+            status: res.item.status,
+            expiresAt: res.item.expiresAt,
+            createdByName: res.item.createdByName,
+            createdAt: res.item.createdAt,
+            isE2ee: true,
+            attachments: [...res.item.attachments, ...uploadedAttachments],
+          };
+
+          setItems((prev) =>
+            prev.map((existing) =>
+              existing.id === decryptedUpdated.id ? decryptedUpdated : existing
+            )
+          );
+          showToast(uploadWarning ?? "השינויים הוצפנו ונשמרו בענן");
+          return;
+        }
+
+        const res = await createE2eeVaultItemAction({
+          itemType: draftItem.itemType,
+          expiresAt: draftItem.expiresAt,
+          e2eePayload,
+        });
+        if (res.error || !res.item) {
+          return { error: res.error ?? "שמירת הפריט המוצפן נכשלה." };
+        }
+
+        const { attachments: uploadedAttachments, warning: uploadWarning } =
+          await uploadAndRegisterFiles(res.item.id, newFiles);
+
+        const createdDecrypted: VaultItem = {
+          ...draftItem,
+          id: res.item.id,
+          status: res.item.status,
+          expiresAt: res.item.expiresAt,
+          createdByName: res.item.createdByName,
+          createdAt: res.item.createdAt,
+          isE2ee: true,
+          attachments: [...res.item.attachments, ...uploadedAttachments],
+        };
+
+        setItems((prev) => [createdDecrypted, ...prev]);
+        showToast(uploadWarning ?? "הוצפן מקצה לקצה ונשמר בכספת");
+        return;
+      } catch {
+        return { error: "שגיאת הצפנה או תקשורת בשמירת הפריט. נסה שוב." };
+      }
     }
 
     // Send ONLY lightweight metadata through Vercel Server Action (zero file bytes -> bypasses 4.5 MB cap!)
@@ -1609,6 +2062,32 @@ export function VaultWorkspace({
       : tabTransitionDir === "backward"
         ? "animate-tab-enter-backward"
         : "";
+
+  if (isE2eeMode && !e2eeVaultKey && currentMember && e2eeMetadata) {
+    if (e2eeCheckingKeystore) {
+      return (
+        <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
+          <div className="liquid-glass flex w-full max-w-sm flex-col items-center gap-3 rounded-[32px] p-8 text-center">
+            <div className="h-9 w-9 animate-spin rounded-full border-3 border-brand/25 border-t-brand" />
+            <p className="text-xs font-medium text-ink-secondary">
+              בודק מפתח הצפנה מאובטח במכשיר...
+            </p>
+          </div>
+        </main>
+      );
+    }
+
+    return (
+      <VaultLockScreen
+        currentMember={currentMember}
+        e2eeMetadata={e2eeMetadata}
+        onUnlocked={(key) => {
+          setE2eeKeyEntry({ householdId: currentMember.householdId, key });
+          setE2eeCheckedHouseholdId(currentMember.householdId);
+        }}
+      />
+    );
+  }
 
   return (
     <div
@@ -2387,6 +2866,9 @@ export function VaultWorkspace({
           todayIso={todayIso}
           isLiveMode={isLiveMode}
           isOffline={isOffline}
+          householdId={activeHouseholdId}
+          e2eeVaultKey={e2eeVaultKey}
+          e2eeRsaPrivateKey={e2eeRsaPrivateKey}
           copiedItemId={copiedId}
           onClose={() => setSelectedItemId(null)}
           onEdit={(item) => {
@@ -2468,6 +2950,7 @@ export function VaultWorkspace({
         <FamilyMembersModal
           currentMember={currentMember}
           members={familyMembers}
+          e2eeMetadata={e2eeMetadata}
           onClose={() => setIsMembersOpen(false)}
           onMembersChange={setFamilyMembers}
           onNotify={showToast}
@@ -2492,6 +2975,41 @@ export function VaultWorkspace({
           onOpenShortcutSetup={() => {
             setIsSettingsOpen(false);
             setIsShortcutOpen(true);
+          }}
+          onOpenE2eeUpgrade={
+            isLiveMode && isAdmin && currentMember?.encryptionMode !== "e2ee"
+              ? () => {
+                  setIsSettingsOpen(false);
+                  setIsE2eeUpgradeOpen(true);
+                }
+              : undefined
+          }
+          onLockE2eeDevice={
+            isE2eeMode && activeHouseholdId
+              ? () => {
+                  void clearHouseholdVaultKey(activeHouseholdId);
+                  setE2eeKeyEntry(null);
+                  setE2eeRsaEntry(null);
+                  setE2eeCheckedHouseholdId(activeHouseholdId);
+                  setIsSettingsOpen(false);
+                  showToast("הכספת ננעלה במכשיר זה");
+                }
+              : undefined
+          }
+          onNotify={showToast}
+        />
+      )}
+
+      {isE2eeUpgradeOpen && currentMember && (
+        <E2eeUpgradeWizardModal
+          currentMember={currentMember}
+          items={items}
+          onClose={() => setIsE2eeUpgradeOpen(false)}
+          onUpgraded={(key) => {
+            setE2eeKeyEntry({ householdId: currentMember.householdId, key });
+            setE2eeCheckedHouseholdId(currentMember.householdId);
+            setIsE2eeUpgradeOpen(false);
+            router.refresh();
           }}
           onNotify={showToast}
         />

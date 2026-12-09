@@ -532,6 +532,8 @@ const uploadedDescriptorSchema = z.object({
     .trim()
     .refine((m) => ALLOWED_ATTACHMENT_MIME_TYPES.has(m), "פורמט קובץ לא נתמך."),
   fileSizeBytes: z.number().int().min(1).max(MAX_ATTACHMENT_BYTES),
+  isEncrypted: z.boolean().optional(),
+  encIv: z.string().trim().min(8).max(64).optional(),
 });
 
 /**
@@ -546,6 +548,8 @@ export async function registerAttachmentsAction(
     fileName: string;
     mimeType: string;
     fileSizeBytes: number;
+    isEncrypted?: boolean;
+    encIv?: string;
   }>
 ): Promise<{
   attachments?: VaultAttachment[];
@@ -592,9 +596,13 @@ export async function registerAttachmentsAction(
           file_name: desc.fileName,
           mime_type: desc.mimeType,
           file_size_bytes: desc.fileSizeBytes,
+          is_encrypted: Boolean(desc.isEncrypted),
+          enc_iv: desc.isEncrypted ? (desc.encIv ?? null) : null,
         }))
       )
-      .select("id, item_id, storage_path, file_name, mime_type, file_size_bytes"),
+      .select(
+        "id, item_id, storage_path, file_name, mime_type, file_size_bytes, is_encrypted, enc_iv, enc_sealed_key"
+      ),
     supabase.storage
       .from(VAULT_STORAGE_BUCKET)
       .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS),
@@ -620,6 +628,9 @@ export async function registerAttachmentsAction(
       fileSizeBytes: Number(att.file_size_bytes) || 0,
       storagePath: att.storage_path,
       previewUrl: signedByPath.get(att.storage_path),
+      ...(att.is_encrypted ? { isEncrypted: true } : {}),
+      ...(att.enc_iv ? { encIv: att.enc_iv } : {}),
+      ...(att.enc_sealed_key ? { encSealedKey: att.enc_sealed_key } : {}),
     })
   );
 

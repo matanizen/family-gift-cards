@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,6 +8,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
+  Lock,
   Shield,
   ShieldCheck,
   Users,
@@ -15,10 +16,17 @@ import {
 import { acceptHouseholdInviteAction } from "@/app/actions/household";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { SignOutButton } from "@/components/SignOutButton";
+import type { HouseholdEncryptionMode } from "@/lib/auth";
+import {
+  extractVaultKeyFromWindowHash,
+  stashPendingInviteVaultKey,
+} from "@/lib/crypto/e2ee-keystore";
 
 interface JoinInviteClientProps {
   token: string;
+  householdId: string;
   householdName: string;
+  encryptionMode: HouseholdEncryptionMode;
   role: "admin" | "member";
   expiresAt: string;
   isSignedIn: boolean;
@@ -44,7 +52,9 @@ function formatShortHebrewDate(iso: string): string {
 
 export function JoinInviteClient({
   token,
+  householdId,
   householdName,
+  encryptionMode,
   role,
   expiresAt,
   isSignedIn,
@@ -55,7 +65,33 @@ export function JoinInviteClient({
   const router = useRouter();
   const [displayName, setDisplayName] = useState(defaultDisplayName);
   const [joining, setJoining] = useState(false);
+  const [hasEmbeddedKey, setHasEmbeddedKey] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Capture `#vk=<key>` fragment locally (never sent to server!) so E2EE
+  // spouses auto-unlock after Google OAuth without typing the passphrase.
+  useEffect(() => {
+    const fragmentKey = extractVaultKeyFromWindowHash();
+    if (!fragmentKey || !householdId) return;
+
+    stashPendingInviteVaultKey(householdId, fragmentKey);
+    try {
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search
+      );
+    } catch {
+      // Ignore history restrictions
+    }
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setHasEmbeddedKey(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [householdId]);
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,11 +153,19 @@ export function JoinInviteClient({
             ולנהל יחד שוברי מתנה, זיכויים ומסמכים חשובים.
           </p>
 
-          <div className="mt-2.5 flex items-center gap-2 text-[11px] text-ink-muted">
+          <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-[11px] text-ink-muted">
             {role === "admin" && (
               <span className="inline-flex items-center gap-1 rounded-full bg-subtle/85 px-2.5 py-0.5 font-semibold text-ink-secondary">
                 <Shield className="h-3 w-3 text-brand" />
                 הרשאת מנהל
+              </span>
+            )}
+            {encryptionMode === "e2ee" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-0.5 font-semibold text-brand">
+                <Lock className="h-3 w-3" />
+                {hasEmbeddedKey
+                  ? "מוצפן מקצה לקצה • מפתח פתיחה מצורף"
+                  : "מוצפן מקצה לקצה"}
               </span>
             )}
             <span>בתוקף עד {formatShortHebrewDate(expiresAt)}</span>
