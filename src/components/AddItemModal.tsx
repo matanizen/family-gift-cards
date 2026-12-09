@@ -69,6 +69,7 @@ interface AddItemModalProps {
   defaultType?: VaultItemType;
   editingItem?: VaultItem | null;
   createdByName?: string;
+  householdId?: string;
   isLiveMode?: boolean;
   existingItems?: VaultItem[];
   existingTags?: string[];
@@ -100,6 +101,7 @@ export function AddItemModal({
   defaultType = "gift_card",
   editingItem = null,
   createdByName = "מתן",
+  householdId,
   isLiveMode = false,
   existingItems = [],
   existingTags = [],
@@ -447,7 +449,7 @@ export function AddItemModal({
       let response: Response;
 
       if (scanFile.size > DIRECT_SCAN_MAX_BYTES) {
-        const staged = await uploadTempScanFileToSupabase(scanFile);
+        const staged = await uploadTempScanFileToSupabase(scanFile, householdId);
         if (controller.signal.aborted) {
           if (staged.storagePath) {
             void deleteTempScanFileFromSupabase(staged.storagePath);

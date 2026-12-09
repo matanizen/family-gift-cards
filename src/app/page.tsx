@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { VaultWorkspace } from "@/components/VaultWorkspace";
 import { DEMO_VAULT_ITEMS } from "@/data/demo-items";
 import { getAuthorizedFamilyMember } from "@/lib/auth";
+import { resolveHouseholdDek } from "@/lib/crypto/household-dek";
 import { listFamilyMembers, listVaultItems } from "@/lib/vault-repository";
 
 /**
@@ -24,9 +25,21 @@ async function AuthenticatedVaultLoader() {
     redirect("/unauthorized");
   }
 
+  const dek = await resolveHouseholdDek({
+    householdId: auth.member.householdId,
+    wrappedDek: auth.wrappedDek,
+    createIfMissing: false,
+  });
+
   const [items, familyMembers] = await Promise.all([
-    listVaultItems(),
-    auth.member.role === "admin" ? listFamilyMembers() : Promise.resolve([]),
+    listVaultItems(auth.member.householdId, dek),
+    auth.member.role === "admin"
+      ? listFamilyMembers(
+          auth.member.householdId,
+          auth.member.householdName,
+          auth.member.encryptionMode
+        )
+      : Promise.resolve([]),
   ]);
 
   return (

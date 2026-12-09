@@ -40,6 +40,7 @@ export async function subscribePushAction(input: {
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.from("push_subscriptions").upsert(
     {
+      household_id: auth.member.householdId,
       member_email: auth.member.email,
       endpoint: parsed.data.endpoint,
       p256dh: parsed.data.keys.p256dh,
@@ -47,7 +48,7 @@ export async function subscribePushAction(input: {
       user_agent: parsed.data.userAgent ?? null,
       updated_at: new Date().toISOString(),
     },
-    { onConflict: "endpoint" }
+    { onConflict: "household_id,endpoint" }
   );
 
   if (error) {
@@ -80,6 +81,7 @@ export async function unsubscribePushAction(
   const { error } = await supabase
     .from("push_subscriptions")
     .delete()
+    .eq("household_id", auth.member.householdId)
     .eq("endpoint", endpoint)
     .eq("member_email", auth.member.email);
 
@@ -110,6 +112,7 @@ export async function sendTestPushAction(
   let query = supabase
     .from("push_subscriptions")
     .select("endpoint, p256dh, auth")
+    .eq("household_id", auth.member.householdId)
     .eq("member_email", auth.member.email);
 
   if (endpoint) {
@@ -128,7 +131,7 @@ export async function sendTestPushAction(
   }
 
   const result = await sendPushToSubscriptions(subs, {
-    title: "הכספת המשפחתית",
+    title: auth.member.householdName || "הכספת המשפחתית",
     body: "ההתראות פועלות! תקבל תזכורת אוטומטית לפני פג תוקף של שוברים ומסמכים.",
     url: "/",
     tag: "family-vault-test",
@@ -138,6 +141,7 @@ export async function sendTestPushAction(
     await supabase
       .from("push_subscriptions")
       .delete()
+      .eq("household_id", auth.member.householdId)
       .in("endpoint", result.expiredEndpoints);
   }
 

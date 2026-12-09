@@ -43,6 +43,7 @@ export async function listIntakeTokensAction(): Promise<{
   const { data, error } = await supabase
     .from("family_intake_tokens")
     .select("id, label, token_prefix, last_used_at, created_at")
+    .eq("household_id", auth.member.householdId)
     .eq("member_email", auth.member.email)
     .order("created_at", { ascending: false });
 
@@ -84,6 +85,7 @@ export async function createIntakeTokenAction(
   const { count, error: countErr } = await supabase
     .from("family_intake_tokens")
     .select("id", { count: "exact", head: true })
+    .eq("household_id", auth.member.householdId)
     .eq("member_email", auth.member.email);
 
   if (countErr) {
@@ -111,6 +113,7 @@ export async function createIntakeTokenAction(
   const { data, error } = await supabase
     .from("family_intake_tokens")
     .insert({
+      household_id: auth.member.householdId,
       member_email: auth.member.email,
       label,
       token_hash: tokenHash,
@@ -153,6 +156,7 @@ export async function revokeIntakeTokenAction(
     .from("family_intake_tokens")
     .delete()
     .eq("id", tokenId)
+    .eq("household_id", auth.member.householdId)
     .eq("member_email", auth.member.email);
 
   if (error) {

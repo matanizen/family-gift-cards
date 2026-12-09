@@ -206,7 +206,10 @@ export function VaultWorkspace({
   const router = useRouter();
   const isOnline = useOnlineStatus();
   const isOffline = !isOnline;
-  const ownerKey = isLiveMode && currentMember?.email ? currentMember.email : "demo";
+  const ownerKey =
+    isLiveMode && currentMember?.email
+      ? `live:${currentMember.householdId}:${currentMember.email}`
+      : "demo";
 
   const [items, setItems] = useState<VaultItem[]>(initialItems);
   const [familyMembers, setFamilyMembers] =
@@ -465,8 +468,9 @@ export function VaultWorkspace({
 
   // Lightweight Supabase Realtime sync so edits/spends on a partner's phone
   // appear automatically without needing a manual reload.
+  const activeHouseholdId = currentMember?.householdId;
   useEffect(() => {
-    if (!isLiveMode || !isOnline) return;
+    if (!isLiveMode || !isOnline || !activeHouseholdId) return;
 
     let debounceTimer: number | null = null;
     let supabase: ReturnType<typeof createSupabaseBrowserClient> | null = null;
@@ -492,16 +496,27 @@ export function VaultWorkspace({
       }, 600);
     };
 
+    const householdFilter = `household_id=eq.${activeHouseholdId}`;
     const channel = supabase
-      .channel("family-vault-live")
+      .channel(`family-vault-live-${activeHouseholdId}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "vault_items" },
+        {
+          event: "*",
+          schema: "public",
+          table: "vault_items",
+          filter: householdFilter,
+        },
         scheduleRemoteRefresh
       )
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "item_attachments" },
+        {
+          event: "*",
+          schema: "public",
+          table: "item_attachments",
+          filter: householdFilter,
+        },
         scheduleRemoteRefresh
       )
       .subscribe();
@@ -512,7 +527,7 @@ export function VaultWorkspace({
       }
       void supabase?.removeChannel(channel);
     };
-  }, [isLiveMode, isOnline, router, showToast]);
+  }, [activeHouseholdId, isLiveMode, isOnline, router, showToast]);
 
   const handleManualRefresh = useCallback(() => {
     if (!isLiveMode) return;
@@ -1200,7 +1215,11 @@ export function VaultWorkspace({
   ): Promise<{ attachments: VaultAttachment[]; warning?: string }> => {
     if (files.length === 0) return { attachments: [] };
     try {
-      const directRes = await uploadFilesDirectToSupabase(itemId, files);
+      const directRes = await uploadFilesDirectToSupabase(
+        itemId,
+        files,
+        activeHouseholdId
+      );
       return registerUploadedFiles(itemId, directRes);
     } catch {
       return {
@@ -1315,7 +1334,11 @@ export function VaultWorkspace({
         const [res, directUploadRes] = await Promise.all([
           updateVaultItemAction(formData),
           newFiles.length > 0
-            ? uploadFilesDirectToSupabase(draftItem.id, newFiles).catch(() => ({
+            ? uploadFilesDirectToSupabase(
+                draftItem.id,
+                newFiles,
+                activeHouseholdId
+              ).catch(() => ({
                 uploaded: [],
                 failedCount: newFiles.length,
                 errorMessage: "שגיאת תקשורת בהעלאת הקבצים.",
@@ -2392,6 +2415,7 @@ export function VaultWorkspace({
           defaultType={defaultAddType}
           editingItem={editingItem}
           createdByName={currentMember?.displayName ?? "מתן"}
+          householdId={activeHouseholdId}
           isLiveMode={isLiveMode}
           existingItems={items}
           existingTags={allTags}
