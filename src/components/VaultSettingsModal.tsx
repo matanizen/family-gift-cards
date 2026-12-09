@@ -1,18 +1,37 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
+  Check,
   Download,
   FileJson,
   FileSpreadsheet,
+  Home,
+  Loader2,
+  Lock,
+  LogOut,
   Monitor,
   Moon,
+  Pencil,
+  Plus,
   ScanBarcode,
   Settings,
+  Shield,
   Smartphone,
   Sun,
+  Trash2,
   X,
 } from "lucide-react";
+import {
+  deleteHouseholdAction,
+  leaveHouseholdAction,
+  renameHouseholdAction,
+  switchHouseholdAction,
+} from "@/app/actions/household";
+import type { FamilyMember, HouseholdSummary } from "@/lib/auth";
 import { useThemePreference, type ThemePreference } from "@/lib/theme";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { downloadVaultBackup } from "@/lib/vault-export";
@@ -20,6 +39,9 @@ import type { VaultItem } from "@/types/vault";
 
 interface VaultSettingsModalProps {
   items: VaultItem[];
+  isLiveMode?: boolean;
+  currentMember?: FamilyMember | null;
+  households?: HouseholdSummary[];
   onClose: () => void;
   onOpenShortcutSetup: () => void;
   onNotify: (message: string) => void;
@@ -35,25 +57,48 @@ const THEME_OPTIONS: {
   { id: "dark", label: "כהה", icon: Moon },
 ];
 
+const INPUT_CLASS =
+  "block h-10 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/85 px-3 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none sm:text-xs";
+
 export function VaultSettingsModal({
   items,
+  isLiveMode = false,
+  currentMember = null,
+  households = [],
   onClose,
   onOpenShortcutSetup,
   onNotify,
 }: VaultSettingsModalProps) {
+  const router = useRouter();
   const { preference, setPreference } = useThemePreference();
+
+  const [switchingId, setSwitchingId] = useState<string | null>(null);
+  const [vaultNameDraft, setVaultNameDraft] = useState(
+    currentMember?.householdName ?? ""
+  );
+  const [renaming, setRenaming] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [showDeleteBox, setShowDeleteBox] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletingVault, setDeletingVault] = useState(false);
+  const [householdError, setHouseholdError] = useState<string | null>(null);
+
+  const isBusy =
+    switchingId !== null || renaming || leaving || deletingVault;
+  const isAdmin = currentMember?.role === "admin";
 
   useBodyScrollLock(true);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !isBusy) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [onClose]);
+  }, [onClose, isBusy]);
 
   const handleExport = (format: "csv" | "json") => {
     try {
@@ -68,6 +113,100 @@ export function VaultSettingsModal({
     }
   };
 
+  const handleSwitchHousehold = async (target: HouseholdSummary) => {
+    if (isBusy || target.id === currentMember?.householdId) return;
+    setHouseholdError(null);
+    setSwitchingId(target.id);
+    try {
+      const res = await switchHouseholdAction(target.id);
+      if (res.error) {
+        setHouseholdError(res.error);
+        return;
+      }
+      onNotify(`עברת אל "${target.name}"`);
+      onClose();
+      router.refresh();
+    } catch {
+      setHouseholdError("החלפת הכספת נכשלה. בדוק את החיבור ונסה שוב.");
+    } finally {
+      setSwitchingId(null);
+    }
+  };
+
+  const handleRenameHousehold = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isBusy || !currentMember) return;
+    const trimmed = vaultNameDraft.trim();
+    if (trimmed === currentMember.householdName.trim()) return;
+    setHouseholdError(null);
+    setRenaming(true);
+    try {
+      const res = await renameHouseholdAction({ name: trimmed });
+      if (res.error) {
+        setHouseholdError(res.error);
+        return;
+      }
+      onNotify(`שם הכספת עודכן ל-"${res.name}"`);
+      router.refresh();
+    } catch {
+      setHouseholdError("שינוי שם הכספת נכשל. נסה שוב.");
+    } finally {
+      setRenaming(false);
+    }
+  };
+
+  const handleLeaveHousehold = async () => {
+    if (isBusy) return;
+    setHouseholdError(null);
+    setLeaving(true);
+    try {
+      const res = await leaveHouseholdAction();
+      if (res.error) {
+        setHouseholdError(res.error);
+        setConfirmLeave(false);
+        return;
+      }
+      onNotify("עזבת את הכספת בהצלחה");
+      onClose();
+      if (res.hasRemainingVaults) {
+        router.refresh();
+      } else {
+        router.push("/onboarding");
+      }
+    } catch {
+      setHouseholdError("עזיבת הכספת נכשלה. נסה שוב.");
+    } finally {
+      setLeaving(false);
+    }
+  };
+
+  const handleDeleteHousehold = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isBusy) return;
+    setHouseholdError(null);
+    setDeletingVault(true);
+    try {
+      const res = await deleteHouseholdAction({
+        confirmName: deleteConfirmText,
+      });
+      if (res.error) {
+        setHouseholdError(res.error);
+        return;
+      }
+      onNotify("הכספת וכל הנתונים נמחקו לצמיתות");
+      onClose();
+      if (res.hasRemainingVaults) {
+        router.refresh();
+      } else {
+        router.push("/onboarding");
+      }
+    } catch {
+      setHouseholdError("מחיקת הכספת נכשלה. נסה שוב.");
+    } finally {
+      setDeletingVault(false);
+    }
+  };
+
   return (
     <div
       id="vault-settings-modal"
@@ -75,7 +214,9 @@ export function VaultSettingsModal({
       aria-modal="true"
       aria-labelledby="vault-settings-title"
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-      onClick={onClose}
+      onClick={() => {
+        if (!isBusy) onClose();
+      }}
     >
       <div
         className="liquid-sheet animate-sheet-up pb-safe flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
@@ -99,7 +240,9 @@ export function VaultSettingsModal({
                 הגדרות וגיבוי
               </h2>
               <p className="truncate text-xs text-ink-muted">
-                מצב תצוגה, ייצוא נתונים וקיצורי דרך
+                {isLiveMode && currentMember
+                  ? currentMember.householdName
+                  : "מצב תצוגה, ייצוא נתונים וקיצורי דרך"}
               </p>
             </div>
           </div>
@@ -107,9 +250,10 @@ export function VaultSettingsModal({
           <button
             id="close-settings-modal"
             type="button"
+            disabled={isBusy}
             onClick={onClose}
             aria-label="סגור"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary transition-colors hover:bg-hairline hover:text-ink"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary transition-colors hover:bg-hairline hover:text-ink disabled:opacity-50"
           >
             <X className="h-4 w-4" />
           </button>
@@ -117,6 +261,127 @@ export function VaultSettingsModal({
 
         {/* Scrollable Body */}
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+          {/* Household Switcher & Management (Live Mode) */}
+          {isLiveMode && currentMember && (
+            <section className="space-y-3 rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                  <Home className="h-4 w-4 text-brand" />
+                  <span>הכספות המשפחתיות שלי</span>
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand">
+                  <Lock className="h-3 w-3" />
+                  {currentMember.encryptionMode === "e2ee"
+                    ? "הצפנה מקצה לקצה"
+                    : "מוצפן AES-256"}
+                </span>
+              </div>
+
+              {/* Vault Switcher List */}
+              {households.length > 0 && (
+                <div className="space-y-1.5">
+                  {households.map((vault) => {
+                    const isActive = vault.id === currentMember.householdId;
+                    const isSwitching = switchingId === vault.id;
+                    return (
+                      <button
+                        key={vault.id}
+                        type="button"
+                        disabled={isBusy || isActive}
+                        onClick={() => handleSwitchHousehold(vault)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 text-right transition-colors ${
+                          isActive
+                            ? "border-brand/40 bg-brand-soft/60 text-ink"
+                            : "border-hairline/80 bg-card/80 text-ink-secondary hover:border-brand/30 hover:text-ink"
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="truncate text-xs font-bold">
+                            {vault.name}
+                          </span>
+                          {vault.role === "admin" && (
+                            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-subtle px-1.5 py-0.5 text-[10px] font-semibold text-ink-secondary">
+                              <Shield className="h-2.5 w-2.5 text-brand" />
+                              מנהל
+                            </span>
+                          )}
+                        </div>
+                        {isSwitching ? (
+                          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-brand" />
+                        ) : isActive ? (
+                          <Check className="h-4 w-4 shrink-0 text-brand" />
+                        ) : (
+                          <span className="shrink-0 text-[11px] font-semibold text-brand">
+                            עבור
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <Link
+                href="/onboarding?mode=new"
+                onClick={onClose}
+                className="flex items-center justify-center gap-1.5 rounded-full border border-dashed border-brand/40 bg-brand-soft/25 px-3 py-2 text-xs font-semibold text-brand transition-colors hover:bg-brand-soft/50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>צור או הצטרף לכספת נוספת</span>
+              </Link>
+
+              {/* Rename Vault (Admin Only) */}
+              {isAdmin && (
+                <form
+                  onSubmit={handleRenameHousehold}
+                  className="space-y-1.5 border-t border-hairline/70 pt-3"
+                >
+                  <label
+                    htmlFor="rename-vault-input"
+                    className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-secondary"
+                  >
+                    <Pencil className="h-3 w-3 text-brand" />
+                    <span>שינוי שם הכספת הנוכחית</span>
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="rename-vault-input"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={80}
+                      value={vaultNameDraft}
+                      onChange={(e) => setVaultNameDraft(e.target.value)}
+                      className={INPUT_CLASS}
+                    />
+                    <button
+                      type="submit"
+                      disabled={
+                        isBusy ||
+                        vaultNameDraft.trim().length < 2 ||
+                        vaultNameDraft.trim() ===
+                          currentMember.householdName.trim()
+                      }
+                      className="liquid-brand-btn flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-50"
+                    >
+                      {renaming && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      <span>שמור</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {householdError && (
+                <p
+                  role="alert"
+                  className="rounded-xl bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
+                >
+                  {householdError}
+                </p>
+              )}
+            </section>
+          )}
+
           {/* Theme Switcher */}
           <section className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
             <h3 className="text-xs font-bold text-ink">ערכת נושא ותצוגה</h3>
@@ -237,6 +502,147 @@ export function VaultSettingsModal({
               הגדר
             </span>
           </button>
+
+          {/* Danger Zone: Leave / Delete Vault (Live Mode) */}
+          {isLiveMode && currentMember && (
+            <section className="space-y-2.5 rounded-[22px] border border-danger/20 bg-danger-soft/30 p-4">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-danger">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>אזור מתקדם — עזיבה או מחיקת כספת</span>
+              </div>
+
+              {/* Leave Vault */}
+              {!confirmLeave ? (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => {
+                    setConfirmLeave(true);
+                    setShowDeleteBox(false);
+                    setHouseholdError(null);
+                  }}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-danger/30 bg-card/85 px-3.5 py-2 text-xs font-semibold text-danger transition-colors hover:bg-danger-soft disabled:opacity-50"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>עזוב את הכספת הזו</span>
+                </button>
+              ) : (
+                <div className="space-y-2 rounded-2xl border border-danger/30 bg-card/90 p-3 text-xs">
+                  <p className="text-ink-secondary">
+                    לאחר עזיבת &quot;{currentMember.householdName}&quot; לא תוכל
+                    לצפות בפריטים שבה עד שתוזמן מחדש. להמשיך?
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={leaving}
+                      onClick={() => setConfirmLeave(false)}
+                      className="flex-1 rounded-full border border-hairline bg-card py-1.5 text-xs font-semibold text-ink-secondary"
+                    >
+                      ביטול
+                    </button>
+                    <button
+                      type="button"
+                      disabled={leaving}
+                      onClick={handleLeaveHousehold}
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-danger py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                    >
+                      {leaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      <span>אשר עזיבה</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Permanent Delete Vault (Admin Only) */}
+              {isAdmin &&
+                (!showDeleteBox ? (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => {
+                      setShowDeleteBox(true);
+                      setConfirmLeave(false);
+                      setDeleteConfirmText("");
+                      setHouseholdError(null);
+                    }}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-full bg-danger/10 px-3.5 py-2 text-xs font-semibold text-danger transition-colors hover:bg-danger hover:text-white disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>מחק כספת וכל הנתונים לצמיתות</span>
+                  </button>
+                ) : (
+                  <form
+                    onSubmit={handleDeleteHousehold}
+                    className="space-y-2.5 rounded-2xl border border-danger/40 bg-card/95 p-3 text-xs"
+                  >
+                    <p className="font-semibold text-danger">
+                      פעולה בלתי הפיכה! כל השוברים, הקבצים המצורפים וחברי המשפחה
+                      בכספת זו יימחקו מיידית.
+                    </p>
+                    <p className="text-[11px] text-ink-secondary">
+                      לאישור, הקלד בדיוק את שם הכספת:{" "}
+                      <strong className="text-ink">
+                        {currentMember.householdName}
+                      </strong>
+                    </p>
+                    <input
+                      type="text"
+                      required
+                      value={deleteConfirmText}
+                      onChange={(e) => setDeleteConfirmText(e.target.value)}
+                      placeholder={currentMember.householdName}
+                      className={INPUT_CLASS}
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={deletingVault}
+                        onClick={() => setShowDeleteBox(false)}
+                        className="flex-1 rounded-full border border-hairline bg-card py-1.5 text-xs font-semibold text-ink-secondary"
+                      >
+                        ביטול
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={
+                          deletingVault ||
+                          deleteConfirmText.trim() !==
+                            currentMember.householdName.trim()
+                        }
+                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-danger py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                      >
+                        {deletingVault && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        )}
+                        <span>מחק לצמיתות</span>
+                      </button>
+                    </div>
+                  </form>
+                ))}
+            </section>
+          )}
+
+          {/* Privacy & Terms Footer Links */}
+          <footer className="flex items-center justify-center gap-4 pt-1 text-xs text-ink-muted">
+            <Link
+              id="settings-privacy-link"
+              href="/privacy"
+              onClick={onClose}
+              className="transition-colors hover:text-brand hover:underline"
+            >
+              מדיניות פרטיות
+            </Link>
+            <span aria-hidden="true">•</span>
+            <Link
+              id="settings-terms-link"
+              href="/terms"
+              onClick={onClose}
+              className="transition-colors hover:text-brand hover:underline"
+            >
+              תנאי שימוש
+            </Link>
+          </footer>
         </div>
       </div>
     </div>

@@ -2,7 +2,14 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig, isSupabaseConfigured } from "@/lib/supabase/config";
 
-const PUBLIC_PATHS = ["/login", "/auth/callback", "/unauthorized"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/auth/callback",
+  "/unauthorized",
+  "/join",
+  "/privacy",
+  "/terms",
+];
 
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some(

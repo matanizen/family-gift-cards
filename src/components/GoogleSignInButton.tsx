@@ -4,7 +4,17 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-export function GoogleSignInButton() {
+import { sanitizeInternalRedirectPath } from "@/lib/invite-utils";
+
+interface GoogleSignInButtonProps {
+  nextPath?: string;
+  label?: string;
+}
+
+export function GoogleSignInButton({
+  nextPath,
+  label = "התחברות עם חשבון Google",
+}: GoogleSignInButtonProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -14,7 +24,10 @@ export function GoogleSignInButton() {
 
     try {
       const supabase = createSupabaseBrowserClient();
-      const redirectTo = `${window.location.origin}/auth/callback`;
+      const safeNext = nextPath ? sanitizeInternalRedirectPath(nextPath, "") : "";
+      const redirectTo = safeNext
+        ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`
+        : `${window.location.origin}/auth/callback`;
 
       const { error: signInError } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -67,7 +80,7 @@ export function GoogleSignInButton() {
             />
           </svg>
         )}
-        <span>{loading ? "מעביר ל-Google..." : "התחברות עם חשבון Google"}</span>
+        <span>{loading ? "מעביר ל-Google..." : label}</span>
       </button>
 
       {error && (

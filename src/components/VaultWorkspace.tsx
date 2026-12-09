@@ -42,7 +42,7 @@ import {
 import type { SaveVaultItemPayload } from "@/components/AddItemModal";
 import { SignOutButton } from "@/components/SignOutButton";
 import { VaultItemCard } from "@/components/VaultItemCard";
-import type { FamilyMember } from "@/lib/auth";
+import type { FamilyMember, HouseholdSummary } from "@/lib/auth";
 import {
   uploadFilesDirectToSupabase,
   validateClientFiles,
@@ -178,6 +178,7 @@ interface VaultWorkspaceProps {
   initialItems: VaultItem[];
   isLiveMode?: boolean;
   currentMember?: FamilyMember | null;
+  households?: HouseholdSummary[];
   initialFamilyMembers?: FamilyMember[];
 }
 
@@ -201,6 +202,7 @@ export function VaultWorkspace({
   initialItems,
   isLiveMode = false,
   currentMember = null,
+  households = [],
   initialFamilyMembers = [],
 }: VaultWorkspaceProps) {
   const router = useRouter();
@@ -1777,6 +1779,18 @@ export function VaultWorkspace({
             >
               {currentMember.email}
             </div>
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen(true)}
+              className="mt-2 flex w-full items-center justify-between gap-2 rounded-full bg-card/75 px-2.5 py-1 text-[11px] font-semibold text-ink-secondary transition-colors hover:text-brand"
+            >
+              <span className="truncate">{currentMember.householdName}</span>
+              {households.length > 1 && (
+                <span className="shrink-0 rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] text-brand tabular-nums">
+                  {households.length}
+                </span>
+              )}
+            </button>
             <div className="mt-2.5 border-t border-hairline pt-2">
               <SignOutButton
                 id="desktop-sign-out-button"
@@ -1827,7 +1841,7 @@ export function VaultWorkspace({
                   </h1>
                   <p className="truncate text-[11px] text-ink-muted lg:hidden">
                     {isLiveMode && currentMember
-                      ? `מחובר: ${currentMember.displayName}`
+                      ? `${currentMember.householdName} • ${currentMember.displayName}`
                       : "תצוגת דמו"}
                   </p>
                 </div>
@@ -2471,6 +2485,9 @@ export function VaultWorkspace({
       {isSettingsOpen && (
         <VaultSettingsModal
           items={items}
+          isLiveMode={isLiveMode}
+          currentMember={currentMember}
+          households={households}
           onClose={() => setIsSettingsOpen(false)}
           onOpenShortcutSetup={() => {
             setIsSettingsOpen(false);

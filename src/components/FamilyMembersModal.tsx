@@ -2,8 +2,13 @@
 
 import { useEffect, useState } from "react";
 import {
+  Check,
   ChevronDown,
+  Copy,
+  Link2,
   Loader2,
+  MessageCircle,
+  Share2,
   Shield,
   Trash2,
   UserPlus,
@@ -11,10 +16,19 @@ import {
   X,
 } from "lucide-react";
 import {
+  createHouseholdInviteAction,
+  listHouseholdInvitesAction,
+  revokeHouseholdInviteAction,
+} from "@/app/actions/household";
+import {
   addFamilyMemberAction,
   removeFamilyMemberAction,
 } from "@/app/actions/vault";
 import type { FamilyMember } from "@/lib/auth";
+import {
+  buildWhatsAppInviteUrl,
+  type HouseholdInviteSummary,
+} from "@/lib/invite-utils";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 
 interface FamilyMembersModalProps {
@@ -27,6 +41,17 @@ interface FamilyMembersModalProps {
 
 const INPUT_CLASS =
   "block h-11 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/75 px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none sm:text-sm";
+
+function formatInviteExpiry(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat("he-IL", {
+      day: "numeric",
+      month: "short",
+    }).format(new Date(iso));
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
 
 export function FamilyMembersModal({
   currentMember,
@@ -43,9 +68,40 @@ export function FamilyMembersModal({
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const isBusy = submitting || removingId !== null;
+  // WhatsApp / Invite Link State
+  const [invites, setInvites] = useState<HouseholdInviteSummary[]>([]);
+  const [loadingInvites, setLoadingInvites] = useState(true);
+  const [inviteRole, setInviteRole] = useState<"member" | "admin">("member");
+  const [creatingInvite, setCreatingInvite] = useState(false);
+  const [revokingInviteId, setRevokingInviteId] = useState<string | null>(null);
+  const [latestInviteUrl, setLatestInviteUrl] = useState<string | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+
+  const isBusy =
+    submitting ||
+    removingId !== null ||
+    creatingInvite ||
+    revokingInviteId !== null;
 
   useBodyScrollLock(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    void listHouseholdInvitesAction()
+      .then((res) => {
+        if (cancelled) return;
+        if (res.invites) {
+          setInvites(res.invites);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingInvites(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -59,6 +115,81 @@ export function FamilyMembersModal({
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [onClose, isBusy]);
+
+  const handleCreateInvite = async () => {
+    if (creatingInvite) return;
+    setInviteError(null);
+    setCreatingInvite(true);
+    try {
+      const res = await createHouseholdInviteAction({
+        role: inviteRole,
+        expiresInDays: 7,
+        maxUses: 5,
+      });
+      if (res.error || !res.token || !res.invite) {
+        setInviteError(res.error ?? "יצירת קישור ההזמנה נכשלה.");
+        return;
+      }
+
+      const origin =
+        typeof window !== "undefined" ? window.location.origin : "";
+      const fullUrl = `${origin}/join/${res.token}`;
+      setLatestInviteUrl(fullUrl);
+      setCopiedInvite(false);
+      setInvites((prev) => [res.invite!, ...prev]);
+      onNotify("קישור הזמנה ל-7 ימים נוצר — מוכן לשיתוף בוואטסאפ");
+    } catch {
+      setInviteError("שגיאת תקשורת ביצירת קישור ההזמנה. נסה שוב.");
+    } finally {
+      setCreatingInvite(false);
+    }
+  };
+
+  const handleCopyInvite = async () => {
+    if (!latestInviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(latestInviteUrl);
+      setCopiedInvite(true);
+      onNotify("קישור ההזמנה הועתק ללוח");
+      window.setTimeout(() => setCopiedInvite(false), 2500);
+    } catch {
+      onNotify("לא ניתן להעתיק אוטומטית — סמן והעתק ידנית");
+    }
+  };
+
+  const handleNativeShareInvite = async () => {
+    if (!latestInviteUrl || typeof navigator === "undefined" || !navigator.share) {
+      return;
+    }
+    try {
+      await navigator.share({
+        title: `הזמנה אל ${currentMember.householdName}`,
+        text: `הצטרף לכספת המשפחתית "${currentMember.householdName}"`,
+        url: latestInviteUrl,
+      });
+    } catch {
+      // User dismissed share sheet
+    }
+  };
+
+  const handleRevokeInvite = async (inviteId: string) => {
+    if (revokingInviteId) return;
+    setInviteError(null);
+    setRevokingInviteId(inviteId);
+    try {
+      const res = await revokeHouseholdInviteAction(inviteId);
+      if (res.error) {
+        setInviteError(res.error);
+        return;
+      }
+      setInvites((prev) => prev.filter((inv) => inv.id !== inviteId));
+      onNotify("קישור ההזמנה בוטל");
+    } catch {
+      setInviteError("ביטול הקישור נכשל. נסה שוב.");
+    } finally {
+      setRevokingInviteId(null);
+    }
+  };
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,6 +236,9 @@ export function FamilyMembersModal({
     }
   };
 
+  const canNativeShare =
+    typeof navigator !== "undefined" && typeof navigator.share === "function";
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-black/45 backdrop-blur-sm sm:items-center sm:p-4"
@@ -133,10 +267,10 @@ export function FamilyMembersModal({
                   id="family-members-title"
                   className="text-base font-bold tracking-tight text-ink"
                 >
-                  חברי המשפחה המאושרים
+                  חברי המשפחה והזמנות
                 </h2>
                 <p className="text-xs text-ink-muted">
-                  רק כתובות אלו יכולות להתחבר לכספת
+                  {currentMember.householdName} • רק חברים מאושרים רואים את הכספת
                 </p>
               </div>
             </div>
@@ -153,88 +287,244 @@ export function FamilyMembersModal({
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-5 py-5">
-          {/* Existing Members */}
-          <ul className="space-y-2">
-            {members.map((member) => {
-              const isSelf = member.id === currentMember.id;
-              const isConfirming = confirmRemoveId === member.id;
-              const isRemoving = removingId === member.id;
+          {/* 1-Tap WhatsApp / Link Family Invites */}
+          <section className="space-y-3 rounded-[22px] border border-brand/20 bg-brand-soft/35 p-4 backdrop-blur-sm">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-ink">
+                <Link2 className="h-4 w-4 text-brand" />
+                <span>הזמנה מהירה בוואטסאפ (ללא הקלדת מייל)</span>
+              </div>
+            </div>
+            <p className="text-[11px] leading-relaxed text-ink-secondary">
+              צור קישור הזמנה זמני ל-7 ימים ושלח לבן/בת הזוג בוואטסאפ. לחיצה
+              אחת מחברת אותם ישירות לכספת שלכם.
+            </p>
 
-              return (
-                <li
-                  key={member.id}
-                  className="flex items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card/70 px-4 py-3 backdrop-blur-sm"
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative sm:w-40">
+                <select
+                  aria-label="הרשאה לקישור ההזמנה"
+                  value={inviteRole}
+                  onChange={(e) =>
+                    setInviteRole(e.target.value as "member" | "admin")
+                  }
+                  className={`${INPUT_CLASS} h-10 pl-8 text-xs`}
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-semibold text-ink">
-                        {member.displayName}
-                      </span>
-                      {member.role === "admin" && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">
-                          <Shield className="h-3 w-3" />
-                          מנהל
-                        </span>
-                      )}
-                      {isSelf && (
-                        <span className="text-[11px] text-ink-muted">(אתה)</span>
-                      )}
-                    </div>
-                    <div
-                      dir="ltr"
-                      className="truncate text-right font-mono text-xs text-ink-muted"
-                    >
-                      {member.email}
-                    </div>
-                  </div>
+                  <option value="member">חבר משפחה</option>
+                  <option value="admin">מנהל משפחה</option>
+                </select>
+                <ChevronDown className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
+              </div>
 
-                  {!isSelf &&
-                    (isConfirming ? (
-                      <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                id="create-invite-link-button"
+                type="button"
+                disabled={isBusy}
+                onClick={handleCreateInvite}
+                className="liquid-brand-btn flex h-10 flex-1 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold disabled:opacity-60"
+              >
+                {creatingInvite ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Link2 className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {creatingInvite ? "מייצר קישור..." : "צור קישור הזמנה ל-7 ימים"}
+                </span>
+              </button>
+            </div>
+
+            {latestInviteUrl && (
+              <div className="space-y-2.5 rounded-2xl border border-hairline bg-card/90 p-3">
+                <div
+                  dir="ltr"
+                  className="truncate rounded-xl bg-subtle/80 px-3 py-2 font-mono text-[11px] text-ink-secondary select-all"
+                >
+                  {latestInviteUrl}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    id="share-invite-whatsapp-button"
+                    href={buildWhatsAppInviteUrl({
+                      householdName: currentMember.householdName,
+                      inviteUrl: latestInviteUrl,
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#25D366] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-opacity hover:opacity-90"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    <span>שתף בוואטסאפ</span>
+                  </a>
+                  <button
+                    id="copy-invite-link-button"
+                    type="button"
+                    onClick={handleCopyInvite}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand"
+                  >
+                    {copiedInvite ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    <span>{copiedInvite ? "הועתק!" : "העתק"}</span>
+                  </button>
+                  {canNativeShare && (
+                    <button
+                      type="button"
+                      onClick={handleNativeShareInvite}
+                      aria-label="שתף קישור"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-hairline bg-card text-ink-secondary hover:border-brand hover:text-brand"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {inviteError && (
+              <p
+                role="alert"
+                className="rounded-xl bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
+              >
+                {inviteError}
+              </p>
+            )}
+
+            {!loadingInvites && invites.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <div className="text-[11px] font-semibold text-ink-secondary">
+                  קישורים פעילים ({invites.length})
+                </div>
+                <ul className="space-y-1.5">
+                  {invites.map((inv) => {
+                    const isRevoking = revokingInviteId === inv.id;
+                    return (
+                      <li
+                        key={inv.id}
+                        className="flex items-center justify-between gap-2 rounded-2xl border border-hairline/80 bg-card/80 px-3 py-2 text-[11px]"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 font-semibold text-ink">
+                            <span>
+                              {inv.role === "admin" ? "מנהל משפחה" : "חבר משפחה"}
+                            </span>
+                            <span className="text-ink-muted">•</span>
+                            <span className="text-ink-secondary tabular-nums">
+                              נוצל {inv.useCount}/{inv.maxUses}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-ink-muted">
+                            בתוקף עד {formatInviteExpiry(inv.expiresAt)}
+                          </div>
+                        </div>
                         <button
                           type="button"
-                          disabled={isRemoving}
-                          onClick={() => setConfirmRemoveId(null)}
-                          className="rounded-full border border-hairline bg-card px-3 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle"
+                          disabled={isBusy}
+                          onClick={() => handleRevokeInvite(inv.id)}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline bg-card px-2.5 py-1 text-[11px] font-semibold text-ink-secondary hover:border-danger hover:text-danger disabled:opacity-50"
                         >
-                          ביטול
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isRemoving}
-                          onClick={() => handleRemove(member)}
-                          className="inline-flex items-center gap-1 rounded-full bg-danger px-3 py-1 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
-                        >
-                          {isRemoving && (
+                          {isRevoking && (
                             <Loader2 className="h-3 w-3 animate-spin" />
                           )}
-                          הסר
+                          <span>בטל</span>
                         </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => setConfirmRemoveId(member.id)}
-                        aria-label={`הסר את ${member.displayName}`}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-hairline bg-card/90 text-ink-muted hover:border-danger hover:text-danger disabled:opacity-50"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    ))}
-                </li>
-              );
-            })}
-          </ul>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </section>
 
-          {/* Add Member Form */}
+          {/* Existing Members */}
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-ink">
+              חברי הכספת ({members.length})
+            </div>
+            <ul className="space-y-2">
+              {members.map((member) => {
+                const isSelf = member.id === currentMember.id;
+                const isConfirming = confirmRemoveId === member.id;
+                const isRemoving = removingId === member.id;
+
+                return (
+                  <li
+                    key={member.id}
+                    className="flex items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card/70 px-4 py-3 backdrop-blur-sm"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-sm font-semibold text-ink">
+                          {member.displayName}
+                        </span>
+                        {member.role === "admin" && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">
+                            <Shield className="h-3 w-3" />
+                            מנהל
+                          </span>
+                        )}
+                        {isSelf && (
+                          <span className="text-[11px] text-ink-muted">(אתה)</span>
+                        )}
+                      </div>
+                      <div
+                        dir="ltr"
+                        className="truncate text-right font-mono text-xs text-ink-muted"
+                      >
+                        {member.email}
+                      </div>
+                    </div>
+
+                    {!isSelf &&
+                      (isConfirming ? (
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={isRemoving}
+                            onClick={() => setConfirmRemoveId(null)}
+                            className="rounded-full border border-hairline bg-card px-3 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle"
+                          >
+                            ביטול
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isRemoving}
+                            onClick={() => handleRemove(member)}
+                            className="inline-flex items-center gap-1 rounded-full bg-danger px-3 py-1 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                          >
+                            {isRemoving && (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            )}
+                            הסר
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setConfirmRemoveId(member.id)}
+                          aria-label={`הסר את ${member.displayName}`}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-hairline bg-card/90 text-ink-muted hover:border-danger hover:text-danger disabled:opacity-50"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      ))}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {/* Add Member Directly by Email */}
           <form
             onSubmit={handleAdd}
             className="space-y-3 rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm"
           >
             <div className="flex items-center gap-2 text-xs font-bold text-ink">
               <UserPlus className="h-4 w-4 text-brand" />
-              <span>הוספת בן/בת משפחה חדש</span>
+              <span>או הוספה ישירה לפי כתובת Gmail</span>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
