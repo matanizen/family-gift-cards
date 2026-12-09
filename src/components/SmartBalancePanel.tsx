@@ -325,18 +325,18 @@ export function SmartBalancePanel({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Main Balance Summary + Interactive Modes */}
-      <div className="rounded-[24px] border border-hairline/80 bg-card/75 p-4 backdrop-blur-sm">
+      <div className="rounded-[22px] border border-hairline/80 bg-card/75 p-3.5 backdrop-blur-sm sm:p-4">
         <div className="flex items-baseline justify-between gap-2">
           <div>
-            <span className="text-xs font-medium text-ink-muted">
+            <span className="text-[11.5px] font-medium text-ink-muted">
               יתרה זמינה
             </span>
             {item.metadata.lastBalanceCheckAt && (
               <div
                 id="balance-last-updated-meta"
-                className="mt-0.5 flex items-center gap-1 text-[11px] text-ink-muted"
+                className="mt-0.5 flex items-center gap-1 text-[10.5px] text-ink-muted"
               >
                 <Clock className="h-3 w-3 shrink-0" />
                 <span>
@@ -347,16 +347,16 @@ export function SmartBalancePanel({
               </div>
             )}
           </div>
-          <span className="text-xs text-ink-muted tabular-nums">
+          <span className="text-[11.5px] text-ink-muted tabular-nums">
             סכום מקורי: {formatMoney(originalAmount, currency)}
           </span>
         </div>
 
-        <div className="mt-1.5 text-3xl font-bold tracking-tight text-ink tabular-nums">
+        <div className="mt-1.5 text-[1.85rem] font-bold leading-none tracking-tight text-ink tabular-nums">
           {formatMoney(remainingBalance, currency)}
         </div>
 
-        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-subtle/90">
+        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-subtle/90">
           <div
             className={`h-full rounded-full transition-all ${
               isUsed
@@ -369,13 +369,13 @@ export function SmartBalancePanel({
 
         {/* One-Tap Copy Code & Check Online Balance (only when online & redeemUrl exists) */}
         {!isOffline && redeemWebsiteUrl && (
-          <div className="mt-3.5">
+          <div className="mt-3">
             <button
               id="check-balance-online-button"
               type="button"
               onClick={handleOneTapCheckBalance}
               data-url={redeemWebsiteUrl}
-              className="flex w-full items-center justify-between gap-2 rounded-full border border-brand/20 bg-brand-soft px-4 py-2.5 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+              className="flex w-full items-center justify-between gap-2 rounded-full border border-brand/20 bg-brand-soft px-3.5 py-2 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
             >
               <span className="flex min-w-0 items-center gap-2">
                 {cardCode ? (
@@ -395,7 +395,7 @@ export function SmartBalancePanel({
         )}
 
         {isOffline ? (
-          <div className="mt-3.5 flex items-center gap-2 rounded-2xl border border-warning/25 bg-warning-soft/75 px-3.5 py-2.5 text-xs text-warning">
+          <div className="mt-3 flex items-center gap-2 rounded-2xl border border-warning/25 bg-warning-soft/75 px-3 py-2 text-xs text-warning">
             <WifiOff className="h-3.5 w-3.5 shrink-0" />
             <span>
               מצב לא מקוון — ניתן להציג ברקוד וקודים לקופאי. עדכון יתרה יתאפשר
@@ -408,7 +408,7 @@ export function SmartBalancePanel({
             <div
               role="tablist"
               aria-label="אפשרויות עדכון יתרה"
-              className="mt-4 rounded-full bg-subtle/85 p-1"
+              className="mt-3 rounded-full bg-subtle/85 p-0.5"
             >
               <div className="relative grid grid-cols-3">
                 <span

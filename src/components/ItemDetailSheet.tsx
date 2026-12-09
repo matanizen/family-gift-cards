@@ -436,35 +436,35 @@ export function ItemDetailSheet({
         aria-labelledby="detail-sheet-title"
       >
         <div
-          className="liquid-sheet animate-sheet-up pb-safe flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
+          className="liquid-sheet animate-sheet-up flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[30px] sm:rounded-[30px]"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Pinned Header with Edit & Close buttons */}
           <div className="shrink-0">
-            <div className="flex justify-center pt-2.5 sm:hidden">
-              <div className="h-1 w-10 rounded-full bg-ink-muted/30" />
+            <div className="flex justify-center pt-2 sm:hidden">
+              <div className="h-1 w-9 rounded-full bg-ink-muted/30" />
             </div>
 
-            <div className="flex items-start justify-between gap-3 border-b border-hairline/80 px-5 py-4">
-              <div className="flex min-w-0 items-start gap-3">
+            <div className="flex items-start justify-between gap-3 border-b border-hairline/75 px-4 py-3.5 sm:px-5">
+              <div className="flex min-w-0 items-start gap-2.5">
                 <div
-                  className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-xs ring-1 ring-white/40 dark:ring-white/10 ${typeConfig.accentClass}`}
+                  className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] shadow-xs ring-1 ring-white/40 dark:ring-white/10 ${typeConfig.accentClass}`}
                 >
-                  {item.itemType === "gift_card" && <Gift className="h-5 w-5" />}
+                  {item.itemType === "gift_card" && <Gift className="h-[18px] w-[18px]" />}
                   {item.itemType === "store_credit" && (
-                    <ReceiptText className="h-5 w-5" />
+                    <ReceiptText className="h-[18px] w-[18px]" />
                   )}
                   {item.itemType === "document" && (
-                    <FileText className="h-5 w-5" />
+                    <FileText className="h-[18px] w-[18px]" />
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-medium text-ink-muted">
+                  <p className="truncate text-[11.5px] font-medium text-ink-muted">
                     {item.merchantOrIssuer} · {typeConfig.labelSingular}
                   </p>
                   <h2
                     id="detail-sheet-title"
-                    className="mt-0.5 break-words text-lg font-bold tracking-tight text-ink"
+                    className="mt-0.5 break-words text-[17px] font-bold leading-snug tracking-tight text-ink"
                   >
                     {item.title}
                   </h2>
@@ -479,7 +479,7 @@ export function ItemDetailSheet({
                   title={isOffline ? "עריכה זמינה רק עם חיבור לאינטרנט" : undefined}
                   onClick={() => onEdit(item)}
                   aria-label="ערוך פריט"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-soft px-3.5 text-xs font-semibold text-brand transition-all hover:bg-brand hover:text-white active:scale-95 disabled:opacity-50"
+                  className="inline-flex h-8.5 items-center gap-1 rounded-full bg-brand-soft px-3 text-xs font-semibold text-brand transition-all hover:bg-brand hover:text-white active:scale-95 disabled:opacity-50"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   <span>ערוך</span>
@@ -490,7 +490,7 @@ export function ItemDetailSheet({
                   disabled={isBusy}
                   onClick={onClose}
                   aria-label="סגור"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary transition-colors hover:bg-hairline hover:text-ink disabled:opacity-50"
+                  className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary transition-colors hover:bg-hairline hover:text-ink disabled:opacity-50"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -499,7 +499,7 @@ export function ItemDetailSheet({
           </div>
 
           {/* Vertically Scrollable Body */}
-          <div className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-5 py-5">
+          <div className="flex-1 space-y-3.5 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-4 py-4 sm:px-5">
             {/* Smart Balance Suite (One-Tap Brand Check + Deduct / Set / AI Sync + History) */}
             {balanceItem && (
               <SmartBalancePanel
@@ -515,18 +515,18 @@ export function ItemDetailSheet({
               />
             )}
 
-            {/* Code & PIN Boxes (Vouchers & Credits) */}
+            {/* Unified Checkout Pass Card (Code + Barcode/QR + PIN in one clean glass surface) */}
             {(cardCode || pinCode) && (
-              <div className="space-y-2.5">
+              <div className="divide-y divide-hairline/70 overflow-hidden rounded-[22px] border border-hairline/80 bg-card/75 backdrop-blur-sm">
                 {cardCode && (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline/80 bg-card/75 px-4 py-3 backdrop-blur-sm">
+                  <div className="flex items-center justify-between gap-3 px-4 py-3">
                     <div className="min-w-0 flex-1 text-right">
                       <div className="text-[11px] font-medium text-ink-muted">
                         קוד שובר / מספר כרטיס
                       </div>
                       <div
                         dir="ltr"
-                        className="mt-0.5 select-all break-all text-right font-mono text-base font-semibold tracking-wider text-ink"
+                        className="mt-0.5 select-all break-all text-right font-mono text-[15px] font-semibold tracking-wider text-ink"
                       >
                         {cardCode}
                       </div>
@@ -535,7 +535,7 @@ export function ItemDetailSheet({
                       id="sheet-copy-code"
                       type="button"
                       onClick={() => onCopyCode(item.id, cardCode)}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all active:scale-95 ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
                         copiedItemId === item.id
                           ? "bg-success-soft text-success"
                           : "bg-brand-soft text-brand hover:bg-brand hover:text-white"
@@ -543,12 +543,12 @@ export function ItemDetailSheet({
                     >
                       {copiedItemId === item.id ? (
                         <>
-                          <Check className="h-4 w-4" />
+                          <Check className="h-3.5 w-3.5" />
                           הועתק
                         </>
                       ) : (
                         <>
-                          <Copy className="h-4 w-4" />
+                          <Copy className="h-3.5 w-3.5" />
                           העתק
                         </>
                       )}
@@ -556,14 +556,11 @@ export function ItemDetailSheet({
                   </div>
                 )}
 
-                {/* Scannable Barcode / QR Code Preview Card for Store Checkout */}
+                {/* Scannable Barcode / QR Code Preview (strictly pure #FFFFFF surface) */}
                 {cardCode && balanceItem && !isUsed && (
-                  <div
-                    id="checkout-code-card"
-                    className="rounded-2xl border border-hairline/80 bg-card/75 p-3.5 backdrop-blur-sm"
-                  >
+                  <div id="checkout-code-card" className="p-3.5">
                     <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <div className="inline-flex rounded-full bg-subtle/85 p-1">
+                      <div className="inline-flex rounded-full bg-subtle/85 p-0.5">
                         <div className="relative grid grid-cols-2">
                           <span
                             aria-hidden="true"
@@ -608,7 +605,7 @@ export function ItemDetailSheet({
                         id="open-cashier-mode-button"
                         type="button"
                         onClick={() => setCashierOpen(true)}
-                        className="liquid-brand-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold"
+                        className="liquid-brand-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white"
                       >
                         <Expand className="h-3.5 w-3.5" />
                         <span>הצג לקופאי</span>
@@ -621,19 +618,19 @@ export function ItemDetailSheet({
                       type="button"
                       onClick={() => setCashierOpen(true)}
                       aria-label="הגדל ברקוד או קוד QR לסריקה בקופה"
-                      className="block w-full rounded-2xl border border-neutral-200 bg-white px-3 py-3.5 transition-colors hover:border-brand/50"
+                      className="block w-full rounded-2xl border border-neutral-200 bg-white px-3 py-3 transition-colors hover:border-brand/50"
                     >
                       <div key={effectiveCodeFormat} className="animate-tab-panel-in">
                         <CheckoutCodeSvg
                           value={cardCode}
                           format={effectiveCodeFormat}
-                          barcodeHeight={64}
-                          qrSize={138}
+                          barcodeHeight={58}
+                          qrSize={132}
                         />
                       </div>
                       <span
                         dir="ltr"
-                        className="mt-2 block truncate text-center font-mono text-[11px] font-semibold tracking-wider text-neutral-700"
+                        className="mt-1.5 block truncate text-center font-mono text-[11px] font-semibold tracking-wider text-neutral-700"
                       >
                         {cardCode}
                       </span>
@@ -642,14 +639,14 @@ export function ItemDetailSheet({
                 )}
 
                 {pinCode && (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline/80 bg-card/75 px-4 py-3 backdrop-blur-sm">
+                  <div className="flex items-center justify-between gap-3 px-4 py-3">
                     <div className="min-w-0 flex-1 text-right">
                       <div className="text-[11px] font-medium text-ink-muted">
                         קוד סודי (PIN / CVV)
                       </div>
                       <div
                         dir="ltr"
-                        className="mt-0.5 select-all text-right font-mono text-base font-semibold tracking-widest text-ink"
+                        className="mt-0.5 select-all text-right font-mono text-[15px] font-semibold tracking-widest text-ink"
                       >
                         {pinCode}
                       </div>
@@ -658,7 +655,7 @@ export function ItemDetailSheet({
                       id="sheet-copy-pin"
                       type="button"
                       onClick={() => onCopyCode(`${item.id}-pin`, pinCode)}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all active:scale-95 ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
                         copiedItemId === `${item.id}-pin`
                           ? "bg-success-soft text-success"
                           : "bg-subtle/90 text-ink-secondary hover:bg-hairline"
@@ -666,12 +663,12 @@ export function ItemDetailSheet({
                     >
                       {copiedItemId === `${item.id}-pin` ? (
                         <>
-                          <Check className="h-4 w-4" />
+                          <Check className="h-3.5 w-3.5" />
                           הועתק
                         </>
                       ) : (
                         <>
-                          <Copy className="h-4 w-4" />
+                          <Copy className="h-3.5 w-3.5" />
                           העתק
                         </>
                       )}
@@ -683,14 +680,14 @@ export function ItemDetailSheet({
 
             {/* Document Reference / Policy Number Box with One-Tap Copy */}
             {docRefNumber && (
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-hairline/80 bg-card/75 px-4 py-3 backdrop-blur-sm">
+              <div className="flex items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card/75 px-4 py-3 backdrop-blur-sm">
                 <div className="min-w-0 flex-1 text-right">
                   <div className="text-[11px] font-medium text-ink-muted">
                     מספר פוליסה / אסמכתא
                   </div>
                   <div
                     dir="ltr"
-                    className="mt-0.5 select-all break-all text-right font-mono text-base font-semibold tracking-wider text-ink"
+                    className="mt-0.5 select-all break-all text-right font-mono text-[15px] font-semibold tracking-wider text-ink"
                   >
                     {docRefNumber}
                   </div>
@@ -699,7 +696,7 @@ export function ItemDetailSheet({
                   id="sheet-copy-ref"
                   type="button"
                   onClick={() => onCopyCode(`${item.id}-ref`, docRefNumber)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all active:scale-95 ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
                     copiedItemId === `${item.id}-ref`
                       ? "bg-success-soft text-success"
                       : "bg-brand-soft text-brand hover:bg-brand hover:text-white"
@@ -707,12 +704,12 @@ export function ItemDetailSheet({
                 >
                   {copiedItemId === `${item.id}-ref` ? (
                     <>
-                      <Check className="h-4 w-4" />
+                      <Check className="h-3.5 w-3.5" />
                       הועתק
                     </>
                   ) : (
                     <>
-                      <Copy className="h-4 w-4" />
+                      <Copy className="h-3.5 w-3.5" />
                       העתק
                     </>
                   )}
@@ -720,148 +717,157 @@ export function ItemDetailSheet({
               </div>
             )}
 
-            {/* Metadata Details Grid */}
-            <dl className="grid grid-cols-2 gap-3 text-sm">
-              <div className="min-w-0 rounded-2xl bg-subtle/70 p-3.5">
-                <dt className="flex items-center gap-1 text-xs text-ink-muted">
-                  <Clock className="h-3.5 w-3.5 shrink-0" />
-                  <span>תאריך תפוגה</span>
-                </dt>
-                <dd className="mt-1 break-words font-medium text-ink">
-                  {item.expiresAt ? (
-                    <>
-                      {formatHebrewDate(item.expiresAt)}
-                      {!isUsed && isExpired && (
-                        <span className="block text-xs font-semibold text-danger">
-                          פג תוקף
-                        </span>
-                      )}
-                      {!isUsed && !isExpired && daysLeft === 0 && (
-                        <span className="block text-xs font-semibold text-warning">
-                          פג תוקף היום
-                        </span>
-                      )}
-                      {!isUsed &&
-                        !isExpired &&
-                        daysLeft !== null &&
-                        daysLeft > 0 && (
-                          <span className="block text-xs text-ink-muted">
-                            בעוד {daysLeft} ימים
+            {/* Apple Settings-Style Grouped Details Card (Expiry, Metadata, Redeem Link, Notes & Tags) */}
+            <div className="divide-y divide-hairline/70 overflow-hidden rounded-[22px] border border-hairline/80 bg-card/70 backdrop-blur-sm">
+              {/* Row 1: Expiry Date + Inline Apple Calendar Reminder */}
+              <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
+                    <Clock className="h-3.5 w-3.5 shrink-0" />
+                    <span>תאריך תפוגה</span>
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium text-ink">
+                    {item.expiresAt ? (
+                      <>
+                        <span>{formatHebrewDate(item.expiresAt)}</span>
+                        {!isUsed && isExpired && (
+                          <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-semibold text-danger">
+                            פג תוקף
                           </span>
                         )}
-                      {!isUsed && !isExpired && (
-                        <button
-                          id="add-calendar-reminder-button"
-                          type="button"
-                          onClick={() => {
-                            const ics = generateVaultItemIcs(item);
-                            if (!ics) return;
-                            downloadIcsFile(
-                              ics,
-                              buildSafeIcsFileName(
-                                `${item.merchantOrIssuer}-${item.expiresAt}`
-                              )
-                            );
-                            onNotify(
-                              "קובץ תזכורת ליומן הורד (תזכורות 14 ו-3 ימים לפני)"
-                            );
-                          }}
-                          className="mt-2 inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
-                        >
-                          <CalendarPlus className="h-3.5 w-3.5 shrink-0" />
-                          <span>תזכורת ליומן</span>
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    "ללא תפוגה"
-                  )}
-                </dd>
+                        {!isUsed && !isExpired && daysLeft === 0 && (
+                          <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning">
+                            פג תוקף היום
+                          </span>
+                        )}
+                        {!isUsed &&
+                          !isExpired &&
+                          daysLeft !== null &&
+                          daysLeft > 0 && (
+                            <span className="text-xs font-normal text-ink-muted">
+                              בעוד {daysLeft} ימים
+                            </span>
+                          )}
+                      </>
+                    ) : (
+                      <span className="text-ink-secondary">ללא תפוגה</span>
+                    )}
+                  </div>
+                </div>
+
+                {item.expiresAt && !isUsed && !isExpired && (
+                  <button
+                    id="add-calendar-reminder-button"
+                    type="button"
+                    onClick={() => {
+                      const ics = generateVaultItemIcs(item);
+                      if (!ics) return;
+                      downloadIcsFile(
+                        ics,
+                        buildSafeIcsFileName(
+                          `${item.merchantOrIssuer}-${item.expiresAt}`
+                        )
+                      );
+                      onNotify(
+                        "קובץ תזכורת ליומן הורד (תזכורות 14 ו-3 ימים לפני)"
+                      );
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-3 py-1.5 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white active:scale-95"
+                  >
+                    <CalendarPlus className="h-3.5 w-3.5 shrink-0" />
+                    <span>תזכורת ליומן</span>
+                  </button>
+                )}
               </div>
 
-              {item.itemType === "document" ? (
-                <div className="min-w-0 rounded-2xl bg-subtle/70 p-3.5">
-                  <dt className="text-xs text-ink-muted">קטגוריה / שיוך</dt>
-                  <dd className="mt-1 break-words font-medium text-ink">
-                    {item.metadata.documentCategory}
-                    {item.metadata.ownerName && ` · ${item.metadata.ownerName}`}
-                  </dd>
-                </div>
-              ) : item.itemType === "store_credit" ? (
-                <div className="min-w-0 rounded-2xl bg-subtle/70 p-3.5">
-                  <dt className="text-xs text-ink-muted">סניף / קבלה</dt>
-                  <dd className="mt-1 break-words font-medium text-ink">
-                    {item.metadata.branch || "לא צוין"}
-                    {item.metadata.receiptNumber && (
-                      <span
-                        dir="ltr"
-                        className="block break-all text-right font-mono text-xs text-ink-muted"
-                      >
-                        {item.metadata.receiptNumber}
+              {/* Row 2: Type-Specific Context (Category/Owner OR Branch/Receipt OR Added By) */}
+              <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                <span className="shrink-0 text-xs font-medium text-ink-muted">
+                  {item.itemType === "document"
+                    ? "קטגוריה / שיוך"
+                    : item.itemType === "store_credit"
+                      ? "סניף / קבלה"
+                      : "נוסף על ידי"}
+                </span>
+                <div className="min-w-0 text-left font-medium text-ink">
+                  {item.itemType === "document" ? (
+                    <span className="break-words">
+                      {item.metadata.documentCategory}
+                      {item.metadata.ownerName && ` · ${item.metadata.ownerName}`}
+                    </span>
+                  ) : item.itemType === "store_credit" ? (
+                    <div>
+                      <span className="break-words">
+                        {item.metadata.branch || "לא צוין"}
                       </span>
-                    )}
-                  </dd>
+                      {item.metadata.receiptNumber && (
+                        <span
+                          dir="ltr"
+                          className="block break-all font-mono text-xs text-ink-muted"
+                        >
+                          {item.metadata.receiptNumber}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="break-words">{item.createdByName}</span>
+                  )}
                 </div>
-              ) : (
-                <div className="min-w-0 rounded-2xl bg-subtle/70 p-3.5">
-                  <dt className="text-xs text-ink-muted">נוסף על ידי</dt>
-                  <dd className="mt-1 break-words font-medium text-ink">
-                    {item.createdByName}
-                  </dd>
+              </div>
+
+              {/* Row 3: Redeem URL for Gift Cards (validated http/https only) */}
+              {redeemUrl && (
+                <a
+                  href={redeemUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between px-4 py-3 text-sm font-semibold text-brand transition-colors hover:bg-brand-soft/45"
+                >
+                  <span>מעבר לאתר המימוש</span>
+                  <ExternalLink className="h-4 w-4 shrink-0" />
+                </a>
+              )}
+
+              {/* Row 4: Notes */}
+              {item.notes && (
+                <div className="px-4 py-3 text-sm leading-relaxed text-ink-secondary">
+                  <div className="mb-1 text-[11px] font-semibold text-ink-muted">
+                    הערות
+                  </div>
+                  <p className="whitespace-pre-wrap break-words text-[13.5px]">
+                    {item.notes}
+                  </p>
                 </div>
               )}
-            </dl>
 
-            {/* Redeem URL for Gift Cards (validated http/https only) */}
-            {redeemUrl && (
-              <a
-                href={redeemUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between rounded-2xl border border-hairline/80 bg-card/75 px-4 py-3 text-sm font-semibold text-brand transition-colors hover:bg-brand-soft/60"
-              >
-                <span>מעבר לאתר המימוש</span>
-                <ExternalLink className="h-4 w-4" />
-              </a>
-            )}
-
-            {/* Notes */}
-            {item.notes && (
-              <div className="rounded-2xl bg-subtle/60 p-3.5 text-sm leading-relaxed text-ink-secondary">
-                <div className="mb-1 text-xs font-semibold text-ink-muted">
-                  הערות
+              {/* Row 5: Tags */}
+              {item.tags.length > 0 && (
+                <div id="detail-sheet-tags" className="px-4 py-3">
+                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-ink-muted">
+                    <Tag className="h-3 w-3" />
+                    <span>תגיות</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {item.tags.map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => {
+                          onSelectTag?.(tag);
+                          onClose();
+                        }}
+                        className="inline-flex items-center rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+                      >
+                        #{tag}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <p className="whitespace-pre-wrap break-words">{item.notes}</p>
-              </div>
-            )}
-
-            {/* Tags */}
-            {item.tags.length > 0 && (
-              <div id="detail-sheet-tags">
-                <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
-                  <Tag className="h-3.5 w-3.5" />
-                  <span>תגיות</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {item.tags.map((tag) => (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => {
-                        onSelectTag?.(tag);
-                        onClose();
-                      }}
-                      className="inline-flex items-center rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
-                    >
-                      #{tag}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* Attachments Section (Quick Attach + Full-Screen Zoomable Viewer) */}
-            <div>
+            <div className="rounded-[22px] border border-hairline/80 bg-card/60 p-3.5 backdrop-blur-sm">
               <input
                 ref={quickFileInputRef}
                 id="quick-attach-input"
@@ -872,8 +878,8 @@ export function ItemDetailSheet({
                 className="hidden"
               />
 
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-ink-muted">
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-ink-secondary">
                   קבצים מצורפים ({item.attachments.length})
                 </span>
                 <button
@@ -882,7 +888,7 @@ export function ItemDetailSheet({
                   disabled={uploadingFiles || isOffline}
                   title={isOffline ? "הוספת קבצים זמינה רק עם חיבור לאינטרנט" : undefined}
                   onClick={() => quickFileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-[11.5px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
                 >
                   {uploadingFiles ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -910,7 +916,7 @@ export function ItemDetailSheet({
                 )}
 
               {item.attachments.length > 0 ? (
-                <ul className="space-y-2.5">
+                <ul className="space-y-2">
                   {item.attachments.map((att) => {
                     const resolvedUrl = att.isEncrypted
                       ? signedUrls[att.id]
@@ -926,7 +932,7 @@ export function ItemDetailSheet({
                     return (
                       <li
                         key={att.id}
-                        className="overflow-hidden rounded-2xl border border-hairline/80 bg-card/75 backdrop-blur-sm"
+                        className="overflow-hidden rounded-2xl border border-hairline/75 bg-card/85"
                       >
                         {isImage && resolvedUrl && (
                           <button
@@ -940,7 +946,7 @@ export function ItemDetailSheet({
                               src={resolvedUrl}
                               alt={att.fileName}
                               onError={() => handleAttachmentImageError(att.id)}
-                              className="max-h-56 w-full rounded-xl object-contain"
+                              className="max-h-52 w-full rounded-xl object-contain"
                             />
                             <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs opacity-90 transition-opacity group-hover:opacity-100">
                               <Expand className="h-3 w-3" />
@@ -948,9 +954,9 @@ export function ItemDetailSheet({
                             </span>
                           </button>
                         )}
-                        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm">
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <Paperclip className="h-4 w-4 shrink-0 text-brand" />
+                        <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <Paperclip className="h-3.5 w-3.5 shrink-0 text-brand" />
                             <span
                               dir="ltr"
                               className="truncate font-mono text-xs text-ink"
@@ -961,7 +967,7 @@ export function ItemDetailSheet({
                           <div className="flex shrink-0 items-center gap-1.5">
                             <span
                               dir="ltr"
-                              className="text-xs text-ink-muted tabular-nums"
+                              className="text-[11px] text-ink-muted tabular-nums"
                             >
                               {sizeKb} KB
                             </span>
@@ -969,7 +975,7 @@ export function ItemDetailSheet({
                               <button
                                 type="button"
                                 onClick={() => openLightboxForId(att.id)}
-                                className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+                                className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
                               >
                                 <Expand className="h-3 w-3" />
                                 <span>{isPdf ? "צפה PDF" : "צפה"}</span>
@@ -1002,94 +1008,94 @@ export function ItemDetailSheet({
                   })}
                 </ul>
               ) : (
-                <div className="rounded-2xl border border-dashed border-hairline bg-subtle/40 px-4 py-3 text-center text-xs text-ink-muted">
+                <div className="rounded-xl border border-dashed border-hairline/80 bg-subtle/35 px-3.5 py-2.5 text-center text-[11.5px] text-ink-muted">
                   אין קבצים מצורפים — ניתן לצרף תמונות שובר או קבצי PDF בלחיצה
                   למעלה.
                 </div>
               )}
             </div>
+          </div>
 
-            {/* Action Footer with Two-Step Delete Confirmation */}
-            <div className="border-t border-hairline/80 pt-4">
-              {confirmDelete ? (
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-danger/25 bg-danger-soft/75 p-3">
-                  <span className="text-xs font-semibold text-danger">
-                    למחוק את הפריט לצמיתות?
-                  </span>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      id="cancel-delete-button"
-                      type="button"
-                      disabled={isDeleting}
-                      onClick={() => setConfirmDelete(false)}
-                      className="rounded-full border border-hairline bg-card/90 px-3.5 py-1.5 text-xs font-semibold text-ink-secondary hover:bg-subtle"
-                    >
-                      ביטול
-                    </button>
-                    <button
-                      id="confirm-delete-button"
-                      type="button"
-                      disabled={isDeleting || isOffline}
-                      onClick={handleConfirmDelete}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-danger px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
-                    >
-                      {isDeleting && (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      )}
-                      אשר מחיקה
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center justify-between gap-3">
-                  {balanceItem ? (
-                    <button
-                      id="toggle-used-button"
-                      type="button"
-                      disabled={isBusy || isOffline}
-                      title={
-                        isOffline
-                          ? "עדכון סטטוס זמין רק עם חיבור לאינטרנט"
-                          : undefined
-                      }
-                      onClick={handleToggleUsedClick}
-                      className={`inline-flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition-all active:scale-[0.99] disabled:opacity-60 ${
-                        isUsed
-                          ? "bg-subtle text-ink hover:bg-hairline"
-                          : "bg-success-soft text-success hover:bg-success hover:text-white"
-                      }`}
-                    >
-                      {isToggling ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : isUsed ? (
-                        <RotateCcw className="h-4 w-4" />
-                      ) : (
-                        <CheckCircle2 className="h-4 w-4" />
-                      )}
-                      <span>{isUsed ? "החזר לפעיל" : "סמן כנוצל במלואו"}</span>
-                    </button>
-                  ) : (
-                    <div className="flex-1 text-xs text-ink-muted">
-                      מסמך שמור בכספת המשפחתית
-                    </div>
-                  )}
-
+          {/* Pinned Action Footer with Two-Step Delete Confirmation */}
+          <div className="shrink-0 border-t border-hairline/75 bg-card/55 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md sm:px-5">
+            {confirmDelete ? (
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-danger/25 bg-danger-soft/75 px-3 py-2">
+                <span className="text-xs font-semibold text-danger">
+                  למחוק את הפריט לצמיתות?
+                </span>
+                <div className="flex shrink-0 items-center gap-2">
                   <button
-                    id="delete-item-button"
+                    id="cancel-delete-button"
+                    type="button"
+                    disabled={isDeleting}
+                    onClick={() => setConfirmDelete(false)}
+                    className="rounded-full border border-hairline bg-card/90 px-3 py-1.5 text-xs font-semibold text-ink-secondary hover:bg-subtle"
+                  >
+                    ביטול
+                  </button>
+                  <button
+                    id="confirm-delete-button"
+                    type="button"
+                    disabled={isDeleting || isOffline}
+                    onClick={handleConfirmDelete}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-danger px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                  >
+                    {isDeleting && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    אשר מחיקה
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2.5">
+                {balanceItem ? (
+                  <button
+                    id="toggle-used-button"
                     type="button"
                     disabled={isBusy || isOffline}
                     title={
-                      isOffline ? "מחיקה זמינה רק עם חיבור לאינטרנט" : undefined
+                      isOffline
+                        ? "עדכון סטטוס זמין רק עם חיבור לאינטרנט"
+                        : undefined
                     }
-                    onClick={() => setConfirmDelete(true)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-4 py-2.5 text-sm font-semibold text-danger transition-all hover:bg-danger hover:text-white active:scale-[0.98] disabled:opacity-60"
+                    onClick={handleToggleUsedClick}
+                    className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold transition-all active:scale-[0.99] disabled:opacity-60 sm:text-sm ${
+                      isUsed
+                        ? "bg-subtle text-ink hover:bg-hairline"
+                        : "bg-success-soft text-success hover:bg-success hover:text-white"
+                    }`}
                   >
-                    <Trash2 className="h-4 w-4" />
-                    מחק
+                    {isToggling ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : isUsed ? (
+                      <RotateCcw className="h-4 w-4" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4" />
+                    )}
+                    <span>{isUsed ? "החזר לפעיל" : "סמן כנוצל במלואו"}</span>
                   </button>
-                </div>
-              )}
-            </div>
+                ) : (
+                  <div className="flex-1 text-xs text-ink-muted">
+                    מסמך שמור בכספת המשפחתית
+                  </div>
+                )}
+
+                <button
+                  id="delete-item-button"
+                  type="button"
+                  disabled={isBusy || isOffline}
+                  title={
+                    isOffline ? "מחיקה זמינה רק עם חיבור לאינטרנט" : undefined
+                  }
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-4 py-2.5 text-xs font-semibold text-danger transition-all hover:bg-danger hover:text-white active:scale-[0.98] disabled:opacity-60 sm:text-sm"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  מחק
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
