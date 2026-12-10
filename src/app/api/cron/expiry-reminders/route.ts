@@ -17,10 +17,112 @@ import {
   type VaultItem,
 } from "@/types/vault";
 
+export const maxDuration = 60;
+
 const MILESTONE_DAYS = new Set([30, 7, 1]);
+const ORPHAN_TEMP_MAX_AGE_MINUTES = 60;
+const ORPHAN_TEMP_MAX_AGE_MS = ORPHAN_TEMP_MAX_AGE_MINUTES * 60 * 1000;
+const PAGE_SIZE = 1000;
+const HOUSEHOLD_ID_CHUNK_SIZE = 200;
+const DISPATCH_CONCURRENCY = 8;
+
 const APP_URL =
   process.env.NEXT_PUBLIC_APP_URL?.trim() ||
   "https://family-gift-cards.vercel.app";
+
+/**
+ * Removes orphaned staged scan files (`{householdId}/_scan-tmp/*` and legacy
+ * `_scan-tmp/*`) older than 1 hour. Uses Migration 009's single-query
+ * `list_stale_scan_temp_objects` RPC to avoid N+1 Storage `.list()` loops,
+ * with a bounded legacy fallback if Migration 009 hasn't been applied yet.
+ */
+async function cleanupOrphanedScanTempFiles(
+  supabase: SupabaseClient
+): Promise<number> {
+  let stalePaths: string[] = [];
+
+  const rpcRes = await supabase.rpc("list_stale_scan_temp_objects", {
+    p_older_than_minutes: ORPHAN_TEMP_MAX_AGE_MINUTES,
+    p_limit: 500,
+  });
+
+  if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+    stalePaths = (rpcRes.data as Array<{ object_name?: string }>)
+      .map((r) => r.object_name)
+      .filter((name): name is string => Boolean(name));
+  } else {
+    // Graceful pre-Migration 009 fallback
+    const cutoffMs = Date.now() - ORPHAN_TEMP_MAX_AGE_MS;
+    const foldersToCheck: string[] = ["_scan-tmp"];
+
+    try {
+      const { data: households } = await supabase
+        .from("households")
+        .select("id")
+        .limit(500);
+      for (const h of (households ?? []) as Array<{ id: string }>) {
+        if (h.id) foldersToCheck.push(`${h.id}/_scan-tmp`);
+      }
+    } catch {
+      // Still clean legacy root folder if households query fails
+    }
+
+    for (const folder of foldersToCheck) {
+      try {
+        const { data: files, error } = await supabase.storage
+          .from("vault-files")
+          .list(folder, { limit: 100 });
+        if (error || !files || files.length === 0) continue;
+
+        for (const file of files) {
+          if (!file.name || file.name === ".emptyFolderPlaceholder") continue;
+          const createdIso = file.created_at ?? file.updated_at;
+          const createdMs = createdIso ? Date.parse(createdIso) : 0;
+          if (createdMs > 0 && createdMs < cutoffMs) {
+            stalePaths.push(`${folder}/${file.name}`);
+          }
+        }
+      } catch {
+        // Best-effort cleanup per folder
+      }
+    }
+  }
+
+  let totalRemoved = 0;
+  for (let i = 0; i < stalePaths.length; i += 100) {
+    const batch = stalePaths.slice(i, i + 100);
+    try {
+      const { error: rmErr } = await supabase.storage
+        .from("vault-files")
+        .remove(batch);
+      if (!rmErr) {
+        totalRemoved += batch.length;
+      }
+    } catch {
+      // Best-effort batch remove
+    }
+  }
+
+  return totalRemoved;
+}
+
+async function runWithConcurrency<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<void>
+): Promise<void> {
+  let cursor = 0;
+  const workerCount = Math.min(limit, items.length);
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (cursor < items.length) {
+        const idx = cursor;
+        cursor += 1;
+        await worker(items[idx]);
+      }
+    })
+  );
+}
 
 function isValidCronAuthorization(
   authHeader: string,
@@ -209,8 +311,10 @@ function buildPushSummary(
  * GET /api/cron/expiry-reminders
  *
  * Triggered daily by Vercel Cron (`0 6 * * *` = 08:00/09:00 Israel time).
- * Groups expiring items strictly by `household_id` so every family receives
- * ONLY its own native Web Push alerts and optional Hebrew email digests.
+ * - Always cleans up orphaned `_scan-tmp` files via single-query RPC.
+ * - Paginates exact milestone items (`d+1`, `d+7`, `d+30`) beyond 1,000 rows.
+ * - Deduplicates daily dispatches via `expiry_reminder_dispatches`.
+ * - Dispatches Web Push & email alerts per household with bounded concurrency.
  */
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET?.trim();
@@ -224,99 +328,63 @@ export async function GET(request: NextRequest) {
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
 
-  if (!serviceRoleKey || !supabaseUrl || (!hasPush && !resendKey)) {
+  if (!serviceRoleKey || !supabaseUrl) {
     return NextResponse.json({
       ok: true,
       skipped: true,
-      reason:
-        "Configure SUPABASE_SERVICE_ROLE_KEY plus either VAPID keys (push) or RESEND_API_KEY (email).",
+      reason: "Configure SUPABASE_SERVICE_ROLE_KEY and NEXT_PUBLIC_SUPABASE_URL.",
     });
   }
-
-const ORPHAN_TEMP_MAX_AGE_MS = 60 * 60 * 1000; // 1 hour
-
-/**
- * Removes orphaned staged scan files (`{householdId}/_scan-tmp/*` and legacy
- * `_scan-tmp/*`) older than 1 hour so aborted PDF/image scans never accumulate
- * inside the private Storage bucket.
- */
-async function cleanupOrphanedScanTempFiles(
-  supabase: SupabaseClient
-): Promise<number> {
-  const cutoffMs = Date.now() - ORPHAN_TEMP_MAX_AGE_MS;
-  const foldersToCheck: string[] = ["_scan-tmp"];
-
-  try {
-    const { data: households } = await supabase
-      .from("households")
-      .select("id")
-      .limit(1000);
-    for (const h of (households ?? []) as Array<{ id: string }>) {
-      if (h.id) foldersToCheck.push(`${h.id}/_scan-tmp`);
-    }
-  } catch {
-    // Still clean legacy root folder if households query fails
-  }
-
-  let totalRemoved = 0;
-  for (const folder of foldersToCheck) {
-    try {
-      const { data: files, error } = await supabase.storage
-        .from("vault-files")
-        .list(folder, { limit: 100 });
-      if (error || !files || files.length === 0) continue;
-
-      const stalePaths: string[] = [];
-      for (const file of files) {
-        if (!file.name || file.name === ".emptyFolderPlaceholder") continue;
-        const createdIso = file.created_at ?? file.updated_at;
-        const createdMs = createdIso ? Date.parse(createdIso) : 0;
-        if (createdMs > 0 && createdMs < cutoffMs) {
-          stalePaths.push(`${folder}/${file.name}`);
-        }
-      }
-
-      if (stalePaths.length > 0) {
-        const { error: rmErr } = await supabase.storage
-          .from("vault-files")
-          .remove(stalePaths);
-        if (!rmErr) {
-          totalRemoved += stalePaths.length;
-        }
-      }
-    } catch {
-      // Best-effort cleanup per household folder
-    }
-  }
-
-  return totalRemoved;
-}
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // Always clean up orphaned `_scan-tmp` staged scans regardless of expiring items
+  // Always clean up orphaned `_scan-tmp` staged scans even if Push/Email aren't configured
   const cleanedTempFilesPromise = cleanupOrphanedScanTempFiles(supabase);
 
+  if (!hasPush && !resendKey) {
+    const cleanedTempFiles = await cleanedTempFilesPromise;
+    return NextResponse.json({
+      ok: true,
+      skipped: true,
+      cleanedTempFiles,
+      reason:
+        "Cleanup completed; configure VAPID keys (push) or RESEND_API_KEY (email) to send expiry reminders.",
+    });
+  }
+
   const todayIso = getIsraelTodayIso();
-  const maxDateIso = addDaysToIso(todayIso, 31);
+  const milestoneDates = [
+    addDaysToIso(todayIso, 1),
+    addDaysToIso(todayIso, 7),
+    addDaysToIso(todayIso, 30),
+  ];
 
-  const { data: rawItems, error: itemsError } = await supabase
-    .from("vault_items")
-    .select(
-      "id, household_id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at"
-    )
-    .eq("status", "active")
-    .gte("expires_at", todayIso)
-    .lte("expires_at", maxDateIso);
+  // Paginate milestone-matching items so >1,000 rows across households never truncate
+  const allRawItems: VaultItemDbRow[] = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data: pageRows, error: itemsError } = await supabase
+      .from("vault_items")
+      .select(
+        "id, household_id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at"
+      )
+      .eq("status", "active")
+      .in("expires_at", milestoneDates)
+      .order("id", { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
 
-  if (itemsError) {
-    console.error("[expiry-reminders] Supabase items query error:", itemsError);
-    return NextResponse.json(
-      { error: "Failed to query expiring items" },
-      { status: 500 }
-    );
+    if (itemsError) {
+      console.error("[expiry-reminders] Supabase items query error:", itemsError);
+      return NextResponse.json(
+        { error: "Failed to query expiring items" },
+        { status: 500 }
+      );
+    }
+
+    const rows = (pageRows ?? []) as unknown as VaultItemDbRow[];
+    allRawItems.push(...rows);
+    if (rows.length < PAGE_SIZE) break;
   }
 
   // Group milestone-matching items strictly by household_id
@@ -325,8 +393,7 @@ async function cleanupOrphanedScanTempFiles(
     { item: VaultItem; daysLeft: number }[]
   >();
 
-  for (const row of rawItems ?? []) {
-    const typedRow = row as unknown as VaultItemDbRow;
+  for (const typedRow of allRawItems) {
     const householdId = typedRow.household_id;
     if (!householdId) continue;
     const item = mapDbRowToVaultItem(typedRow);
@@ -350,73 +417,114 @@ async function cleanupOrphanedScanTempFiles(
     });
   }
 
-  const householdIds = Array.from(dueByHousehold.keys());
-  const [householdsRes, membersRes, subsRes] = await Promise.all([
-    supabase
-      .from("households")
-      .select("id, name, encryption_mode")
-      .in("id", householdIds),
-    resendKey || hasPush
-      ? supabase
-          .from("family_members")
-          .select("household_id, email")
-          .in("household_id", householdIds)
-      : Promise.resolve({ data: [], error: null }),
-    hasPush
-      ? supabase
-          .from("push_subscriptions")
-          .select("household_id, member_email, endpoint, p256dh, auth")
-          .in("household_id", householdIds)
-      : Promise.resolve({ data: [], error: null }),
-  ]);
+  const allHouseholdIds = Array.from(dueByHousehold.keys());
 
+  // Idempotency check (Migration 009): skip households already notified today
+  const alreadyDispatched = new Set<string>();
+  let idempotencySupported = true;
+  for (let i = 0; i < allHouseholdIds.length; i += HOUSEHOLD_ID_CHUNK_SIZE) {
+    const chunk = allHouseholdIds.slice(i, i + HOUSEHOLD_ID_CHUNK_SIZE);
+    const { data: sentRows, error: sentErr } = await supabase
+      .from("expiry_reminder_dispatches")
+      .select("household_id")
+      .eq("dispatch_date", todayIso)
+      .in("household_id", chunk);
+    if (sentErr) {
+      idempotencySupported = false;
+      break;
+    }
+    for (const r of (sentRows ?? []) as Array<{ household_id?: string }>) {
+      if (r.household_id) alreadyDispatched.add(r.household_id);
+    }
+  }
+
+  const householdIds = allHouseholdIds.filter((id) => !alreadyDispatched.has(id));
+  if (householdIds.length === 0) {
+    const cleanedTempFiles = await cleanedTempFilesPromise;
+    return NextResponse.json({
+      ok: true,
+      householdsNotified: 0,
+      skippedAlreadyDispatched: alreadyDispatched.size,
+      matchedItems: 0,
+      pushSent: 0,
+      emailSent: 0,
+      cleanedTempFiles,
+    });
+  }
+
+  // Chunk metadata, member, and push subscription lookups so >1,000 rows never truncate
   const householdMetaById = new Map<
     string,
     { name: string; isE2ee: boolean }
   >();
-  for (const h of householdsRes.data ?? []) {
-    householdMetaById.set(h.id as string, {
-      name: (h.name as string)?.trim() || "הכספת המשפחתית",
-      isE2ee: h.encryption_mode === "e2ee",
-    });
-  }
-
   const emailsByHousehold = new Map<string, string[]>();
   const activeMemberEmailsByHousehold = new Map<string, Set<string>>();
-  for (const m of membersRes.data ?? []) {
-    const hid = m.household_id as string;
-    const email = String(m.email ?? "").trim();
-    if (!hid || !email) continue;
-    const list = emailsByHousehold.get(hid) ?? [];
-    list.push(email);
-    emailsByHousehold.set(hid, list);
-
-    const activeSet = activeMemberEmailsByHousehold.get(hid) ?? new Set<string>();
-    activeSet.add(email.toLowerCase());
-    activeMemberEmailsByHousehold.set(hid, activeSet);
-  }
-
   const subsByHousehold = new Map<string, StoredPushSubscription[]>();
-  for (const s of subsRes.data ?? []) {
-    const hid = s.household_id as string;
-    const subEmail = String(
-      (s as { member_email?: string | null }).member_email ?? ""
-    )
-      .trim()
-      .toLowerCase();
-    if (!hid) continue;
-    const activeSet = activeMemberEmailsByHousehold.get(hid);
-    // Defense-in-depth: never send Push alerts to a member removed from the household
-    if (subEmail && (!activeSet || !activeSet.has(subEmail))) {
-      continue;
+
+  for (let i = 0; i < householdIds.length; i += HOUSEHOLD_ID_CHUNK_SIZE) {
+    const chunk = householdIds.slice(i, i + HOUSEHOLD_ID_CHUNK_SIZE);
+
+    const [householdsRes, membersRes, subsRes] = await Promise.all([
+      supabase
+        .from("households")
+        .select("id, name, encryption_mode")
+        .in("id", chunk),
+      supabase
+        .from("family_members")
+        .select("household_id, email")
+        .in("household_id", chunk)
+        .limit(5000),
+      hasPush
+        ? supabase
+            .from("push_subscriptions")
+            .select("household_id, member_email, endpoint, p256dh, auth")
+            .in("household_id", chunk)
+            .limit(5000)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+
+    for (const h of householdsRes.data ?? []) {
+      householdMetaById.set(h.id as string, {
+        name: (h.name as string)?.trim() || "הכספת המשפחתית",
+        isE2ee: h.encryption_mode === "e2ee",
+      });
     }
-    const list = subsByHousehold.get(hid) ?? [];
-    list.push({
-      endpoint: s.endpoint as string,
-      p256dh: s.p256dh as string,
-      auth: s.auth as string,
-    });
-    subsByHousehold.set(hid, list);
+
+    for (const m of membersRes.data ?? []) {
+      const hid = m.household_id as string;
+      const email = String(m.email ?? "").trim();
+      if (!hid || !email) continue;
+      const list = emailsByHousehold.get(hid) ?? [];
+      list.push(email);
+      emailsByHousehold.set(hid, list);
+
+      const activeSet =
+        activeMemberEmailsByHousehold.get(hid) ?? new Set<string>();
+      activeSet.add(email.toLowerCase());
+      activeMemberEmailsByHousehold.set(hid, activeSet);
+    }
+
+    for (const s of subsRes.data ?? []) {
+      const hid = s.household_id as string;
+      const subEmail = String(
+        (s as { member_email?: string | null }).member_email ?? ""
+      )
+        .trim()
+        .toLowerCase();
+      if (!hid) continue;
+      const activeSet = activeMemberEmailsByHousehold.get(hid);
+      // Defense-in-depth: never send Push alerts to a member removed from the household
+      if (subEmail && (!activeSet || !activeSet.has(subEmail))) {
+        continue;
+      }
+      const list = subsByHousehold.get(hid) ?? [];
+      list.push({
+        endpoint: s.endpoint as string,
+        p256dh: s.p256dh as string,
+        auth: s.auth as string,
+      });
+      subsByHousehold.set(hid, list);
+    }
   }
 
   const from =
@@ -427,8 +535,12 @@ async function cleanupOrphanedScanTempFiles(
   let totalPushSent = 0;
   let totalEmailSent = 0;
   const expiredEndpoints: string[] = [];
+  const dispatchedHouseholds: string[] = [];
 
-  for (const [householdId, dueItems] of dueByHousehold.entries()) {
+  await runWithConcurrency(householdIds, DISPATCH_CONCURRENCY, async (householdId) => {
+    const dueItems = dueByHousehold.get(householdId);
+    if (!dueItems || dueItems.length === 0) return;
+
     dueItems.sort((a, b) => a.daysLeft - b.daysLeft);
     totalMatched += dueItems.length;
 
@@ -474,20 +586,39 @@ async function cleanupOrphanedScanTempFiles(
 
     totalPushSent += pushCount;
     totalEmailSent += emailCount;
+    if (pushCount > 0 || emailCount > 0) {
+      dispatchedHouseholds.push(householdId);
+    }
+  });
+
+  if (idempotencySupported && dispatchedHouseholds.length > 0) {
+    for (let i = 0; i < dispatchedHouseholds.length; i += HOUSEHOLD_ID_CHUNK_SIZE) {
+      const batch = dispatchedHouseholds.slice(i, i + HOUSEHOLD_ID_CHUNK_SIZE);
+      await supabase.from("expiry_reminder_dispatches").upsert(
+        batch.map((hid) => ({
+          household_id: hid,
+          dispatch_date: todayIso,
+        })),
+        { onConflict: "household_id,dispatch_date" }
+      );
+    }
   }
 
   if (expiredEndpoints.length > 0) {
-    await supabase
-      .from("push_subscriptions")
-      .delete()
-      .in("endpoint", expiredEndpoints);
+    for (let i = 0; i < expiredEndpoints.length; i += 100) {
+      await supabase
+        .from("push_subscriptions")
+        .delete()
+        .in("endpoint", expiredEndpoints.slice(i, i + 100));
+    }
   }
 
   const cleanedTempFiles = await cleanedTempFilesPromise;
 
   return NextResponse.json({
     ok: true,
-    householdsNotified: dueByHousehold.size,
+    householdsNotified: dispatchedHouseholds.length,
+    skippedAlreadyDispatched: alreadyDispatched.size,
     matchedItems: totalMatched,
     pushSent: totalPushSent,
     emailSent: totalEmailSent,

@@ -553,14 +553,22 @@ export async function POST(request: NextRequest) {
       scanned.itemType !== "document" && safeAmount > 0
         ? ` (${formatMoney(safeAmount, currency)})`
         : "";
+    const quotaWarning = attachmentSkippedForQuota
+      ? "הקובץ המצורף לא נשמר כי הכספת הגיעה למכסת האחסון."
+      : undefined;
+    const baseMessage = isE2eeHousehold
+      ? `נוסף ומוצפן מקצה לקצה: ${scanned.title}${amountSuffix}`
+      : `נוסף לכספת: ${scanned.title}${amountSuffix}`;
 
     return NextResponse.json(
       {
         ok: true,
         e2eeSealed: isE2eeHousehold,
-        message: isE2eeHousehold
-          ? `נוסף ומוצפן מקצה לקצה: ${scanned.title}${amountSuffix}`
-          : `נוסף לכספת: ${scanned.title}${amountSuffix}`,
+        attachmentSkippedForQuota,
+        ...(quotaWarning ? { warning: quotaWarning } : {}),
+        message: quotaWarning
+          ? `${baseMessage} (ללא הקובץ — חריגה ממכסת האחסון)`
+          : baseMessage,
         item: {
           id: newItemId,
           title: scanned.title,

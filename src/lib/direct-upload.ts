@@ -27,17 +27,17 @@ export interface UploadedFileDescriptor {
   encIv?: string;
 }
 
-function sanitizeFileExt(fileName: string, mimeType: string): string {
-  const ext = fileName
-    .split(".")
-    .pop()
-    ?.toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-  if (ext && ext.length <= 5) return ext;
-  if (mimeType === "image/png") return "png";
-  if (mimeType === "image/webp") return "webp";
-  if (mimeType === "application/pdf") return "pdf";
-  return "jpg";
+const MIME_TO_STORAGE_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+  "image/heif": "heif",
+  "application/pdf": "pdf",
+};
+
+function sanitizeFileExt(_fileName: string, mimeType: string): string {
+  return MIME_TO_STORAGE_EXT[mimeType] ?? "jpg";
 }
 
 export function validateClientFiles(files: File[]): string | null {

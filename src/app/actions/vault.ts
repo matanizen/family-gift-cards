@@ -11,6 +11,8 @@ import {
 import {
   encryptSecretString,
   encryptVaultMetadataSecrets,
+  preserveUndecryptableMetadataSecrets,
+  preserveUndecryptableSecretString,
 } from "@/lib/crypto/envelope";
 import { resolveHouseholdDek } from "@/lib/crypto/household-dek";
 import { checkHouseholdStorageQuota } from "@/lib/quotas";
@@ -363,7 +365,7 @@ export async function updateVaultItemAction(
     supabase
       .from("vault_items")
       .select(
-        "id, household_id, item_type, status, metadata, updated_at, created_by_name, created_at, item_attachments(id, item_id, storage_path, file_name, mime_type, file_size_bytes)"
+        "id, household_id, item_type, status, notes, metadata, updated_at, created_by_name, created_at, item_attachments(id, item_id, storage_path, file_name, mime_type, file_size_bytes)"
       )
       .eq("id", input.id)
       .eq("household_id", householdId)
@@ -474,13 +476,26 @@ export async function updateVaultItemAction(
               : {}),
           };
 
-  const encryptedMetadata = encryptVaultMetadataSecrets(
+  const guardedMetadata = preserveUndecryptableMetadataSecrets(
     rawMetadata,
+    existingMeta,
+    dek,
+    householdId
+  );
+  const guardedNotes = preserveUndecryptableSecretString(
+    input.notes,
+    existing.notes,
+    dek,
+    householdId,
+    "notes"
+  );
+  const encryptedMetadata = encryptVaultMetadataSecrets(
+    guardedMetadata,
     dek,
     householdId
   );
   const encryptedNotes =
-    encryptSecretString(input.notes, dek, householdId, "notes") ?? null;
+    encryptSecretString(guardedNotes, dek, householdId, "notes") ?? null;
 
   const tags = parseTagsFromFormData(formData);
   const expectedUpdatedAt =

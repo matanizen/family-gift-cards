@@ -102,20 +102,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (auth.status === "authorized") {
-    const quotaClient = await createSupabaseServerClient();
-    const quota = await consumeHouseholdAiScanQuota(
-      auth.member.householdId,
-      quotaClient
-    );
-    if (!quota.allowed) {
-      return NextResponse.json(
-        { error: quota.errorHebrew, code: "DAILY_QUOTA_EXCEEDED" },
-        { status: 429 }
-      );
-    }
-  }
-
   const contentType = request.headers.get("content-type") ?? "";
   let fileBuffer: Buffer | null = null;
   let mimeType = "image/jpeg";
@@ -242,6 +228,21 @@ export async function POST(request: NextRequest) {
         { error: "לא התקבל קובץ לסריקה." },
         { status: 400 }
       );
+    }
+
+    // Consume daily AI scan quota ONLY after payload/file validation succeeds
+    if (auth.status === "authorized") {
+      const quotaClient = await createSupabaseServerClient();
+      const quota = await consumeHouseholdAiScanQuota(
+        auth.member.householdId,
+        quotaClient
+      );
+      if (!quota.allowed) {
+        return NextResponse.json(
+          { error: quota.errorHebrew, code: "DAILY_QUOTA_EXCEEDED" },
+          { status: 429 }
+        );
+      }
     }
 
     const result = await extractVaultItemWithGemini({
