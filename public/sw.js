@@ -156,11 +156,14 @@ self.addEventListener("message", (event) => {
             })
           );
 
-          // Also ensure "/" shell is cached for the very first offline launch
+          // Refresh "/" shell on first offline launch or after a household switch
           const pagesCache = await caches.open(PAGES_CACHE);
           const existingShell = await pagesCache.match("/");
-          if (!existingShell) {
-            const shellRes = await fetch("/", { credentials: "same-origin" });
+          if (!existingShell || data.forceRefreshShell === true) {
+            const shellRes = await fetch("/", {
+              credentials: "same-origin",
+              cache: "no-store",
+            });
             if (shellRes.ok && shellRes.type === "basic" && !shellRes.redirected) {
               await pagesCache.put("/", shellRes);
             }

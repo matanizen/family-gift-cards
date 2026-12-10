@@ -10,6 +10,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import {
+  getPushSubscriptionStatusAction,
   sendTestPushAction,
   subscribePushAction,
   unsubscribePushAction,
@@ -17,6 +18,7 @@ import {
 
 interface PushNotificationsCardProps {
   isLiveMode: boolean;
+  householdId?: string;
   onNotify: (message: string) => void;
 }
 
@@ -45,6 +47,7 @@ const VAPID_PUBLIC_KEY =
 
 export function PushNotificationsCard({
   isLiveMode,
+  householdId,
   onNotify,
 }: PushNotificationsCardProps) {
   const [envState, setEnvState] = useState<PushEnvState>("checking");
@@ -64,7 +67,9 @@ export function PushNotificationsCard({
 
     async function inspectPushSupport() {
       const ua = navigator.userAgent || "";
-      const isIos = /iPad|iPhone|iPod/.test(ua);
+      const isIos =
+        /iPad|iPhone|iPod/.test(ua) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       const isStandalone =
         window.matchMedia("(display-mode: standalone)").matches ||
         (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -97,20 +102,33 @@ export function PushNotificationsCard({
       try {
         const reg = await navigator.serviceWorker.getRegistration("/");
         const existingSub = reg ? await reg.pushManager.getSubscription() : null;
+        let activeSubForHousehold: PushSubscription | null = existingSub;
+
+        if (existingSub && isLiveMode) {
+          const statusRes = await getPushSubscriptionStatusAction(
+            existingSub.endpoint,
+            householdId
+          );
+          activeSubForHousehold = statusRes.subscribed ? existingSub : null;
+        }
+
         if (!cancelled) {
-          setSubscription(existingSub);
+          setSubscription(activeSubForHousehold);
           setEnvState("ready");
         }
       } catch {
-        if (!cancelled) setEnvState("ready");
+        if (!cancelled) {
+          setSubscription(null);
+          setEnvState("ready");
+        }
       }
     }
 
-    inspectPushSupport();
+    void inspectPushSupport();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isLiveMode, householdId]);
 
   const handleEnablePush = async () => {
     if (busy) return;
@@ -165,6 +183,7 @@ export function PushNotificationsCard({
           auth: serialized.keys.auth,
         },
         userAgent: navigator.userAgent.slice(0, 280),
+        expectedHouseholdId: householdId,
       });
 
       if (res.error) {
@@ -195,12 +214,29 @@ export function PushNotificationsCard({
     setStatusMessage(null);
     try {
       const endpoint = subscription.endpoint;
-      await subscription.unsubscribe();
+      let shouldUnsubscribeBrowser = true;
+
       if (isLiveMode) {
-        await unsubscribePushAction(endpoint);
+        const res = await unsubscribePushAction(endpoint, householdId);
+        if (res.error) {
+          setStatusMessage({ kind: "error", text: res.error });
+          return;
+        }
+        // Keep the shared browser PushSubscription alive if another household
+        // on this device is still subscribed to push notifications.
+        shouldUnsubscribeBrowser = (res.remainingHouseholdCount ?? 0) === 0;
       }
+
+      if (shouldUnsubscribeBrowser) {
+        await subscription.unsubscribe();
+      }
+
       setSubscription(null);
-      onNotify("התראות האפליקציה כובו במכשיר זה");
+      onNotify(
+        shouldUnsubscribeBrowser
+          ? "התראות האפליקציה כובו במכשיר זה"
+          : "ההתראות כובו עבור כספת זו (כספות אחרות במכשיר נשארו פעילות)"
+      );
     } catch {
       setStatusMessage({
         kind: "error",
@@ -216,7 +252,7 @@ export function PushNotificationsCard({
     setBusy("testing");
     setStatusMessage(null);
     try {
-      const res = await sendTestPushAction(subscription.endpoint);
+      const res = await sendTestPushAction(subscription.endpoint, householdId);
       if (res.error) {
         setStatusMessage({ kind: "error", text: res.error });
         return;

@@ -100,6 +100,8 @@ interface BaseVaultItem {
   attachments: VaultAttachment[];
   createdByName: string;
   createdAt: string;
+  /** Server `updated_at` timestamp used for optimistic concurrency checks across devices */
+  updatedAt?: string;
   /** True when stored client-encrypted (Option 2 Zero-Knowledge E2EE) */
   isE2ee?: boolean;
   /** Opaque client-encrypted JSON payload (`e2ee:v1:...`), cleared in memory after decrypt */

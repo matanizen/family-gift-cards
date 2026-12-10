@@ -297,9 +297,20 @@ export function VaultWorkspace({
   const [items, setItems] = useState<VaultItem[]>(initialItems);
   const [prevInitialItems, setPrevInitialItems] =
     useState<VaultItem[]>(initialItems);
+  const offlineHydratedRef = useRef(false);
+  const e2eeRsaKeyRef = useRef<{ householdId: string; key: CryptoKey } | null>(
+    null
+  );
+  const unsealingIdsRef = useRef<Set<string>>(new Set());
+  const lastLocalMutationAtRef = useRef<number>(0);
+
+  const markLocalMutation = useCallback(() => {
+    lastLocalMutationAtRef.current = new Date().getTime();
+  }, []);
+
   if (prevInitialItems !== initialItems) {
     setPrevInitialItems(initialItems);
-    if (!isE2eeMode) {
+    if (!isE2eeMode && !isOffline) {
       setItems(initialItems);
     }
   }
@@ -380,10 +391,18 @@ export function VaultWorkspace({
       return;
     }
 
+    // Never overwrite a newer IndexedDB offline snapshot with stale cached HTML items
+    if (isOffline && offlineHydratedRef.current) {
+      return;
+    }
+
     let cancelled = false;
 
     const decryptAll = async () => {
-      let rsaPrivKey: CryptoKey | null = e2eeRsaPrivateKey;
+      let rsaPrivKey: CryptoKey | null =
+        e2eeRsaKeyRef.current?.householdId === currentHouseholdIdForE2ee
+          ? e2eeRsaKeyRef.current.key
+          : null;
       const needsRsa =
         Boolean(e2eeMetadata.wrappedPrivateKey) &&
         initialItems.some(
@@ -400,6 +419,10 @@ export function VaultWorkspace({
             householdId: currentHouseholdIdForE2ee,
           });
           if (!cancelled) {
+            e2eeRsaKeyRef.current = {
+              householdId: currentHouseholdIdForE2ee,
+              key: rsaPrivKey,
+            };
             setE2eeRsaEntry({
               householdId: currentHouseholdIdForE2ee,
               key: rsaPrivKey,
@@ -431,8 +454,10 @@ export function VaultWorkspace({
                     currentHouseholdIdForE2ee
                   );
 
-            // Re-encrypt sealed `/api/intake` item under shared HVK in background
-            if (item.e2eeSealedKey) {
+            // Re-encrypt sealed `/api/intake` item under shared HVK in background (at most once in flight)
+            if (item.e2eeSealedKey && !unsealingIdsRef.current.has(item.id)) {
+              unsealingIdsRef.current.add(item.id);
+              markLocalMutation();
               void encryptVaultItemPayload(
                 {
                   title: payload.title,
@@ -451,7 +476,10 @@ export function VaultWorkspace({
                     e2eePayload: reencrypted,
                   })
                 )
-                .catch(() => {});
+                .catch(() => {})
+                .finally(() => {
+                  unsealingIdsRef.current.delete(item.id);
+                });
             }
 
             const decryptedBase = {
@@ -465,6 +493,7 @@ export function VaultWorkspace({
               attachments: item.attachments,
               createdByName: item.createdByName,
               createdAt: item.createdAt,
+              updatedAt: item.updatedAt,
               isE2ee: true,
             };
 
@@ -494,7 +523,7 @@ export function VaultWorkspace({
         })
       );
 
-      if (!cancelled) {
+      if (!cancelled && !(isOffline && offlineHydratedRef.current)) {
         setItems(decryptedList);
       }
     };
@@ -506,10 +535,11 @@ export function VaultWorkspace({
   }, [
     isE2eeMode,
     e2eeVaultKey,
-    e2eeRsaPrivateKey,
     currentHouseholdIdForE2ee,
     e2eeMetadata,
     initialItems,
+    isOffline,
+    markLocalMutation,
   ]);
 
   const prevInitialMembersRef = useRef(initialFamilyMembers);
@@ -555,7 +585,7 @@ export function VaultWorkspace({
           resolve();
         };
         worker.postMessage(
-          { type: "WARM_APP_SHELL", assetUrls },
+          { type: "WARM_APP_SHELL", assetUrls, forceRefreshShell: true },
           [channel.port2]
         );
       });
@@ -667,6 +697,7 @@ export function VaultWorkspace({
         e2eeVaultKey,
       }).then((snapshot) => {
         if (!cancelled && snapshot) {
+          offlineHydratedRef.current = true;
           setItems(snapshot.items);
           setLastSyncedAt(snapshot.savedAt);
         }
@@ -676,6 +707,7 @@ export function VaultWorkspace({
       };
     }
 
+    offlineHydratedRef.current = false;
     if (wasOfflineRef.current) {
       wasOfflineRef.current = false;
       if (isLiveMode) {
@@ -719,17 +751,15 @@ export function VaultWorkspace({
   const toastTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const refreshTimerRef = useRef<number | null>(null);
-  const lastLocalMutationAtRef = useRef<number>(0);
   const lastHiddenAtRef = useRef<number>(0);
   const isFormOpenRef = useRef<boolean>(false);
+  const realtimeStatusRef = useRef<string>("INIT");
+  const realtimeRetryAttemptRef = useRef<number>(0);
+  const [realtimeReconnectTick, setRealtimeReconnectTick] = useState(0);
 
   useEffect(() => {
     isFormOpenRef.current = isAddOpen || Boolean(editingItem);
   }, [isAddOpen, editingItem]);
-
-  const markLocalMutation = useCallback(() => {
-    lastLocalMutationAtRef.current = new Date().getTime();
-  }, []);
 
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current !== null) {
@@ -742,45 +772,73 @@ export function VaultWorkspace({
     }, 2600);
   }, []);
 
-  // Auto-sync when iPhone PWA resumes from background after >=30s away
+  // Auto-sync when iPhone PWA resumes from background (>=5s away or dropped Realtime socket)
+  // or returns from iOS Safari bfcache (`pageshow`).
   useEffect(() => {
     if (!isLiveMode || !isOnline || typeof document === "undefined") return;
+
+    const handleResume = (forceRefresh = false) => {
+      if (isFormOpenRef.current) return;
+      const hiddenMs =
+        lastHiddenAtRef.current > 0
+          ? new Date().getTime() - lastHiddenAtRef.current
+          : 0;
+      const socketDisconnected = realtimeStatusRef.current !== "SUBSCRIBED";
+
+      if (forceRefresh || hiddenMs >= 5_000 || socketDisconnected) {
+        lastHiddenAtRef.current = 0;
+        router.refresh();
+      }
+      if (socketDisconnected) {
+        realtimeRetryAttemptRef.current = 0;
+        setRealtimeReconnectTick((t) => t + 1);
+      }
+    };
 
     const handleVisibility = () => {
       if (document.visibilityState === "hidden") {
         lastHiddenAtRef.current = new Date().getTime();
         return;
       }
-      if (
-        document.visibilityState === "visible" &&
-        lastHiddenAtRef.current > 0 &&
-        !isFormOpenRef.current &&
-        new Date().getTime() - lastHiddenAtRef.current >= 30_000
-      ) {
-        lastHiddenAtRef.current = 0;
-        router.refresh();
+      if (document.visibilityState === "visible") {
+        handleResume(false);
+      }
+    };
+
+    const handlePageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        handleResume(true);
       }
     };
 
     document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("pageshow", handlePageShow);
     return () => {
       document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("pageshow", handlePageShow);
     };
   }, [isLiveMode, isOnline, router]);
 
-  // Lightweight Supabase Realtime sync so edits/spends on a partner's phone
-  // appear automatically without needing a manual reload.
+  // Lightweight Supabase Realtime sync with bounded exponential backoff reconnect
+  // so edits/spends/deletes on a partner's phone stay live even after iOS suspension.
   const activeHouseholdId = currentMember?.householdId;
   useEffect(() => {
-    if (!isLiveMode || !isOnline || !activeHouseholdId) return;
+    if (!isLiveMode || !isOnline || !activeHouseholdId) {
+      realtimeStatusRef.current = "OFFLINE";
+      return;
+    }
 
+    let cancelled = false;
     let debounceTimer: number | null = null;
+    let reconnectTimer: number | null = null;
     let supabase: ReturnType<typeof createSupabaseBrowserClient> | null = null;
     try {
       supabase = createSupabaseBrowserClient();
     } catch {
       return;
     }
+
+    realtimeStatusRef.current = "CONNECTING";
 
     const scheduleRemoteRefresh = () => {
       if (new Date().getTime() - lastLocalMutationAtRef.current < 2500) {
@@ -798,9 +856,26 @@ export function VaultWorkspace({
       }, 600);
     };
 
+    const scheduleReconnect = () => {
+      if (cancelled || reconnectTimer !== null) return;
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      if (realtimeRetryAttemptRef.current >= 5) return;
+      const attempt = realtimeRetryAttemptRef.current;
+      realtimeRetryAttemptRef.current += 1;
+      const delayMs = Math.min(30_000, 2_000 * Math.pow(2, attempt));
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = null;
+        if (!cancelled) {
+          setRealtimeReconnectTick((t) => t + 1);
+        }
+      }, delayMs);
+    };
+
     const householdFilter = `household_id=eq.${activeHouseholdId}`;
     const channel = supabase
-      .channel(`family-vault-live-${activeHouseholdId}`)
+      .channel(`family-vault-live-${activeHouseholdId}-${realtimeReconnectTick}`)
       .on(
         "postgres_changes",
         {
@@ -821,15 +896,38 @@ export function VaultWorkspace({
         },
         scheduleRemoteRefresh
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (cancelled) return;
+        realtimeStatusRef.current = status;
+        if (status === "SUBSCRIBED") {
+          realtimeRetryAttemptRef.current = 0;
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
+          scheduleReconnect();
+        }
+      });
 
     return () => {
+      cancelled = true;
       if (debounceTimer !== null) {
         window.clearTimeout(debounceTimer);
       }
+      if (reconnectTimer !== null) {
+        window.clearTimeout(reconnectTimer);
+      }
       void supabase?.removeChannel(channel);
     };
-  }, [activeHouseholdId, isLiveMode, isOnline, router, showToast]);
+  }, [
+    activeHouseholdId,
+    isLiveMode,
+    isOnline,
+    realtimeReconnectTick,
+    router,
+    showToast,
+  ]);
 
   const handleManualRefresh = useCallback(() => {
     if (!isLiveMode) return;
@@ -1196,6 +1294,7 @@ export function VaultWorkspace({
         );
         const res = await updateE2eeVaultItemAction({
           expectedHouseholdId: activeHouseholdId,
+          expectedUpdatedAt: previousItem.updatedAt,
           id,
           status: nextStatus,
           e2eePayload,
@@ -1204,8 +1303,16 @@ export function VaultWorkspace({
           setItems((prev) =>
             prev.map((item) => (item.id === id ? previousItem : item))
           );
+          if (res.error.includes("ממכשיר אחר")) router.refresh();
           showToast(res.error);
           return { error: res.error };
+        }
+        if (res.item?.updatedAt) {
+          setItems((prev) =>
+            prev.map((item) =>
+              item.id === id ? { ...item, updatedAt: res.item?.updatedAt } : item
+            )
+          );
         }
         showToast("היתרה עודכנה והוצפנה בענן");
         return;
@@ -1215,12 +1322,14 @@ export function VaultWorkspace({
         id,
         amountSpent,
         note,
-        activeHouseholdId
+        activeHouseholdId,
+        previousItem.updatedAt
       );
       if (res.error) {
         setItems((prev) =>
           prev.map((item) => (item.id === id ? previousItem : item))
         );
+        if (res.error.includes("ממכשיר אחר")) router.refresh();
         showToast(res.error);
         return { error: res.error };
       }
@@ -1231,6 +1340,7 @@ export function VaultWorkspace({
           return {
             ...item,
             status: res.status ?? item.status,
+            updatedAt: res.updatedAt ?? item.updatedAt,
             metadata: {
               ...item.metadata,
               remainingBalance:
@@ -1325,6 +1435,7 @@ export function VaultWorkspace({
         );
         const res = await updateE2eeVaultItemAction({
           expectedHouseholdId: activeHouseholdId,
+          expectedUpdatedAt: previousItem.updatedAt,
           id,
           status: nextStatus,
           e2eePayload,
@@ -1333,8 +1444,16 @@ export function VaultWorkspace({
           setItems((prev) =>
             prev.map((item) => (item.id === id ? previousItem : item))
           );
+          if (res.error.includes("ממכשיר אחר")) router.refresh();
           showToast(res.error);
           return { error: res.error };
+        }
+        if (res.item?.updatedAt) {
+          setItems((prev) =>
+            prev.map((item) =>
+              item.id === id ? { ...item, updatedAt: res.item?.updatedAt } : item
+            )
+          );
         }
         showToast(
           entryType === "ai_sync"
@@ -1347,11 +1466,13 @@ export function VaultWorkspace({
       const res = await setBalanceAction(id, safeBalance, {
         ...options,
         expectedHouseholdId: activeHouseholdId,
+        expectedUpdatedAt: previousItem.updatedAt,
       });
       if (res.error) {
         setItems((prev) =>
           prev.map((item) => (item.id === id ? previousItem : item))
         );
+        if (res.error.includes("ממכשיר אחר")) router.refresh();
         showToast(res.error);
         return { error: res.error };
       }
@@ -1362,6 +1483,7 @@ export function VaultWorkspace({
           return {
             ...item,
             status: res.status ?? item.status,
+            updatedAt: res.updatedAt ?? item.updatedAt,
             metadata: {
               ...item.metadata,
               originalAmount:
@@ -1465,6 +1587,7 @@ export function VaultWorkspace({
         );
         const res = await updateE2eeVaultItemAction({
           expectedHouseholdId: activeHouseholdId,
+          expectedUpdatedAt: previousItem.updatedAt,
           id,
           status: nextStatus,
           e2eePayload,
@@ -1473,18 +1596,30 @@ export function VaultWorkspace({
           setItems((prev) =>
             prev.map((item) => (item.id === id ? previousItem : item))
           );
+          if (res.error.includes("ממכשיר אחר")) router.refresh();
           showToast(res.error);
           return { error: res.error };
+        }
+        if (res.item?.updatedAt) {
+          setItems((prev) =>
+            prev.map((item) =>
+              item.id === id ? { ...item, updatedAt: res.item?.updatedAt } : item
+            )
+          );
         }
         showToast("הסטטוס עודכן והוצפן בענן");
         return;
       }
 
-      const res = await toggleUsedAction(id, activeHouseholdId);
+      const res = await toggleUsedAction(id, activeHouseholdId, {
+        expectedUpdatedAt: previousItem.updatedAt,
+        targetStatus: nextStatus,
+      });
       if (res.error) {
         setItems((prev) =>
           prev.map((item) => (item.id === id ? previousItem : item))
         );
+        if (res.error.includes("ממכשיר אחר")) router.refresh();
         showToast(res.error);
         return { error: res.error };
       }
@@ -1495,6 +1630,7 @@ export function VaultWorkspace({
           return {
             ...item,
             status: res.status ?? item.status,
+            updatedAt: res.updatedAt ?? item.updatedAt,
             metadata: {
               ...item.metadata,
               remainingBalance:
@@ -1669,9 +1805,12 @@ export function VaultWorkspace({
         );
 
         if (isEdit) {
+          const expectedUpdatedAt =
+            editingItem?.updatedAt ?? draftItem.updatedAt;
           const [res, directUploadRes] = await Promise.all([
             updateE2eeVaultItemAction({
               expectedHouseholdId: activeHouseholdId,
+              expectedUpdatedAt,
               id: draftItem.id,
               itemType: draftItem.itemType,
               status: draftItem.status,
@@ -1694,6 +1833,7 @@ export function VaultWorkspace({
           ]);
 
           if (res.error || !res.item) {
+            if (res.error?.includes("ממכשיר אחר")) router.refresh();
             return { error: res.error ?? "עדכון הפריט המוצפן נכשל." };
           }
 
@@ -1709,6 +1849,7 @@ export function VaultWorkspace({
             expiresAt: res.item.expiresAt,
             createdByName: res.item.createdByName,
             createdAt: res.item.createdAt,
+            updatedAt: res.item.updatedAt,
             isE2ee: true,
             attachments: [...res.item.attachments, ...uploadedAttachments],
           };
@@ -1742,6 +1883,7 @@ export function VaultWorkspace({
           expiresAt: res.item.expiresAt,
           createdByName: res.item.createdByName,
           createdAt: res.item.createdAt,
+          updatedAt: res.item.updatedAt,
           isE2ee: true,
           attachments: [...res.item.attachments, ...uploadedAttachments],
         };
@@ -1815,6 +1957,10 @@ export function VaultWorkspace({
     markLocalMutation();
     if (isEdit) {
       formData.set("id", draftItem.id);
+      const expectedUpdatedAt = editingItem?.updatedAt ?? draftItem.updatedAt;
+      if (expectedUpdatedAt) {
+        formData.set("expectedUpdatedAt", expectedUpdatedAt);
+      }
       if (removedAttachmentIds.length > 0) {
         formData.set(
           "removedAttachmentIds",
@@ -1841,6 +1987,7 @@ export function VaultWorkspace({
         ]);
 
         if (res.error || !res.item) {
+          if (res.error?.includes("ממכשיר אחר")) router.refresh();
           return { error: res.error ?? "עדכון הפריט נכשל." };
         }
 
@@ -2124,6 +2271,7 @@ export function VaultWorkspace({
       <VaultLockScreen
         currentMember={currentMember}
         e2eeMetadata={e2eeMetadata}
+        households={households}
         onUnlocked={(key) => {
           setE2eeKeyEntry({ householdId: currentMember.householdId, key });
           setE2eeCheckedHouseholdId(currentMember.householdId);
@@ -2978,6 +3126,7 @@ export function VaultWorkspace({
           todayIso={todayIso}
           isLiveMode={isLiveMode}
           isAdmin={isAdmin}
+          householdId={activeHouseholdId}
           onClose={() => setIsExpiryOpen(false)}
           onSelectItem={(itemId) => setSelectedItemId(itemId)}
           onNotify={showToast}
@@ -3033,6 +3182,8 @@ export function VaultWorkspace({
                     ),
                     clearOfflineVaultCache(),
                   ]);
+                  e2eeRsaKeyRef.current = null;
+                  unsealingIdsRef.current.clear();
                   setItems([]);
                   setSelectedItemId(null);
                   setCashierItemId(null);

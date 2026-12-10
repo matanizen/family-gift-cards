@@ -17,6 +17,10 @@ import {
 import { createHouseholdAction } from "@/app/actions/household";
 import { SignOutButton } from "@/components/SignOutButton";
 import { extractInviteDestination } from "@/lib/invite-utils";
+import {
+  clearOfflinePagesCache,
+  reloadToAppPath,
+} from "@/lib/offline-cache";
 
 interface OnboardingClientProps {
   email: string | null;
@@ -73,8 +77,8 @@ export function OnboardingClient({
         setError(res.error);
         return;
       }
-      router.push("/");
-      router.refresh();
+      await clearOfflinePagesCache();
+      reloadToAppPath("/");
     } catch {
       setError("שגיאת תקשורת ביצירת הכספת. נסה שוב בעוד רגע.");
     } finally {

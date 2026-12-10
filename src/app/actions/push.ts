@@ -1,7 +1,11 @@
 "use server";
 
 import { z } from "zod";
-import { getAuthorizedFamilyMember } from "@/lib/auth";
+import {
+  HOUSEHOLD_MISMATCH_ERROR,
+  getAuthorizedFamilyMember,
+  isExpectedHouseholdMatch,
+} from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   getVapidConfig,
@@ -20,12 +24,51 @@ const pushSubscriptionSchema = z.object({
     auth: z.string().trim().min(10).max(200),
   }),
   userAgent: z.string().trim().max(300).optional(),
+  expectedHouseholdId: z.string().uuid().optional(),
 });
+
+/**
+ * Checks whether a browser Push endpoint is actively registered in DB for the
+ * CURRENT household (preventing multi-household accounts from showing a false
+ * "פעיל" badge when only another household is subscribed on this device).
+ */
+export async function getPushSubscriptionStatusAction(
+  endpoint: string,
+  expectedHouseholdId?: string
+): Promise<{ subscribed?: boolean; error?: string }> {
+  const auth = await getAuthorizedFamilyMember();
+  if (auth.status !== "authorized") {
+    return { subscribed: false };
+  }
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
+  }
+  if (!endpoint || !endpoint.startsWith("https://")) {
+    return { subscribed: false };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("push_subscriptions")
+    .select("endpoint")
+    .eq("household_id", auth.member.householdId)
+    .eq("member_email", auth.member.email)
+    .eq("endpoint", endpoint)
+    .maybeSingle();
+
+  if (error) {
+    console.error("[getPushSubscriptionStatusAction] Query failed:", error);
+    return { subscribed: false };
+  }
+
+  return { subscribed: Boolean(data?.endpoint) };
+}
 
 export async function subscribePushAction(input: {
   endpoint: string;
   keys: { p256dh: string; auth: string };
   userAgent?: string;
+  expectedHouseholdId?: string;
 }): Promise<{ ok?: boolean; error?: string }> {
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized") {
@@ -35,6 +78,15 @@ export async function subscribePushAction(input: {
   const parsed = pushSubscriptionSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "פרטי ההתראה מהמכשיר אינם תקינים." };
+  }
+
+  if (
+    !isExpectedHouseholdMatch(
+      auth.member.householdId,
+      parsed.data.expectedHouseholdId
+    )
+  ) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   const supabase = await createSupabaseServerClient();
@@ -66,11 +118,15 @@ export async function subscribePushAction(input: {
 }
 
 export async function unsubscribePushAction(
-  endpoint: string
-): Promise<{ ok?: boolean; error?: string }> {
+  endpoint: string,
+  expectedHouseholdId?: string
+): Promise<{ ok?: boolean; remainingHouseholdCount?: number; error?: string }> {
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized") {
     return { error: "אין הרשאה לבצע פעולה זו." };
+  }
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   if (!endpoint || !endpoint.startsWith("https://")) {
@@ -90,15 +146,26 @@ export async function unsubscribePushAction(
     return { error: "כיבוי ההתראות נכשל." };
   }
 
-  return { ok: true };
+  // Check if any OTHER households for this user still use this browser endpoint
+  const { count } = await supabase
+    .from("push_subscriptions")
+    .select("endpoint", { count: "exact", head: true })
+    .eq("endpoint", endpoint)
+    .eq("member_email", auth.member.email);
+
+  return { ok: true, remainingHouseholdCount: count ?? 0 };
 }
 
 export async function sendTestPushAction(
-  endpoint?: string
+  endpoint?: string,
+  expectedHouseholdId?: string
 ): Promise<{ ok?: boolean; sentCount?: number; error?: string }> {
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized") {
     return { error: "אין הרשאה לשלוח התראת בדיקה." };
+  }
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   if (!getVapidConfig()) {

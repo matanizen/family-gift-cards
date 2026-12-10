@@ -86,6 +86,7 @@ export interface VaultItemDbRow {
   metadata: Record<string, unknown> | null;
   created_by_name: string;
   created_at: string;
+  updated_at?: string | null;
   is_e2ee?: boolean | null;
   e2ee_payload?: string | null;
   e2ee_sealed_key?: string | null;
@@ -138,6 +139,7 @@ export function mapDbRowToVaultItem(
     attachments,
     createdByName: row.created_by_name,
     createdAt: row.created_at,
+    ...(row.updated_at ? { updatedAt: row.updated_at } : {}),
     ...(isE2ee ? { isE2ee: true } : {}),
     ...(row.e2ee_payload ? { e2eePayload: row.e2ee_payload } : {}),
     ...(row.e2ee_sealed_key ? { e2eeSealedKey: row.e2ee_sealed_key } : {}),
@@ -239,6 +241,7 @@ export async function listVaultItems(
       metadata,
       created_by_name,
       created_at,
+      updated_at,
       is_e2ee,
       e2ee_payload,
       e2ee_sealed_key,

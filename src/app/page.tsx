@@ -44,6 +44,7 @@ async function AuthenticatedVaultLoader() {
 
   return (
     <VaultWorkspace
+      key={auth.member.householdId}
       initialItems={items}
       isLiveMode={true}
       currentMember={auth.member}
