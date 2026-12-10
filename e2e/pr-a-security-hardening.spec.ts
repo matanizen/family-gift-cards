@@ -31,6 +31,8 @@ test.describe("PR A — Security, E2EE & Multi-Tenant Integrity Hardening", () =
     expect(sql).toContain("MAX_HOUSEHOLDS_REACHED");
     expect(sql).toContain("function public.get_storage_object_sizes");
     expect(sql).toContain("item_attachments_household_item_fkey");
+    expect(sql).toContain("drop constraint if exists item_attachments_item_id_fkey");
+    expect(sql).toContain("notify pgrst, 'reload schema'");
   });
 
   test("E2EE `.enc` storage paths and encrypted size headroom are accepted while unencrypted `.enc` is rejected", () => {

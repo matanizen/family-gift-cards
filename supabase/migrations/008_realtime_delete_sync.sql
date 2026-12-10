@@ -33,3 +33,20 @@ begin
     end if;
   end if;
 end $$;
+
+-- Clean up redundant single-column FK (`item_attachments_item_id_fkey`) when the
+-- stronger composite FK (`item_attachments_household_item_fkey`) is present so
+-- PostgREST never returns PGRST201 ("more than one relationship was found").
+do $$
+begin
+  if exists (
+    select 1 from pg_constraint
+    where conname = 'item_attachments_household_item_fkey'
+      and conrelid = 'public.item_attachments'::regclass
+  ) then
+    alter table public.item_attachments
+      drop constraint if exists item_attachments_item_id_fkey;
+  end if;
+end $$;
+
+notify pgrst, 'reload schema';
