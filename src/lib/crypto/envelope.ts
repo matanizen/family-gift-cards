@@ -266,3 +266,59 @@ export function decryptVaultMetadataSecrets<T extends Record<string, unknown>>(
   }
   return next as T;
 }
+
+/**
+ * Guards against silent secret loss on Edit: if an existing DB field holds
+ * `enc:v1:...` ciphertext that could NOT be decrypted with the current `dek`
+ * (e.g. during a misconfigured/rotated `VAULT_MASTER_KEY`), and the incoming
+ * edit submits an empty value (because the form never received the secret),
+ * preserve the original ciphertext rather than wiping it permanently.
+ */
+export function preserveUndecryptableSecretString(
+  incomingValue: string | null | undefined,
+  existingCipherValue: unknown,
+  dek: Buffer | null,
+  householdId: string,
+  fieldName: string
+): string | null | undefined {
+  const incomingEmpty =
+    incomingValue === null ||
+    incomingValue === undefined ||
+    incomingValue.trim() === "";
+  if (
+    incomingEmpty &&
+    isEncryptedEnvelopeValue(existingCipherValue) &&
+    decryptSecretString(existingCipherValue, dek, householdId, fieldName) ===
+      undefined
+  ) {
+    return existingCipherValue;
+  }
+  return incomingValue;
+}
+
+export function preserveUndecryptableMetadataSecrets<
+  T extends Record<string, unknown>,
+>(
+  incomingMetadata: T,
+  existingMetadata: Record<string, unknown> | null | undefined,
+  dek: Buffer | null,
+  householdId: string
+): T {
+  if (!existingMetadata) return incomingMetadata;
+  const next: Record<string, unknown> = { ...incomingMetadata };
+  for (const field of SECRET_METADATA_FIELDS) {
+    const incomingVal =
+      typeof next[field] === "string" ? (next[field] as string) : undefined;
+    const preserved = preserveUndecryptableSecretString(
+      incomingVal,
+      existingMetadata[field],
+      dek,
+      householdId,
+      field
+    );
+    if (typeof preserved === "string" && preserved.length > 0) {
+      next[field] = preserved;
+    }
+  }
+  return next as T;
+}

@@ -290,6 +290,12 @@ export async function leaveHouseholdAction(
 
   if (deleteErr) {
     console.error("[leaveHouseholdAction] Delete membership failed:", deleteErr);
+    if (deleteErr.message?.includes("LAST_ADMIN_REQUIRED")) {
+      return {
+        error:
+          "אתה המנהל היחיד בכספת. מנה חבר משפחה אחר למנהל לפני שתעזוב, או מחק את הכספת.",
+      };
+    }
     return { error: "עזיבת הכספת נכשלה. נסה שוב." };
   }
 
@@ -332,7 +338,7 @@ export async function deleteHouseholdAction(input: {
   const householdId = auth.member.householdId;
   const supabase = await createSupabaseServerClient();
 
-  // 1. Collect all storage paths owned by this household (including legacy paths)
+  // 1. Collect all storage paths owned by this household (including legacy & _scan-tmp paths)
   const { data: attachments } = await supabase
     .from("item_attachments")
     .select("storage_path")
@@ -344,31 +350,41 @@ export async function deleteHouseholdAction(input: {
       .filter((p): p is string => Boolean(p))
   );
 
-  // Also check any orphaned staged scans under `{householdId}/_scan-tmp`
   const { data: tmpFiles } = await supabase.storage
     .from(VAULT_STORAGE_BUCKET)
     .list(`${householdId}/_scan-tmp`, { limit: 100 });
 
   for (const file of tmpFiles ?? []) {
-    if (file.name) {
+    if (file.name && file.name !== ".emptyFolderPlaceholder") {
       storagePaths.add(`${householdId}/_scan-tmp/${file.name}`);
     }
   }
 
-  // Delete storage objects in batches of 100 before cascading DB rows
   const allPaths = Array.from(storagePaths);
-  const storageClient = createSupabaseServiceRoleClient() ?? supabase;
-  for (let i = 0; i < allPaths.length; i += 100) {
-    const batch = allPaths.slice(i, i + 100);
-    const { error: storageErr } = await storageClient.storage
-      .from(VAULT_STORAGE_BUCKET)
-      .remove(batch);
-    if (storageErr) {
-      console.warn(
-        "[deleteHouseholdAction] Partial storage cleanup warning:",
-        storageErr
-      );
+  const serviceStorageClient = createSupabaseServiceRoleClient();
+
+  const removeStorageBatches = async (
+    client: NonNullable<typeof serviceStorageClient> | typeof supabase
+  ) => {
+    for (let i = 0; i < allPaths.length; i += 100) {
+      const batch = allPaths.slice(i, i + 100);
+      const { error: storageErr } = await client.storage
+        .from(VAULT_STORAGE_BUCKET)
+        .remove(batch);
+      if (storageErr) {
+        console.warn(
+          "[deleteHouseholdAction] Partial storage cleanup warning:",
+          storageErr
+        );
+      }
     }
+  };
+
+  // Without service_role, user RLS loses access to Storage once `family_members` cascades;
+  // when service_role IS configured (production), delete the DB row FIRST so a failed
+  // household delete can never destroy user Storage files!
+  if (!serviceStorageClient && allPaths.length > 0) {
+    await removeStorageBatches(supabase);
   }
 
   // 2. Delete the household row (cascades items, attachments, members, invites, push, tokens)
@@ -380,6 +396,10 @@ export async function deleteHouseholdAction(input: {
   if (deleteErr) {
     console.error("[deleteHouseholdAction] Delete failed:", deleteErr);
     return { error: "מחיקת הכספת נכשלה. נסה שוב." };
+  }
+
+  if (serviceStorageClient && allPaths.length > 0) {
+    await removeStorageBatches(serviceStorageClient);
   }
 
   const nextHousehold = auth.households.find((h) => h.id !== householdId);
@@ -540,8 +560,9 @@ export async function revokeHouseholdInviteAction(
 
 /**
  * Accepts a household invite link for the currently signed-in Google user.
- * Uses Service Role client after verifying the user's Supabase session so
- * non-members can atomically join the invited household.
+ * Uses Migration 009's single-transaction `redeem_household_invite_tx` RPC via
+ * Service Role client (falling back gracefully pre-009) so concurrent joins
+ * never suffer CAS false rejections or broken use_count rollbacks.
  */
 export async function acceptHouseholdInviteAction(input: {
   token: string;
@@ -585,6 +606,54 @@ export async function acceptHouseholdInviteAction(input: {
   const email = user.email.trim().toLowerCase();
   const tokenHash = hashInviteToken(parsed.data.token);
 
+  // 1. Preferred path (Migration 009): atomic transactional invite redemption RPC
+  const txRes = await service.rpc("redeem_household_invite_tx", {
+    p_token_hash: tokenHash,
+    p_user_id: user.id,
+    p_email: email,
+    p_display_name: parsed.data.displayName,
+  });
+
+  if (!txRes.error) {
+    const row = (Array.isArray(txRes.data) ? txRes.data[0] : txRes.data) as {
+      household_id?: string;
+      household_name?: string;
+      already_member?: boolean;
+    } | null;
+
+    if (row?.household_id) {
+      await setActiveHouseholdCookie(row.household_id);
+      revalidatePath("/");
+      return {
+        ok: true,
+        alreadyMember: Boolean(row.already_member),
+        householdId: row.household_id,
+        householdName: row.household_name || "הכספת המשפחתית",
+      };
+    }
+  } else {
+    const errMsg = txRes.error.message ?? "";
+    const isMissingRpc =
+      txRes.error.code === "42883" ||
+      errMsg.toLowerCase().includes("could not find the function") ||
+      errMsg.toLowerCase().includes("redeem_household_invite_tx");
+
+    if (!isMissingRpc) {
+      if (errMsg.includes("INVITE_NOT_FOUND")) {
+        return { error: "קישור ההזמנה אינו תקף או שבוטל על ידי מנהל המשפחה." };
+      }
+      if (errMsg.includes("INVITE_EXPIRED")) {
+        return { error: "תוקף קישור ההזמנה פג. בקש ממנהל המשפחה ליצור קישור חדש." };
+      }
+      if (errMsg.includes("INVITE_EXHAUSTED")) {
+        return { error: "קישור ההזמנה הגיע למגבלת השימושים. בקש קישור חדש." };
+      }
+      console.error("[acceptHouseholdInviteAction] Atomic RPC failed:", txRes.error);
+      return { error: "לא הצלחנו להשלים את ההצטרפות לכספת. נסה שוב." };
+    }
+  }
+
+  // 2. Pre-Migration 009 fallback
   const { data: invite, error: inviteErr } = await service
     .from("household_invites")
     .select(
@@ -621,7 +690,6 @@ export async function acceptHouseholdInviteAction(input: {
     : invite.households;
   const householdName = household?.name || "הכספת המשפחתית";
 
-  // Check if user is already a member of this household
   const { data: existingMember } = await service
     .from("family_members")
     .select("id")
@@ -640,7 +708,6 @@ export async function acceptHouseholdInviteAction(input: {
     };
   }
 
-  // Atomically claim a use slot before inserting membership (prevents race over max_uses)
   const { data: updatedInvite, error: claimErr } = await service
     .from("household_invites")
     .update({ use_count: invite.use_count + 1 })
@@ -664,7 +731,6 @@ export async function acceptHouseholdInviteAction(input: {
 
   if (insertErr) {
     console.error("[acceptHouseholdInviteAction] Insert member failed:", insertErr);
-    // Best-effort rollback of use_count if insert failed
     await service
       .from("household_invites")
       .update({ use_count: invite.use_count })
