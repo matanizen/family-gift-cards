@@ -2,7 +2,12 @@
 
 import { after } from "next/server";
 import { z } from "zod";
-import { getAuthorizedFamilyMember, type FamilyMember } from "@/lib/auth";
+import {
+  HOUSEHOLD_MISMATCH_ERROR,
+  getAuthorizedFamilyMember,
+  isExpectedHouseholdMatch,
+  type FamilyMember,
+} from "@/lib/auth";
 import {
   encryptSecretString,
   encryptVaultMetadataSecrets,
@@ -31,7 +36,10 @@ import {
 } from "@/types/vault";
 
 const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024; // 50 MB per file
+const MAX_ENCRYPTED_ATTACHMENT_BYTES = MAX_ATTACHMENT_BYTES + 64; // AES-256-GCM 16-byte tag headroom
 const MAX_FILES_PER_UPLOAD = 6;
+const STANDARD_MODE_ONLY_ERROR =
+  "הכספת פועלת במצב הצפנה מקצה לקצה. רענן את הדף כדי להמשיך באופן מאובטח.";
 const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -44,6 +52,7 @@ const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
 const uuidSchema = z.string().uuid("מזהה פריט לא תקין.");
 const STORAGE_FILENAME_RE =
   /^[0-9a-zA-Z_-]+\.(jpg|jpeg|png|webp|heic|heif|pdf)$/;
+const ENCRYPTED_STORAGE_FILENAME_RE = /^[0-9a-zA-Z_-]+\.enc$/;
 
 const baseItemFieldsSchema = z.object({
   title: z.string().trim().min(1, "יש להזין כותרת").max(160),
@@ -148,13 +157,17 @@ function parseTagsFromFormData(formData: FormData): string[] {
 function isValidItemStoragePath(
   householdId: string,
   itemId: string,
-  storagePath: string
+  storagePath: string,
+  isEncrypted = false
 ): boolean {
   const householdPrefix = `${householdId}/${itemId}/`;
-  if (storagePath.startsWith(householdPrefix)) {
-    return STORAGE_FILENAME_RE.test(storagePath.slice(householdPrefix.length));
+  if (!storagePath.startsWith(householdPrefix)) {
+    return false;
   }
-  return false;
+  const fileName = storagePath.slice(householdPrefix.length);
+  return isEncrypted
+    ? ENCRYPTED_STORAGE_FILENAME_RE.test(fileName)
+    : STORAGE_FILENAME_RE.test(fileName);
 }
 
 export async function createVaultItemAction(
@@ -163,6 +176,16 @@ export async function createVaultItemAction(
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized") {
     return { error: "אין הרשאה לבצע פעולה זו." };
+  }
+  const expectedHouseholdId =
+    typeof formData.get("expectedHouseholdId") === "string"
+      ? (formData.get("expectedHouseholdId") as string)
+      : undefined;
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
+  }
+  if (auth.member.encryptionMode === "e2ee") {
+    return { error: STANDARD_MODE_ONLY_ERROR };
   }
 
   const parsed = createItemInputSchema.safeParse({
@@ -280,6 +303,16 @@ export async function updateVaultItemAction(
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized") {
     return { error: "אין הרשאה לבצע פעולה זו." };
+  }
+  const expectedHouseholdId =
+    typeof formData.get("expectedHouseholdId") === "string"
+      ? (formData.get("expectedHouseholdId") as string)
+      : undefined;
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
+  }
+  if (auth.member.encryptionMode === "e2ee") {
+    return { error: STANDARD_MODE_ONLY_ERROR };
   }
 
   const rawRemaining = formData.get("remainingBalance");
@@ -525,17 +558,35 @@ export async function updateVaultItemAction(
   return { item };
 }
 
-const uploadedDescriptorSchema = z.object({
-  storagePath: z.string().trim().min(3).max(400),
-  fileName: z.string().trim().min(1).max(255),
-  mimeType: z
-    .string()
-    .trim()
-    .refine((m) => ALLOWED_ATTACHMENT_MIME_TYPES.has(m), "פורמט קובץ לא נתמך."),
-  fileSizeBytes: z.number().int().min(1).max(MAX_ATTACHMENT_BYTES),
-  isEncrypted: z.boolean().optional(),
-  encIv: z.string().trim().min(8).max(64).optional(),
-});
+const uploadedDescriptorSchema = z
+  .object({
+    storagePath: z.string().trim().min(3).max(400),
+    fileName: z.string().trim().min(1).max(255),
+    mimeType: z
+      .string()
+      .trim()
+      .refine((m) => ALLOWED_ATTACHMENT_MIME_TYPES.has(m), "פורמט קובץ לא נתמך."),
+    fileSizeBytes: z.number().int().min(1).max(MAX_ENCRYPTED_ATTACHMENT_BYTES),
+    isEncrypted: z.boolean().optional(),
+    encIv: z.string().trim().min(8).max(64).optional(),
+  })
+  .superRefine((desc, ctx) => {
+    if (desc.isEncrypted) {
+      if (!desc.encIv) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["encIv"],
+          message: "חסר וקטור הצפנה לקובץ המוצפן.",
+        });
+      }
+    } else if (desc.fileSizeBytes > MAX_ATTACHMENT_BYTES) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["fileSizeBytes"],
+        message: "גודל הקובץ חורג מ-50MB.",
+      });
+    }
+  });
 
 /**
  * Registers metadata rows in `item_attachments` for files already uploaded
@@ -551,7 +602,8 @@ export async function registerAttachmentsAction(
     fileSizeBytes: number;
     isEncrypted?: boolean;
     encIv?: string;
-  }>
+  }>,
+  expectedHouseholdId?: string
 ): Promise<{
   attachments?: VaultAttachment[];
   error?: string;
@@ -560,10 +612,28 @@ export async function registerAttachmentsAction(
   if (auth.status !== "authorized") {
     return { error: "אין הרשאה לצרף קבצים." };
   }
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
+  }
 
   if (!uuidSchema.safeParse(itemId).success) {
     return { error: "מזהה פריט לא תקין." };
   }
+
+  const householdId = auth.member.householdId;
+  const supabase = await createSupabaseServerClient();
+
+  const cleanupPaths = async (rawPaths: string[]) => {
+    const safePaths = rawPaths.filter(
+      (p) =>
+        typeof p === "string" &&
+        p.startsWith(`${householdId}/`) &&
+        !p.includes("..")
+    );
+    if (safePaths.length > 0) {
+      await supabase.storage.from(VAULT_STORAGE_BUCKET).remove(safePaths);
+    }
+  };
 
   const parsed = z
     .array(uploadedDescriptorSchema)
@@ -572,31 +642,106 @@ export async function registerAttachmentsAction(
     .safeParse(descriptors);
 
   if (!parsed.success) {
+    await cleanupPaths(descriptors.map((d) => d.storagePath));
     return { error: "פרטי הקבצים שהועלו אינם תקינים." };
   }
 
-  const householdId = auth.member.householdId;
+  const isE2eeHousehold = auth.member.encryptionMode === "e2ee";
+  const paths = parsed.data.map((desc) => desc.storagePath);
+
   for (const desc of parsed.data) {
-    if (!isValidItemStoragePath(householdId, itemId, desc.storagePath)) {
+    const wantsEncrypted = Boolean(desc.isEncrypted);
+    if (isE2eeHousehold && !wantsEncrypted) {
+      await cleanupPaths(paths);
+      return {
+        error: "בכספת מוצפנת מקצה לקצה ניתן להעלות קבצים מוצפנים בלבד.",
+      };
+    }
+    if (
+      !isValidItemStoragePath(
+        householdId,
+        itemId,
+        desc.storagePath,
+        wantsEncrypted
+      )
+    ) {
+      await cleanupPaths(paths);
       return { error: "נתיב קובץ לא תקין." };
     }
   }
 
-  const supabase = await createSupabaseServerClient();
-  const paths = parsed.data.map((desc) => desc.storagePath);
-  const totalIncomingBytes = parsed.data.reduce(
-    (sum, desc) => sum + desc.fileSizeBytes,
+  // Verify the target item belongs to this household before attaching files
+  const { data: targetItem, error: itemCheckErr } = await supabase
+    .from("vault_items")
+    .select("id")
+    .eq("id", itemId)
+    .eq("household_id", householdId)
+    .maybeSingle();
+
+  if (itemCheckErr || !targetItem) {
+    await cleanupPaths(paths);
+    return { error: "הפריט לא נמצא בכספת הפעילה." };
+  }
+
+  // Prefer server-verified byte sizes from `storage.objects` (Migration 007)
+  // so clients cannot spoof `fileSizeBytes: 1` to bypass the 250 MB quota.
+  const verifiedSizeByPath = new Map<string, number>();
+  try {
+    const sizeRpc = await supabase.rpc("get_storage_object_sizes", {
+      p_household_id: householdId,
+      p_paths: paths,
+    });
+    if (!sizeRpc.error && Array.isArray(sizeRpc.data)) {
+      for (const row of sizeRpc.data as Array<{
+        object_name?: string;
+        size_bytes?: number | string;
+      }>) {
+        if (row.object_name) {
+          const sz = Number(row.size_bytes);
+          if (Number.isFinite(sz) && sz > 0) {
+            verifiedSizeByPath.set(row.object_name, sz);
+          }
+        }
+      }
+    }
+  } catch {
+    // Graceful pre-007 fallback to descriptor sizes
+  }
+
+  const resolvedDescriptors = parsed.data.map((desc) => {
+    const serverSize = verifiedSizeByPath.get(desc.storagePath);
+    const effectiveSize =
+      serverSize && serverSize > 0 ? serverSize : desc.fileSizeBytes;
+    return { ...desc, effectiveSize };
+  });
+
+  for (const desc of resolvedDescriptors) {
+    const maxAllowed = desc.isEncrypted
+      ? MAX_ENCRYPTED_ATTACHMENT_BYTES
+      : MAX_ATTACHMENT_BYTES;
+    if (desc.effectiveSize > maxAllowed) {
+      await cleanupPaths(paths);
+      return { error: "גודל הקובץ חורג מהמגבלה המותרת (50MB)." };
+    }
+  }
+
+  // Because the blobs are already uploaded into `storage.objects`, check quota
+  // accounting for any delta not yet reflected in `item_attachments`.
+  const totalIncomingBytes = resolvedDescriptors.reduce(
+    (sum, desc) => sum + desc.effectiveSize,
     0
   );
 
   const storageQuota = await checkHouseholdStorageQuota(
     householdId,
-    totalIncomingBytes,
+    // When Migration 007 sums storage.objects directly, the uploaded files are
+    // already included in `usedBytes`; passing 0 checks `usedBytes > quotaBytes`
+    // while pre-007 fallback only sums `item_attachments`, so check accurately:
+    verifiedSizeByPath.size === paths.length ? 0 : totalIncomingBytes,
     supabase
   );
   if (!storageQuota.allowed) {
-    // Clean up the just-uploaded blobs so rejected files don't linger in Storage
-    await supabase.storage.from(VAULT_STORAGE_BUCKET).remove(paths);
+    await cleanupPaths(paths);
     return {
       error:
         storageQuota.errorHebrew ??
@@ -609,13 +754,13 @@ export async function registerAttachmentsAction(
     supabase
       .from("item_attachments")
       .insert(
-        parsed.data.map((desc) => ({
+        resolvedDescriptors.map((desc) => ({
           household_id: householdId,
           item_id: itemId,
           storage_path: desc.storagePath,
           file_name: desc.fileName,
           mime_type: desc.mimeType,
-          file_size_bytes: desc.fileSizeBytes,
+          file_size_bytes: desc.effectiveSize,
           is_encrypted: Boolean(desc.isEncrypted),
           enc_iv: desc.isEncrypted ? (desc.encIv ?? null) : null,
         }))
@@ -630,6 +775,7 @@ export async function registerAttachmentsAction(
 
   if (insertRes.error || !insertRes.data || insertRes.data.length === 0) {
     console.error("[registerAttachmentsAction] DB insert failed:", insertRes.error);
+    await cleanupPaths(paths);
     return { error: "שמירת פרטי הקבצים נכשלה. נסה שוב." };
   }
 
@@ -659,11 +805,15 @@ export async function registerAttachmentsAction(
 
 export async function deleteAttachmentAction(
   itemId: string,
-  attachmentId: string
+  attachmentId: string,
+  expectedHouseholdId?: string
 ): Promise<{ ok?: boolean; error?: string }> {
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized") {
     return { error: "אין הרשאה להסיר קובץ." };
+  }
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   if (
@@ -773,7 +923,8 @@ export async function getItemSignedUrlsAction(
 export async function deductBalanceAction(
   itemId: string,
   amountSpent: number,
-  note?: string
+  note?: string,
+  expectedHouseholdId?: string
 ): Promise<{
   remainingBalance?: number;
   status?: "active" | "used";
@@ -784,6 +935,12 @@ export async function deductBalanceAction(
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized") {
     return { error: "אין הרשאה לבצע פעולה זו." };
+  }
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
+  }
+  if (auth.member.encryptionMode === "e2ee") {
+    return { error: STANDARD_MODE_ONLY_ERROR };
   }
 
   if (!uuidSchema.safeParse(itemId).success) {
@@ -879,7 +1036,11 @@ export async function deductBalanceAction(
 export async function setBalanceAction(
   itemId: string,
   newBalance: number,
-  options?: { note?: string; source?: "set" | "ai_sync" }
+  options?: {
+    note?: string;
+    source?: "set" | "ai_sync";
+    expectedHouseholdId?: string;
+  }
 ): Promise<{
   remainingBalance?: number;
   originalAmount?: number;
@@ -891,6 +1052,17 @@ export async function setBalanceAction(
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized") {
     return { error: "אין הרשאה לבצע פעולה זו." };
+  }
+  if (
+    !isExpectedHouseholdMatch(
+      auth.member.householdId,
+      options?.expectedHouseholdId
+    )
+  ) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
+  }
+  if (auth.member.encryptionMode === "e2ee") {
+    return { error: STANDARD_MODE_ONLY_ERROR };
   }
 
   if (!uuidSchema.safeParse(itemId).success) {
@@ -989,7 +1161,10 @@ export async function setBalanceAction(
   };
 }
 
-export async function toggleUsedAction(itemId: string): Promise<{
+export async function toggleUsedAction(
+  itemId: string,
+  expectedHouseholdId?: string
+): Promise<{
   remainingBalance?: number;
   previousBalance?: number;
   status?: "active" | "used";
@@ -1000,6 +1175,12 @@ export async function toggleUsedAction(itemId: string): Promise<{
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized") {
     return { error: "אין הרשאה לבצע פעולה זו." };
+  }
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
+  }
+  if (auth.member.encryptionMode === "e2ee") {
+    return { error: STANDARD_MODE_ONLY_ERROR };
   }
 
   if (!uuidSchema.safeParse(itemId).success) {
@@ -1100,11 +1281,15 @@ export async function toggleUsedAction(itemId: string): Promise<{
 }
 
 export async function deleteVaultItemAction(
-  itemId: string
+  itemId: string,
+  expectedHouseholdId?: string
 ): Promise<{ ok?: boolean; error?: string }> {
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized") {
     return { error: "אין הרשאה לבצע פעולה זו." };
+  }
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   if (!uuidSchema.safeParse(itemId).success) {
@@ -1124,15 +1309,20 @@ export async function deleteVaultItemAction(
     .map((a) => a.storage_path)
     .filter((p): p is string => Boolean(p));
 
-  const { error: deleteError } = await supabase
+  const { data: deletedRows, error: deleteError } = await supabase
     .from("vault_items")
     .delete()
     .eq("id", itemId)
-    .eq("household_id", householdId);
+    .eq("household_id", householdId)
+    .select("id");
 
   if (deleteError) {
     console.error("[deleteVaultItemAction] Delete failed:", deleteError);
     return { error: "מחיקת הפריט נכשלה." };
+  }
+
+  if (!deletedRows || deletedRows.length === 0) {
+    return { error: "הפריט לא נמצא בכספת הפעילה או שכבר נמחק." };
   }
 
   if (paths.length > 0) {
@@ -1160,10 +1350,19 @@ export async function addFamilyMemberAction(input: {
   email: string;
   displayName: string;
   role: "admin" | "member";
+  expectedHouseholdId?: string;
 }): Promise<{ member?: FamilyMember; error?: string }> {
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized" || auth.member.role !== "admin") {
     return { error: "רק מנהל משפחה יכול להוסיף חברים." };
+  }
+  if (
+    !isExpectedHouseholdMatch(
+      auth.member.householdId,
+      input.expectedHouseholdId
+    )
+  ) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   const parsed = addMemberSchema.safeParse(input);
@@ -1209,11 +1408,15 @@ export async function addFamilyMemberAction(input: {
 }
 
 export async function removeFamilyMemberAction(
-  memberId: string
+  memberId: string,
+  expectedHouseholdId?: string
 ): Promise<{ ok?: boolean; error?: string }> {
   const auth = await getAuthorizedFamilyMember();
   if (auth.status !== "authorized" || auth.member.role !== "admin") {
     return { error: "רק מנהל משפחה יכול להסיר חברים." };
+  }
+  if (!isExpectedHouseholdMatch(auth.member.householdId, expectedHouseholdId)) {
+    return { error: HOUSEHOLD_MISMATCH_ERROR };
   }
 
   if (!uuidSchema.safeParse(memberId).success) {

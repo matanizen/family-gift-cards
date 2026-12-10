@@ -62,7 +62,11 @@ export function VaultLockScreen({
             });
 
       if (rememberDevice) {
-        await saveHouseholdVaultKey(currentMember.householdId, result.vaultKey);
+        await saveHouseholdVaultKey(
+          currentMember.householdId,
+          result.vaultKey,
+          currentMember.email
+        );
       }
 
       setPassphrase("");

@@ -3,6 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, LogOut } from "lucide-react";
+import { clearActiveHouseholdCookieAction } from "@/app/actions/household";
+import { unsubscribePushAction } from "@/app/actions/push";
+import {
+  clearAllHouseholdVaultKeys,
+  clearPendingInviteVaultKey,
+} from "@/lib/crypto/e2ee-keystore";
 import { clearOfflineVaultCache } from "@/lib/offline-cache";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -30,19 +36,45 @@ export function SignOutButton({
     if (signingOut) return;
     setSigningOut(true);
     try {
+      // 1. Best-effort remove this device's push subscription while session is still valid
+      if (
+        typeof navigator !== "undefined" &&
+        "serviceWorker" in navigator &&
+        "PushManager" in window
+      ) {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration("/");
+          const sub = await reg?.pushManager.getSubscription();
+          if (sub) {
+            await unsubscribePushAction(sub.endpoint).catch(() => {});
+            await sub.unsubscribe().catch(() => {});
+          }
+        } catch {
+          // Best-effort push cleanup
+        }
+      }
+
+      // 2. Clear HttpOnly active household cookie so shared devices never inherit prior vault
+      await clearActiveHouseholdCookieAction().catch(() => {});
+
+      // 3. Sign out from Supabase (fall back to local scope if offline/network error)
       const supabase = createSupabaseBrowserClient();
       const { error } = await supabase.auth.signOut();
       if (error) {
-        console.error("[SignOutButton] signOut failed:", error);
-        setSigningOut(false);
-        return;
+        console.warn("[SignOutButton] Global signOut failed, falling back to local:", error);
+        await supabase.auth.signOut({ scope: "local" }).catch(() => {});
       }
-      await clearOfflineVaultCache();
-      router.push("/login");
-      router.refresh();
     } catch (err) {
       console.error("[SignOutButton] signOut threw:", err);
-      setSigningOut(false);
+    } finally {
+      // 4. Unconditionally wipe all local secrets (E2EE keys, offline snapshot, SW shell)
+      clearPendingInviteVaultKey();
+      await Promise.allSettled([
+        clearAllHouseholdVaultKeys(),
+        clearOfflineVaultCache(),
+      ]);
+      router.push("/login");
+      router.refresh();
     }
   };
 

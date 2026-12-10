@@ -136,6 +136,7 @@ export function FamilyMembersModal({
         role: inviteRole,
         expiresInDays: 7,
         maxUses: 5,
+        expectedHouseholdId: currentMember.householdId,
       });
       if (res.error || !res.token || !res.invite) {
         setInviteError(res.error ?? "יצירת קישור ההזמנה נכשלה.");
@@ -215,7 +216,10 @@ export function FamilyMembersModal({
     setInviteError(null);
     setRevokingInviteId(inviteId);
     try {
-      const res = await revokeHouseholdInviteAction(inviteId);
+      const res = await revokeHouseholdInviteAction(
+        inviteId,
+        currentMember.householdId
+      );
       if (res.error) {
         setInviteError(res.error);
         return;
@@ -236,7 +240,12 @@ export function FamilyMembersModal({
     setSubmitting(true);
 
     try {
-      const res = await addFamilyMemberAction({ email, displayName, role });
+      const res = await addFamilyMemberAction({
+        email,
+        displayName,
+        role,
+        expectedHouseholdId: currentMember.householdId,
+      });
       if (res.error || !res.member) {
         setError(res.error ?? "לא ניתן להוסיף את המשתמש.");
         return;
@@ -259,7 +268,10 @@ export function FamilyMembersModal({
     setError(null);
     setRemovingId(member.id);
     try {
-      const res = await removeFamilyMemberAction(member.id);
+      const res = await removeFamilyMemberAction(
+        member.id,
+        currentMember.householdId
+      );
       if (res.error) {
         setError(res.error);
         return;

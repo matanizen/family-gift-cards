@@ -72,6 +72,7 @@ import {
   validateClientFiles,
 } from "@/lib/direct-upload";
 import {
+  clearOfflineVaultCache,
   formatSyncClockTime,
   loadOfflineVaultSnapshot,
   saveOfflineVaultSnapshot,
@@ -316,6 +317,7 @@ export function VaultWorkspace({
 
     let cancelled = false;
     const targetHouseholdId = currentHouseholdIdForE2ee;
+    const userScope = currentMember?.email;
 
     const attemptAutoUnlock = async () => {
       try {
@@ -327,7 +329,7 @@ export function VaultWorkspace({
             rawKeyB64Url: pendingKeyB64,
             keyVerifier: e2eeMetadata.keyVerifier,
           });
-          await saveHouseholdVaultKey(targetHouseholdId, imported);
+          await saveHouseholdVaultKey(targetHouseholdId, imported, userScope);
           if (!cancelled) {
             setE2eeKeyEntry({ householdId: targetHouseholdId, key: imported });
             setE2eeCheckedHouseholdId(targetHouseholdId);
@@ -336,7 +338,10 @@ export function VaultWorkspace({
         }
 
         // 2. Check non-extractable CryptoKey persisted in IndexedDB on this device
-        const storedKey = await loadHouseholdVaultKey(targetHouseholdId);
+        const storedKey = await loadHouseholdVaultKey(
+          targetHouseholdId,
+          userScope
+        );
         if (storedKey) {
           const valid = await verifyVaultKey(
             storedKey,
@@ -362,7 +367,7 @@ export function VaultWorkspace({
     return () => {
       cancelled = true;
     };
-  }, [isE2eeMode, currentHouseholdIdForE2ee, e2eeMetadata]);
+  }, [isE2eeMode, currentHouseholdIdForE2ee, currentMember?.email, e2eeMetadata]);
 
   // Transparently decrypt all E2EE items in-browser (and auto-unseal any `/api/intake` RSA-sealed items)
   useEffect(() => {
@@ -438,12 +443,15 @@ export function VaultWorkspace({
                 },
                 e2eeVaultKey,
                 currentHouseholdIdForE2ee
-              ).then((reencrypted) =>
-                unsealE2eeVaultItemAction({
-                  id: item.id,
-                  e2eePayload: reencrypted,
-                })
-              );
+              )
+                .then((reencrypted) =>
+                  unsealE2eeVaultItemAction({
+                    expectedHouseholdId: currentHouseholdIdForE2ee,
+                    id: item.id,
+                    e2eePayload: reencrypted,
+                  })
+                )
+                .catch(() => {});
             }
 
             const decryptedBase = {
@@ -617,6 +625,7 @@ export function VaultWorkspace({
 
   // Persist sanitized vault items to IndexedDB whenever genuinely online so
   // offline reloads always recover the latest codes, PINs, and balances.
+  // In Zero-Knowledge E2EE mode, snapshots are AES-256-GCM encrypted with `e2eeVaultKey`.
   useEffect(() => {
     if (!isOnline || (typeof navigator !== "undefined" && !navigator.onLine)) {
       return;
@@ -628,7 +637,10 @@ export function VaultWorkspace({
       return;
     }
     let cancelled = false;
-    void saveOfflineVaultSnapshot(ownerKey, items).then((savedAt) => {
+    void saveOfflineVaultSnapshot(ownerKey, items, {
+      isE2eeMode,
+      e2eeVaultKey,
+    }).then((savedAt) => {
       if (!cancelled && savedAt) {
         setLastSyncedAt(savedAt);
       }
@@ -646,8 +658,14 @@ export function VaultWorkspace({
       isOffline || (typeof navigator !== "undefined" && !navigator.onLine);
     if (actuallyOffline) {
       wasOfflineRef.current = true;
+      if (isE2eeMode && !e2eeVaultKey) {
+        return;
+      }
       let cancelled = false;
-      void loadOfflineVaultSnapshot(ownerKey).then((snapshot) => {
+      void loadOfflineVaultSnapshot(ownerKey, {
+        isE2eeMode,
+        e2eeVaultKey,
+      }).then((snapshot) => {
         if (!cancelled && snapshot) {
           setItems(snapshot.items);
           setLastSyncedAt(snapshot.savedAt);
@@ -664,7 +682,7 @@ export function VaultWorkspace({
         router.refresh();
       }
     }
-  }, [isOffline, isLiveMode, ownerKey, router]);
+  }, [isOffline, isLiveMode, isE2eeMode, e2eeVaultKey, ownerKey, router]);
 
   // React 19 + Next.js 16 pattern: return null during static prerender, then
   // seamlessly read the user's real local calendar date on the client.
@@ -1177,6 +1195,7 @@ export function VaultWorkspace({
           activeHouseholdId
         );
         const res = await updateE2eeVaultItemAction({
+          expectedHouseholdId: activeHouseholdId,
           id,
           status: nextStatus,
           e2eePayload,
@@ -1192,7 +1211,12 @@ export function VaultWorkspace({
         return;
       }
 
-      const res = await deductBalanceAction(id, amountSpent, note);
+      const res = await deductBalanceAction(
+        id,
+        amountSpent,
+        note,
+        activeHouseholdId
+      );
       if (res.error) {
         setItems((prev) =>
           prev.map((item) => (item.id === id ? previousItem : item))
@@ -1300,6 +1324,7 @@ export function VaultWorkspace({
           activeHouseholdId
         );
         const res = await updateE2eeVaultItemAction({
+          expectedHouseholdId: activeHouseholdId,
           id,
           status: nextStatus,
           e2eePayload,
@@ -1319,7 +1344,10 @@ export function VaultWorkspace({
         return;
       }
 
-      const res = await setBalanceAction(id, safeBalance, options);
+      const res = await setBalanceAction(id, safeBalance, {
+        ...options,
+        expectedHouseholdId: activeHouseholdId,
+      });
       if (res.error) {
         setItems((prev) =>
           prev.map((item) => (item.id === id ? previousItem : item))
@@ -1436,6 +1464,7 @@ export function VaultWorkspace({
           activeHouseholdId
         );
         const res = await updateE2eeVaultItemAction({
+          expectedHouseholdId: activeHouseholdId,
           id,
           status: nextStatus,
           e2eePayload,
@@ -1451,7 +1480,7 @@ export function VaultWorkspace({
         return;
       }
 
-      const res = await toggleUsedAction(id);
+      const res = await toggleUsedAction(id, activeHouseholdId);
       if (res.error) {
         setItems((prev) =>
           prev.map((item) => (item.id === id ? previousItem : item))
@@ -1518,7 +1547,7 @@ export function VaultWorkspace({
 
     markLocalMutation();
     try {
-      const res = await deleteVaultItemAction(id);
+      const res = await deleteVaultItemAction(id, activeHouseholdId);
       if (res.error) {
         restoreDeletedItem();
         showToast(res.error);
@@ -1547,7 +1576,11 @@ export function VaultWorkspace({
     }
 
     try {
-      const regRes = await registerAttachmentsAction(itemId, directRes.uploaded);
+      const regRes = await registerAttachmentsAction(
+        itemId,
+        directRes.uploaded,
+        activeHouseholdId
+      );
       if (regRes.error || !regRes.attachments) {
         return {
           attachments: [],
@@ -1638,6 +1671,7 @@ export function VaultWorkspace({
         if (isEdit) {
           const [res, directUploadRes] = await Promise.all([
             updateE2eeVaultItemAction({
+              expectedHouseholdId: activeHouseholdId,
               id: draftItem.id,
               itemType: draftItem.itemType,
               status: draftItem.status,
@@ -1689,6 +1723,7 @@ export function VaultWorkspace({
         }
 
         const res = await createE2eeVaultItemAction({
+          expectedHouseholdId: activeHouseholdId,
           itemType: draftItem.itemType,
           expiresAt: draftItem.expiresAt,
           e2eePayload,
@@ -1721,6 +1756,9 @@ export function VaultWorkspace({
 
     // Send ONLY lightweight metadata through Vercel Server Action (zero file bytes -> bypasses 4.5 MB cap!)
     const formData = new FormData();
+    if (activeHouseholdId) {
+      formData.set("expectedHouseholdId", activeHouseholdId);
+    }
     formData.set("itemType", draftItem.itemType);
     formData.set("title", draftItem.title);
     formData.set("merchantOrIssuer", draftItem.merchantOrIssuer);
@@ -1971,7 +2009,11 @@ export function VaultWorkspace({
     markLocalMutation();
 
     try {
-      const res = await deleteAttachmentAction(itemId, attachmentId);
+      const res = await deleteAttachmentAction(
+        itemId,
+        attachmentId,
+        activeHouseholdId
+      );
       if (res.error) {
         restoreAttachment();
         showToast(res.error);
@@ -2956,6 +2998,7 @@ export function VaultWorkspace({
       {isShortcutOpen && (
         <IosShortcutModal
           isLiveMode={isLiveMode}
+          householdId={activeHouseholdId}
           onClose={() => setIsShortcutOpen(false)}
           onNotify={showToast}
         />
@@ -2983,12 +3026,22 @@ export function VaultWorkspace({
           onLockE2eeDevice={
             isE2eeMode && activeHouseholdId
               ? () => {
-                  void clearHouseholdVaultKey(activeHouseholdId);
+                  void Promise.allSettled([
+                    clearHouseholdVaultKey(
+                      activeHouseholdId,
+                      currentMember?.email
+                    ),
+                    clearOfflineVaultCache(),
+                  ]);
+                  setItems([]);
+                  setSelectedItemId(null);
+                  setCashierItemId(null);
+                  setEditingItem(null);
                   setE2eeKeyEntry(null);
                   setE2eeRsaEntry(null);
                   setE2eeCheckedHouseholdId(activeHouseholdId);
                   setIsSettingsOpen(false);
-                  showToast("הכספת ננעלה במכשיר זה");
+                  showToast("הכספת ננעלה ונמחקו נתונים מקומיים ממכשיר זה");
                 }
               : undefined
           }

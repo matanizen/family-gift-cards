@@ -231,3 +231,21 @@ export const getAuthorizedFamilyMember = cache(
     };
   }
 );
+
+export const HOUSEHOLD_MISMATCH_ERROR =
+  "הכספת הפעילה שונתה בלשונית אחרת. רענן את הדף לפני ביצוע פעולה.";
+
+/**
+ * Prevents cross-tab `fv_household_id` cookie desync: when the calling tab
+ * passes the `householdId` it rendered, verifies it still matches the active
+ * household resolved on the server before mutating any data.
+ */
+export function isExpectedHouseholdMatch(
+  activeHouseholdId: string,
+  expectedHouseholdId?: string | null
+): boolean {
+  const normalized = expectedHouseholdId?.trim();
+  if (!normalized) return true;
+  return activeHouseholdId === normalized;
+}
+

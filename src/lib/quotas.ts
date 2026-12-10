@@ -83,15 +83,21 @@ export async function consumeHouseholdAiScanQuota(
     });
 
     if (error) {
-      // Zero-downtime fallback if migration 006 isn't applied yet
+      // Zero-downtime fallback ONLY if migration 006 hasn't been applied yet
       if (
         error.code === "42883" ||
-        error.message?.toLowerCase().includes("consume_household_ai_scan")
+        error.message?.toLowerCase().includes("could not find the function")
       ) {
         return { allowed: true, used: 0, limit, remaining: limit };
       }
-      console.warn("[quotas] consume_household_ai_scan error:", error.message);
-      return { allowed: true, used: 0, limit, remaining: limit };
+      console.error("[quotas] consume_household_ai_scan error:", error.message);
+      return {
+        allowed: false,
+        used: limit,
+        limit,
+        remaining: 0,
+        errorHebrew: "בדיקת מכסת הסריקות היומית נכשלה זמנית. נסה שוב בעוד רגע.",
+      };
     }
 
     const row = Array.isArray(data) ? data[0] : data;
@@ -113,8 +119,14 @@ export async function consumeHouseholdAiScanQuota(
 
     return { allowed: true, used, limit: effectiveLimit, remaining };
   } catch (err) {
-    console.warn("[quotas] Failed checking AI quota:", err);
-    return { allowed: true, used: 0, limit, remaining: limit };
+    console.error("[quotas] Failed checking AI quota:", err);
+    return {
+      allowed: false,
+      used: limit,
+      limit,
+      remaining: 0,
+      errorHebrew: "בדיקת מכסת הסריקות היומית נכשלה זמנית. נסה שוב בעוד רגע.",
+    };
   }
 }
 

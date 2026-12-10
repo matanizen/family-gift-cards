@@ -146,7 +146,9 @@ export function E2eeUpgradeWizardModal({
       // 2. Fetch and re-encrypt all existing plaintext attachments into `.enc` blobs
       setProgressPct(25);
       setProgressLabel("בודק קבצים ותמונות קיימים להצפנה...");
-      const attListRes = await getAllHouseholdAttachmentSignedUrlsAction();
+      const attListRes = await getAllHouseholdAttachmentSignedUrlsAction(
+        householdId
+      );
       if (attListRes.error) {
         throw new Error(attListRes.error);
       }
@@ -213,6 +215,7 @@ export function E2eeUpgradeWizardModal({
       setProgressPct(90);
       setProgressLabel("שומר את הכספת המוצפנת ומנקה קבצים לא מוצפנים...");
       const commitRes = await enableHouseholdE2eeAction({
+        expectedHouseholdId: householdId,
         bundle: {
           salt: setup.bundle.salt,
           wrappedKeyPassphrase: setup.bundle.wrappedKeyPassphrase,
@@ -229,8 +232,12 @@ export function E2eeUpgradeWizardModal({
         throw new Error(commitRes.error);
       }
 
-      // 5. Persist non-extractable Vault Key in IndexedDB on this device
-      await saveHouseholdVaultKey(householdId, setup.vaultKey);
+      // 5. Persist non-extractable Vault Key in IndexedDB (scoped to this user + household)
+      await saveHouseholdVaultKey(
+        householdId,
+        setup.vaultKey,
+        currentMember.email
+      );
       setProgressPct(100);
       setProgressLabel("ההצפנה מקצה לקצה הופעלה בהצלחה!");
 

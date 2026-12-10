@@ -103,7 +103,11 @@ export async function POST(request: NextRequest) {
   }
 
   if (auth.status === "authorized") {
-    const quota = await consumeHouseholdAiScanQuota(auth.member.householdId);
+    const quotaClient = await createSupabaseServerClient();
+    const quota = await consumeHouseholdAiScanQuota(
+      auth.member.householdId,
+      quotaClient
+    );
     if (!quota.allowed) {
       return NextResponse.json(
         { error: quota.errorHebrew, code: "DAILY_QUOTA_EXCEEDED" },
