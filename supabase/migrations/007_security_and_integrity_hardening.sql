@@ -419,3 +419,11 @@ begin
       on delete cascade;
   end if;
 end $$;
+
+-- Drop the redundant single-column FK (`item_id -> vault_items.id`) now that
+-- the stronger composite FK `(household_id, item_id) -> vault_items(household_id, id)`
+-- exists, preventing PostgREST PGRST201 ("more than one relationship was found").
+alter table public.item_attachments
+  drop constraint if exists item_attachments_item_id_fkey;
+
+notify pgrst, 'reload schema';

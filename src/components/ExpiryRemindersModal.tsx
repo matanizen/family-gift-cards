@@ -35,6 +35,7 @@ interface ExpiryRemindersModalProps {
   todayIso: string | null;
   isLiveMode: boolean;
   isAdmin: boolean;
+  householdId?: string;
   onClose: () => void;
   onSelectItem: (itemId: string) => void;
   onNotify: (message: string) => void;
@@ -50,6 +51,7 @@ export function ExpiryRemindersModal({
   todayIso,
   isLiveMode,
   isAdmin,
+  householdId,
   onClose,
   onSelectItem,
   onNotify,
@@ -302,7 +304,11 @@ export function ExpiryRemindersModal({
         {/* Scrollable Content */}
         <div className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-5 py-5">
           {/* Native App Push Notifications Card (iPhone Home Screen PWA & Desktop) */}
-          <PushNotificationsCard isLiveMode={isLiveMode} onNotify={onNotify} />
+          <PushNotificationsCard
+            isLiveMode={isLiveMode}
+            householdId={householdId}
+            onNotify={onNotify}
+          />
 
           {/* Batch Apple/Google Calendar Export Banner */}
           {allFutureExpiring.length > 0 && (

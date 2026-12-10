@@ -276,7 +276,7 @@ export async function createVaultItemAction(
       created_by_name: auth.member.displayName,
     })
     .select(
-      "id, household_id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at"
+      "id, household_id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at, updated_at"
     )
     .single();
 
@@ -483,40 +483,38 @@ export async function updateVaultItemAction(
     encryptSecretString(input.notes, dek, householdId, "notes") ?? null;
 
   const tags = parseTagsFromFormData(formData);
+  const expectedUpdatedAt =
+    typeof formData.get("expectedUpdatedAt") === "string"
+      ? (formData.get("expectedUpdatedAt") as string).trim()
+      : "";
+  if (expectedUpdatedAt && existing.updated_at !== expectedUpdatedAt) {
+    return { error: "הפריט עודכן במקביל ממכשיר אחר. רענן ונסה שוב." };
+  }
+
   const existingAttachments = (existing.item_attachments ?? []) as AttachmentDbRow[];
   const removedSet = new Set(removedAttachmentIds);
   const toRemove = existingAttachments.filter((att) => removedSet.has(att.id));
   const idsToDelete = toRemove.map((a) => a.id);
   const pathsToDelete = toRemove.map((a) => a.storage_path);
 
-  // Run item update and removed-attachment DB cleanup concurrently
-  const [updateResult, delAttResult] = await Promise.all([
-    supabase
-      .from("vault_items")
-      .update({
-        title: input.title,
-        merchant_or_issuer: input.merchantOrIssuer,
-        status: nextStatus,
-        expires_at: input.expiresAt,
-        notes: encryptedNotes,
-        tags,
-        metadata: encryptedMetadata,
-      })
-      .eq("id", input.id)
-      .eq("household_id", householdId)
-      .eq("updated_at", existing.updated_at)
-      .select(
-        "id, household_id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at"
-      ),
-    idsToDelete.length > 0
-      ? supabase
-          .from("item_attachments")
-          .delete()
-          .in("id", idsToDelete)
-          .eq("item_id", input.id)
-          .eq("household_id", householdId)
-      : Promise.resolve({ error: null }),
-  ]);
+  // Update vault_items FIRST with optimistic lock; only remove attachments after commit
+  const updateResult = await supabase
+    .from("vault_items")
+    .update({
+      title: input.title,
+      merchant_or_issuer: input.merchantOrIssuer,
+      status: nextStatus,
+      expires_at: input.expiresAt,
+      notes: encryptedNotes,
+      tags,
+      metadata: encryptedMetadata,
+    })
+    .eq("id", input.id)
+    .eq("household_id", householdId)
+    .eq("updated_at", existing.updated_at)
+    .select(
+      "id, household_id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at, updated_at"
+    );
 
   if (updateResult.error) {
     console.error("[updateVaultItemAction] Update failed:", updateResult.error);
@@ -528,22 +526,34 @@ export async function updateVaultItemAction(
     return { error: "הפריט עודכן במקביל ממכשיר אחר. רענן ונסה שוב." };
   }
 
-  const keptAttachments =
-    idsToDelete.length > 0 && !delAttResult.error
-      ? existingAttachments.filter((att) => !removedSet.has(att.id))
-      : existingAttachments;
+  let keptAttachments = existingAttachments;
+  if (idsToDelete.length > 0) {
+    const delAttResult = await supabase
+      .from("item_attachments")
+      .delete()
+      .in("id", idsToDelete)
+      .eq("item_id", input.id)
+      .eq("household_id", householdId);
 
-  if (pathsToDelete.length > 0 && !delAttResult.error) {
-    after(async () => {
-      try {
-        await supabase.storage.from(VAULT_STORAGE_BUCKET).remove(pathsToDelete);
-      } catch (storageErr) {
-        console.error(
-          "[updateVaultItemAction] Deferred storage cleanup failed:",
-          storageErr
-        );
+    if (!delAttResult.error) {
+      keptAttachments = existingAttachments.filter(
+        (att) => !removedSet.has(att.id)
+      );
+      if (pathsToDelete.length > 0) {
+        after(async () => {
+          try {
+            await supabase.storage
+              .from(VAULT_STORAGE_BUCKET)
+              .remove(pathsToDelete);
+          } catch (storageErr) {
+            console.error(
+              "[updateVaultItemAction] Deferred storage cleanup failed:",
+              storageErr
+            );
+          }
+        });
       }
-    });
+    }
   }
 
   const item = mapDbRowToVaultItem(
@@ -924,12 +934,14 @@ export async function deductBalanceAction(
   itemId: string,
   amountSpent: number,
   note?: string,
-  expectedHouseholdId?: string
+  expectedHouseholdId?: string,
+  expectedUpdatedAt?: string
 ): Promise<{
   remainingBalance?: number;
   status?: "active" | "used";
   balanceHistory?: BalanceHistoryEntry[];
   lastBalanceCheckAt?: string;
+  updatedAt?: string;
   error?: string;
 }> {
   const auth = await getAuthorizedFamilyMember();
@@ -966,6 +978,10 @@ export async function deductBalanceAction(
 
   if (fetchError || !existing) {
     return { error: "הפריט לא נמצא." };
+  }
+
+  if (expectedUpdatedAt && existing.updated_at !== expectedUpdatedAt) {
+    return { error: "הפריט עודכן במקביל ממכשיר אחר. רענן ונסה שוב." };
   }
 
   if (existing.item_type === "document") {
@@ -1014,7 +1030,7 @@ export async function deductBalanceAction(
     .eq("id", itemId)
     .eq("household_id", householdId)
     .eq("updated_at", existing.updated_at)
-    .select("id");
+    .select("id, updated_at");
 
   if (updateError) {
     console.error("[deductBalanceAction] Update failed:", updateError);
@@ -1030,6 +1046,7 @@ export async function deductBalanceAction(
     status: nextStatus,
     balanceHistory: nextHistory,
     lastBalanceCheckAt: nowIso,
+    updatedAt: (updatedRows[0] as { updated_at?: string })?.updated_at,
   };
 }
 
@@ -1040,6 +1057,7 @@ export async function setBalanceAction(
     note?: string;
     source?: "set" | "ai_sync";
     expectedHouseholdId?: string;
+    expectedUpdatedAt?: string;
   }
 ): Promise<{
   remainingBalance?: number;
@@ -1047,6 +1065,7 @@ export async function setBalanceAction(
   status?: "active" | "used";
   balanceHistory?: BalanceHistoryEntry[];
   lastBalanceCheckAt?: string;
+  updatedAt?: string;
   error?: string;
 }> {
   const auth = await getAuthorizedFamilyMember();
@@ -1088,6 +1107,13 @@ export async function setBalanceAction(
 
   if (fetchError || !existing) {
     return { error: "הפריט לא נמצא." };
+  }
+
+  if (
+    options?.expectedUpdatedAt &&
+    existing.updated_at !== options.expectedUpdatedAt
+  ) {
+    return { error: "הפריט עודכן במקביל ממכשיר אחר. רענן ונסה שוב." };
   }
 
   if (existing.item_type === "document") {
@@ -1141,7 +1167,7 @@ export async function setBalanceAction(
     .eq("id", itemId)
     .eq("household_id", householdId)
     .eq("updated_at", existing.updated_at)
-    .select("id");
+    .select("id, updated_at");
 
   if (updateError) {
     console.error("[setBalanceAction] Update failed:", updateError);
@@ -1158,18 +1184,24 @@ export async function setBalanceAction(
     status: nextStatus,
     balanceHistory: nextHistory,
     lastBalanceCheckAt: nowIso,
+    updatedAt: (updatedRows[0] as { updated_at?: string })?.updated_at,
   };
 }
 
 export async function toggleUsedAction(
   itemId: string,
-  expectedHouseholdId?: string
+  expectedHouseholdId?: string,
+  options?: {
+    expectedUpdatedAt?: string;
+    targetStatus?: "active" | "used";
+  }
 ): Promise<{
   remainingBalance?: number;
   previousBalance?: number;
   status?: "active" | "used";
   balanceHistory?: BalanceHistoryEntry[];
   lastBalanceCheckAt?: string;
+  updatedAt?: string;
   error?: string;
 }> {
   const auth = await getAuthorizedFamilyMember();
@@ -1200,12 +1232,21 @@ export async function toggleUsedAction(
     return { error: "הפריט לא נמצא." };
   }
 
+  if (
+    options?.expectedUpdatedAt &&
+    existing.updated_at !== options.expectedUpdatedAt
+  ) {
+    return { error: "הפריט עודכן במקביל ממכשיר אחר. רענן ונסה שוב." };
+  }
+
   if (existing.item_type === "document") {
     return { error: "פעולה זו זמינה לשוברים וזיכויים בלבד." };
   }
 
   const meta = (existing.metadata ?? {}) as Record<string, unknown>;
-  const nextUsed = existing.status !== "used";
+  const nextUsed = options?.targetStatus
+    ? options.targetStatus === "used"
+    : existing.status !== "used";
   const currentBalance = Number(meta.remainingBalance) || 0;
   const originalAmount = Number(meta.originalAmount) || 0;
   const savedPrevious =
@@ -1260,7 +1301,7 @@ export async function toggleUsedAction(
     .eq("id", itemId)
     .eq("household_id", householdId)
     .eq("updated_at", existing.updated_at)
-    .select("id");
+    .select("id, updated_at");
 
   if (updateError) {
     console.error("[toggleUsedAction] Update failed:", updateError);
@@ -1277,6 +1318,7 @@ export async function toggleUsedAction(
     status: nextStatus,
     balanceHistory: nextHistory,
     lastBalanceCheckAt: nowIso,
+    updatedAt: (updatedRows[0] as { updated_at?: string })?.updated_at,
   };
 }
 

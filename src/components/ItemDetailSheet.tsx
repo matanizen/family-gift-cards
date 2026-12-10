@@ -130,9 +130,19 @@ export function ItemDetailSheet({
   // Lazy-loaded & auto-refreshable Signed URLs (and decrypted blob URLs for E2EE `.enc` files)
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
   const [urlsFetchedForId, setUrlsFetchedForId] = useState<string | null>(null);
+  const signedUrlsRef = useRef<Record<string, string>>({});
+  const attemptedIdsRef = useRef<Set<string>>(new Set());
   const signedAtRef = useRef<number>(0);
   const refreshedOnceRef = useRef<Set<string>>(new Set());
   const decryptedBlobUrlsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    signedUrlsRef.current = signedUrls;
+  }, [signedUrls]);
+
+  useEffect(() => {
+    attemptedIdsRef.current.clear();
+  }, [item.id]);
 
   const revokeDecryptedBlobs = useCallback(() => {
     decryptedBlobUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
@@ -186,10 +196,34 @@ export function ItemDetailSheet({
     balanceBusy || isToggling || isDeleting || uploadingFiles || deletingAttId !== null;
 
   const resolveAttachmentsToViewableUrls = useCallback(
-    async (rawUrlsById: Record<string, string>): Promise<Record<string, string>> => {
+    async (
+      rawUrlsById: Record<string, string>,
+      options?: {
+        skipResolved?: boolean;
+        skipDecryptedEncrypted?: boolean;
+        onlyAttachmentId?: string;
+      }
+    ): Promise<Record<string, string>> => {
       const resolved: Record<string, string> = {};
+      const currentResolved = signedUrlsRef.current;
+
       await Promise.all(
         item.attachments.map(async (att) => {
+          if (options?.onlyAttachmentId && att.id !== options.onlyAttachmentId) {
+            return;
+          }
+          const existingUrl = currentResolved[att.id];
+          if (options?.skipResolved && existingUrl) {
+            return;
+          }
+          if (
+            options?.skipDecryptedEncrypted &&
+            att.isEncrypted &&
+            existingUrl?.startsWith("blob:")
+          ) {
+            return;
+          }
+
           const rawUrl = rawUrlsById[att.id] ?? att.previewUrl;
           if (!rawUrl) return;
 
@@ -224,6 +258,10 @@ export function ItemDetailSheet({
             const blobUrl = URL.createObjectURL(
               new Blob([plainCopy], { type: att.mimeType })
             );
+            if (existingUrl?.startsWith("blob:")) {
+              URL.revokeObjectURL(existingUrl);
+              decryptedBlobUrlsRef.current.delete(existingUrl);
+            }
             decryptedBlobUrlsRef.current.add(blobUrl);
             resolved[att.id] = blobUrl;
           } catch (err) {
@@ -275,14 +313,36 @@ export function ItemDetailSheet({
     };
   }, [onClose, isBusy, viewerIndex, cashierOpen]);
 
-  // Fetch fresh Signed URLs (and decrypt `.enc` blobs in E2EE mode) lazily on open
+  // Fetch fresh Signed URLs (and decrypt `.enc` blobs in E2EE mode) lazily on open.
+  // Deliberately does NOT depend on `signedUrls` and tracks attempted attachment IDs
+  // so a single corrupted/unreadable attachment can never trigger an infinite retry loop.
   useEffect(() => {
-    if (!needsSigning) return;
+    if (!isLiveMode || isOffline) return;
+
+    const currentResolved = signedUrlsRef.current;
+    const pendingAttachments = item.attachments.filter((att) => {
+      if (currentResolved[att.id]) return false;
+      if (attemptedIdsRef.current.has(att.id)) return false;
+      if (att.isEncrypted) {
+        // Wait until the required decryption key is ready before marking attempted
+        if (att.encSealedKey && !e2eeRsaPrivateKey) return false;
+        if (!att.encSealedKey && !e2eeVaultKey) return false;
+        return Boolean(att.storagePath || att.previewUrl);
+      }
+      return Boolean(att.storagePath && !att.previewUrl);
+    });
+
+    if (pendingAttachments.length === 0) {
+      return;
+    }
 
     let cancelled = false;
-    const missingSignedUrl = item.attachments.some(
-      (att) => att.storagePath && !att.previewUrl && !signedUrls[att.id]
+    const missingSignedUrl = pendingAttachments.some(
+      (att) => att.storagePath && !att.previewUrl
     );
+    for (const att of pendingAttachments) {
+      attemptedIdsRef.current.add(att.id);
+    }
 
     const loadUrls = async () => {
       let rawUrlsById: Record<string, string> = {};
@@ -292,7 +352,9 @@ export function ItemDetailSheet({
           rawUrlsById = res.urlsById;
         }
       }
-      const finalUrls = await resolveAttachmentsToViewableUrls(rawUrlsById);
+      const finalUrls = await resolveAttachmentsToViewableUrls(rawUrlsById, {
+        skipResolved: true,
+      });
       if (!cancelled && Object.keys(finalUrls).length > 0) {
         setSignedUrls((prev) => ({ ...prev, ...finalUrls }));
         signedAtRef.current = new Date().getTime();
@@ -302,7 +364,10 @@ export function ItemDetailSheet({
 
     void loadUrls()
       .catch(() => {
-        // Ignore transient network errors; image onError will retry
+        // Allow retry if network recovers on next attachment error or sheet reopen
+        for (const att of pendingAttachments) {
+          attemptedIdsRef.current.delete(att.id);
+        }
       })
       .finally(() => {
         if (!cancelled) setUrlsFetchedForId(item.id);
@@ -311,9 +376,18 @@ export function ItemDetailSheet({
     return () => {
       cancelled = true;
     };
-  }, [item.id, item.attachments, needsSigning, signedUrls, resolveAttachmentsToViewableUrls]);
+  }, [
+    item.id,
+    item.attachments,
+    isLiveMode,
+    isOffline,
+    e2eeVaultKey,
+    e2eeRsaPrivateKey,
+    resolveAttachmentsToViewableUrls,
+  ]);
 
   // Refresh Signed URLs automatically if an iOS PWA resumes after >25 min suspension
+  // (skipping already-decrypted encrypted local blob URLs which never expire).
   useEffect(() => {
     if (!hasPrivateAttachments) return;
 
@@ -323,15 +397,27 @@ export function ItemDetailSheet({
       if (signedAtRef.current > 0 && nowMs - signedAtRef.current < SIGNED_URL_STALE_MS) {
         return;
       }
+      const needsRefresh = item.attachments.some((att) => {
+        if (!att.storagePath) return false;
+        if (att.isEncrypted && signedUrlsRef.current[att.id]?.startsWith("blob:")) {
+          return false;
+        }
+        return true;
+      });
+      if (!needsRefresh) return;
+
       getItemSignedUrlsAction(item.id)
         .then(async (res) => {
           if (res.urlsById) {
             const finalUrls = await resolveAttachmentsToViewableUrls(
-              res.urlsById
+              res.urlsById,
+              { skipDecryptedEncrypted: true }
             );
-            setSignedUrls((prev) => ({ ...prev, ...finalUrls }));
-            signedAtRef.current = new Date().getTime();
-            refreshedOnceRef.current.clear();
+            if (Object.keys(finalUrls).length > 0) {
+              setSignedUrls((prev) => ({ ...prev, ...finalUrls }));
+              signedAtRef.current = new Date().getTime();
+              refreshedOnceRef.current.clear();
+            }
           }
         })
         .catch(() => {});
@@ -341,17 +427,23 @@ export function ItemDetailSheet({
     return () => {
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [hasPrivateAttachments, item.id, resolveAttachmentsToViewableUrls]);
+  }, [hasPrivateAttachments, item.id, item.attachments, resolveAttachmentsToViewableUrls]);
 
   const handleAttachmentImageError = async (attachmentId: string) => {
     if (!isLiveMode || refreshedOnceRef.current.has(attachmentId)) return;
     refreshedOnceRef.current.add(attachmentId);
+    attemptedIdsRef.current.delete(attachmentId);
     try {
       const res = await getItemSignedUrlsAction(item.id);
       if (res.urlsById) {
-        const finalUrls = await resolveAttachmentsToViewableUrls(res.urlsById);
-        setSignedUrls((prev) => ({ ...prev, ...finalUrls }));
-        signedAtRef.current = new Date().getTime();
+        const finalUrls = await resolveAttachmentsToViewableUrls(res.urlsById, {
+          skipResolved: false,
+          onlyAttachmentId: attachmentId,
+        });
+        if (Object.keys(finalUrls).length > 0) {
+          setSignedUrls((prev) => ({ ...prev, ...finalUrls }));
+          signedAtRef.current = new Date().getTime();
+        }
       }
     } catch {
       // Allow retry if network recovers

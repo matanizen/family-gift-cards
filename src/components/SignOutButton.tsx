@@ -18,6 +18,7 @@ interface SignOutButtonProps {
   ariaLabel?: string;
   iconOnly?: boolean;
   variant?: "ghost" | "solid" | "menu";
+  redirectTo?: string;
   className?: string;
 }
 
@@ -27,10 +28,16 @@ export function SignOutButton({
   ariaLabel,
   iconOnly = false,
   variant = "ghost",
+  redirectTo,
   className = "",
 }: SignOutButtonProps) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
+
+  const safeRedirect =
+    redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")
+      ? redirectTo
+      : "/login";
 
   const handleSignOut = async () => {
     if (signingOut) return;
@@ -67,13 +74,15 @@ export function SignOutButton({
     } catch (err) {
       console.error("[SignOutButton] signOut threw:", err);
     } finally {
-      // 4. Unconditionally wipe all local secrets (E2EE keys, offline snapshot, SW shell)
-      clearPendingInviteVaultKey();
+      // 4. Wipe all local secrets (keep stashed invite key only when switching accounts on /join/)
+      if (!safeRedirect.startsWith("/join/")) {
+        clearPendingInviteVaultKey();
+      }
       await Promise.allSettled([
         clearAllHouseholdVaultKeys(),
         clearOfflineVaultCache(),
       ]);
-      router.push("/login");
+      router.push(safeRedirect);
       router.refresh();
     }
   };

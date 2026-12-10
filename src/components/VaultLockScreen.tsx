@@ -3,25 +3,37 @@
 import { useState } from "react";
 import Image from "next/image";
 import {
+  ArrowLeftRight,
   Eye,
   EyeOff,
+  Home,
   KeyRound,
   Loader2,
   Lock,
   ShieldCheck,
   Unlock,
 } from "lucide-react";
+import { switchHouseholdAction } from "@/app/actions/household";
 import { SignOutButton } from "@/components/SignOutButton";
-import type { FamilyMember, HouseholdE2eeMetadata } from "@/lib/auth";
+import type {
+  FamilyMember,
+  HouseholdE2eeMetadata,
+  HouseholdSummary,
+} from "@/lib/auth";
 import {
   unlockVaultWithPassphrase,
   unlockVaultWithRecoveryKey,
 } from "@/lib/crypto/e2ee-client";
 import { saveHouseholdVaultKey } from "@/lib/crypto/e2ee-keystore";
+import {
+  clearOfflinePagesCache,
+  reloadToAppPath,
+} from "@/lib/offline-cache";
 
 interface VaultLockScreenProps {
   currentMember: FamilyMember;
   e2eeMetadata: HouseholdE2eeMetadata;
+  households?: HouseholdSummary[];
   onUnlocked: (vaultKey: CryptoKey) => void;
 }
 
@@ -31,6 +43,7 @@ const INPUT_CLASS =
 export function VaultLockScreen({
   currentMember,
   e2eeMetadata,
+  households = [],
   onUnlocked,
 }: VaultLockScreenProps) {
   const [mode, setMode] = useState<"passphrase" | "recovery">("passphrase");
@@ -39,11 +52,37 @@ export function VaultLockScreen({
   const [showPassphrase, setShowPassphrase] = useState(false);
   const [rememberDevice, setRememberDevice] = useState(true);
   const [unlocking, setUnlocking] = useState(false);
+  const [switchingHouseholdId, setSwitchingHouseholdId] = useState<string | null>(
+    null
+  );
   const [error, setError] = useState<string | null>(null);
+
+  const otherHouseholds = households.filter(
+    (h) => h.id !== currentMember.householdId
+  );
+
+  const handleSwitchHousehold = async (target: HouseholdSummary) => {
+    if (unlocking || switchingHouseholdId) return;
+    setError(null);
+    setSwitchingHouseholdId(target.id);
+    try {
+      const res = await switchHouseholdAction(target.id);
+      if (res.error) {
+        setError(res.error);
+        setSwitchingHouseholdId(null);
+        return;
+      }
+      await clearOfflinePagesCache();
+      reloadToAppPath("/");
+    } catch {
+      setError("החלפת הכספת נכשלה. בדוק את החיבור ונסה שוב.");
+      setSwitchingHouseholdId(null);
+    }
+  };
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (unlocking) return;
+    if (unlocking || switchingHouseholdId) return;
     setError(null);
     setUnlocking(true);
 
@@ -244,7 +283,7 @@ export function VaultLockScreen({
           <button
             id="vault-unlock-submit"
             type="submit"
-            disabled={unlocking}
+            disabled={unlocking || switchingHouseholdId !== null}
             className="liquid-brand-btn flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold disabled:opacity-60"
           >
             {unlocking ? (
@@ -255,6 +294,47 @@ export function VaultLockScreen({
             <span>{unlocking ? "מפענח את הכספת..." : "פתח את הכספת"}</span>
           </button>
         </form>
+
+        {otherHouseholds.length > 0 && (
+          <div
+            id="lock-screen-household-switcher"
+            className="mt-5 border-t border-hairline/70 pt-4"
+          >
+            <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-ink-secondary">
+              <ArrowLeftRight className="h-3.5 w-3.5 text-brand" />
+              <span>החלף לכספת אחרת</span>
+            </div>
+            <div className="space-y-1.5">
+              {otherHouseholds.map((h) => {
+                const isSwitchingThis = switchingHouseholdId === h.id;
+                return (
+                  <button
+                    key={h.id}
+                    type="button"
+                    disabled={unlocking || switchingHouseholdId !== null}
+                    onClick={() => handleSwitchHousehold(h)}
+                    className="flex w-full items-center justify-between gap-2 rounded-2xl border border-hairline/80 bg-card/75 px-3.5 py-2.5 text-right text-xs font-semibold text-ink transition-colors hover:border-brand/50 hover:bg-card disabled:opacity-60"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Home className="h-3.5 w-3.5 shrink-0 text-brand" />
+                      <span className="truncate">{h.name}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1.5 text-[10px] font-medium text-ink-muted">
+                      {h.encryptionMode === "e2ee" && (
+                        <Lock className="h-3 w-3 text-brand" />
+                      )}
+                      {isSwitchingThis ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
+                      ) : (
+                        <span>פתח</span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="mt-5 flex items-center justify-between border-t border-hairline/70 pt-4 text-[11px] text-ink-muted">
           <span className="inline-flex items-center gap-1">

@@ -40,7 +40,11 @@ import {
 import type { FamilyMember, HouseholdSummary } from "@/lib/auth";
 import { clearHouseholdVaultKey } from "@/lib/crypto/e2ee-keystore";
 import { buildRecommendAppWhatsAppUrl } from "@/lib/invite-utils";
-import { clearOfflineVaultCache } from "@/lib/offline-cache";
+import {
+  clearOfflinePagesCache,
+  clearOfflineVaultCache,
+  reloadToAppPath,
+} from "@/lib/offline-cache";
 import { useThemePreference, type ThemePreference } from "@/lib/theme";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { downloadVaultBackup } from "@/lib/vault-export";
@@ -200,9 +204,10 @@ export function VaultSettingsModal({
         setHouseholdError(res.error);
         return;
       }
+      await clearOfflinePagesCache();
       onNotify(`עברת אל "${target.name}"`);
       onClose();
-      router.refresh();
+      reloadToAppPath("/");
     } catch {
       setHouseholdError("החלפת הכספת נכשלה. בדוק את החיבור ונסה שוב.");
     } finally {
@@ -255,9 +260,9 @@ export function VaultSettingsModal({
       onNotify("עזבת את הכספת בהצלחה");
       onClose();
       if (res.hasRemainingVaults) {
-        router.refresh();
+        reloadToAppPath("/");
       } else {
-        router.push("/onboarding");
+        reloadToAppPath("/onboarding");
       }
     } catch {
       setHouseholdError("עזיבת הכספת נכשלה. נסה שוב.");
@@ -289,9 +294,9 @@ export function VaultSettingsModal({
       onNotify("הכספת וכל הנתונים נמחקו לצמיתות");
       onClose();
       if (res.hasRemainingVaults) {
-        router.refresh();
+        reloadToAppPath("/");
       } else {
-        router.push("/onboarding");
+        reloadToAppPath("/onboarding");
       }
     } catch {
       setHouseholdError("מחיקת הכספת נכשלה. נסה שוב.");

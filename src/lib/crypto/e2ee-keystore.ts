@@ -187,6 +187,21 @@ export function stashPendingInviteVaultKey(
   }
 }
 
+export function hasPendingInviteVaultKey(householdId: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_FRAGMENT_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as {
+      householdId?: string;
+      rawKeyB64Url?: string;
+    };
+    return parsed.householdId === householdId && Boolean(parsed.rawKeyB64Url);
+  } catch {
+    return false;
+  }
+}
+
 export function consumePendingInviteVaultKey(
   householdId: string
 ): string | null {

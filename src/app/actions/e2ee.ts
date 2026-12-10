@@ -75,6 +75,7 @@ const createE2eeItemSchema = z.object({
 
 const updateE2eeItemSchema = z.object({
   expectedHouseholdId: uuidSchema.optional(),
+  expectedUpdatedAt: z.string().trim().min(10).max(64).optional(),
   id: uuidSchema,
   itemType: z.enum(["gift_card", "store_credit", "document"]).optional(),
   status: z.enum(["active", "used", "expired", "archived"]).optional(),
@@ -338,7 +339,7 @@ export async function createE2eeVaultItemAction(input: {
       created_by_name: auth.member.displayName,
     })
     .select(
-      "id, household_id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at, is_e2ee, e2ee_payload, e2ee_sealed_key"
+      "id, household_id, item_type, title, merchant_or_issuer, status, expires_at, notes, tags, metadata, created_by_name, created_at, updated_at, is_e2ee, e2ee_payload, e2ee_sealed_key"
     )
     .single();
 
@@ -361,6 +362,7 @@ export async function createE2eeVaultItemAction(input: {
  */
 export async function updateE2eeVaultItemAction(input: {
   expectedHouseholdId?: string;
+  expectedUpdatedAt?: string;
   id: string;
   itemType?: "gift_card" | "store_credit" | "document";
   status?: "active" | "used" | "expired" | "archived";
@@ -412,13 +414,18 @@ export async function updateE2eeVaultItemAction(input: {
     updateFields.expires_at = parsed.data.expiresAt;
   }
 
-  const { data: updated, error } = await supabase
+  let updateQuery = supabase
     .from("vault_items")
     .update(updateFields)
     .eq("id", parsed.data.id)
-    .eq("household_id", householdId)
-    .select(
-      `
+    .eq("household_id", householdId);
+
+  if (parsed.data.expectedUpdatedAt) {
+    updateQuery = updateQuery.eq("updated_at", parsed.data.expectedUpdatedAt);
+  }
+
+  const { data: updatedRows, error } = await updateQuery.select(
+    `
       id,
       household_id,
       item_type,
@@ -431,6 +438,7 @@ export async function updateE2eeVaultItemAction(input: {
       metadata,
       created_by_name,
       created_at,
+      updated_at,
       is_e2ee,
       e2ee_payload,
       e2ee_sealed_key,
@@ -446,12 +454,20 @@ export async function updateE2eeVaultItemAction(input: {
         enc_sealed_key
       )
     `
-    )
-    .single();
+  );
 
-  if (error || !updated) {
+  if (error) {
     console.error("[updateE2eeVaultItemAction] Update failed:", error);
     return { error: "עדכון הפריט המוצפן נכשל. נסה שוב." };
+  }
+
+  const updated = updatedRows?.[0];
+  if (!updated) {
+    return {
+      error: parsed.data.expectedUpdatedAt
+        ? "הפריט עודכן במקביל ממכשיר אחר. רענן ונסה שוב."
+        : "הפריט לא נמצא בכספת הפעילה.",
+    };
   }
 
   let keptAttachments = (

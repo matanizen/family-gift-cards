@@ -141,6 +141,10 @@ export function sanitizeItemsForOfflineCache(items: VaultItem[]): VaultItem[] {
   }));
 }
 
+function getSnapshotKey(ownerKey: string): string {
+  return ownerKey === "demo" ? SNAPSHOT_KEY : ownerKey;
+}
+
 export async function saveOfflineVaultSnapshot(
   ownerKey: string,
   items: VaultItem[],
@@ -180,7 +184,7 @@ export async function saveOfflineVaultSnapshot(
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.objectStore(STORE_NAME).put(payload, SNAPSHOT_KEY);
+      tx.objectStore(STORE_NAME).put(payload, getSnapshotKey(ownerKey));
       tx.oncomplete = () => {
         db.close();
         resolve(savedAt);
@@ -211,7 +215,7 @@ export async function loadOfflineVaultSnapshot(
     (resolve) => {
       try {
         const tx = db.transaction(STORE_NAME, "readonly");
-        const req = tx.objectStore(STORE_NAME).get(SNAPSHOT_KEY);
+        const req = tx.objectStore(STORE_NAME).get(getSnapshotKey(expectedOwnerKey));
         req.onsuccess = () => {
           const result = req.result as OfflineVaultSnapshot | undefined;
           db.close();
@@ -264,7 +268,47 @@ export async function loadOfflineVaultSnapshot(
 }
 
 /**
- * Purges both the IndexedDB vault snapshot and the cached HTML navigation shell
+ * Purges ONLY the cached Service Worker HTML shell (`family-vault-pages-v1`)
+ * without touching IndexedDB snapshots — used when switching households so
+ * offline launches never serve the previous household's cached `/` HTML.
+ */
+export async function clearOfflinePagesCache(): Promise<void> {
+  try {
+    if (typeof window !== "undefined" && "caches" in window) {
+      await window.caches.delete(OFFLINE_PAGES_CACHE);
+    }
+  } catch {
+    // Best-effort cleanup
+  }
+
+  try {
+    if (
+      typeof navigator !== "undefined" &&
+      "serviceWorker" in navigator &&
+      navigator.serviceWorker.controller
+    ) {
+      navigator.serviceWorker.controller.postMessage({
+        type: "CLEAR_OFFLINE_CACHE",
+      });
+    }
+  } catch {
+    // Best-effort cleanup
+  }
+}
+
+/**
+ * Performs an intentional full-document navigation after changing active
+ * household context so in-memory vault state resets cleanly and the Service
+ * Worker caches fresh HTML for the new household.
+ */
+export function reloadToAppPath(pathname: "/" | "/onboarding"): void {
+  if (typeof window === "undefined") return;
+  const targetUrl = new URL(pathname, window.location.origin).toString();
+  window.location.href = targetUrl;
+}
+
+/**
+ * Purges both the IndexedDB vault snapshots and the cached HTML navigation shell
  * (called on Sign Out and E2EE Lock so shared devices never retain private data).
  */
 export async function clearOfflineVaultCache(): Promise<void> {
@@ -297,27 +341,7 @@ export async function clearOfflineVaultCache(): Promise<void> {
     // Best-effort cleanup
   }
 
-  try {
-    if (typeof window !== "undefined" && "caches" in window) {
-      await window.caches.delete(OFFLINE_PAGES_CACHE);
-    }
-  } catch {
-    // Best-effort cleanup
-  }
-
-  try {
-    if (
-      typeof navigator !== "undefined" &&
-      "serviceWorker" in navigator &&
-      navigator.serviceWorker.controller
-    ) {
-      navigator.serviceWorker.controller.postMessage({
-        type: "CLEAR_OFFLINE_CACHE",
-      });
-    }
-  } catch {
-    // Best-effort cleanup
-  }
+  await clearOfflinePagesCache();
 }
 
 function subscribeOnlineStatus(callback: () => void): () => void {

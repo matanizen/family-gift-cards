@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
@@ -19,8 +18,13 @@ import { SignOutButton } from "@/components/SignOutButton";
 import type { HouseholdEncryptionMode } from "@/lib/auth";
 import {
   extractVaultKeyFromWindowHash,
+  hasPendingInviteVaultKey,
   stashPendingInviteVaultKey,
 } from "@/lib/crypto/e2ee-keystore";
+import {
+  clearOfflinePagesCache,
+  reloadToAppPath,
+} from "@/lib/offline-cache";
 
 interface JoinInviteClientProps {
   token: string;
@@ -62,7 +66,6 @@ export function JoinInviteClient({
   defaultDisplayName,
   isLiveMode,
 }: JoinInviteClientProps) {
-  const router = useRouter();
   const [displayName, setDisplayName] = useState(defaultDisplayName);
   const [joining, setJoining] = useState(false);
   const [hasEmbeddedKey, setHasEmbeddedKey] = useState(false);
@@ -70,20 +73,18 @@ export function JoinInviteClient({
 
   // Capture `#vk=<key>` fragment locally (never sent to server!) so E2EE
   // spouses auto-unlock after Google OAuth without typing the passphrase.
+  // Keep `#vk=` in the URL until join completes so iPhone users opening the
+  // invite inside WhatsApp's in-app browser can tap "Open in Safari" cleanly.
   useEffect(() => {
+    if (!householdId) return;
     const fragmentKey = extractVaultKeyFromWindowHash();
-    if (!fragmentKey || !householdId) return;
-
-    stashPendingInviteVaultKey(householdId, fragmentKey);
-    try {
-      window.history.replaceState(
-        null,
-        "",
-        window.location.pathname + window.location.search
-      );
-    } catch {
-      // Ignore history restrictions
+    if (fragmentKey) {
+      stashPendingInviteVaultKey(householdId, fragmentKey);
     }
+    const keyAvailable =
+      Boolean(fragmentKey) || hasPendingInviteVaultKey(householdId);
+    if (!keyAvailable) return;
+
     let active = true;
     queueMicrotask(() => {
       if (active) setHasEmbeddedKey(true);
@@ -114,8 +115,20 @@ export function JoinInviteClient({
         setError(res.error);
         return;
       }
-      router.push("/");
-      router.refresh();
+      // Strip `#vk=` fragment from browser history right before navigating home
+      try {
+        if (window.location.hash) {
+          window.history.replaceState(
+            null,
+            "",
+            window.location.pathname + window.location.search
+          );
+        }
+      } catch {
+        // Ignore history restrictions
+      }
+      await clearOfflinePagesCache();
+      reloadToAppPath("/");
     } catch {
       setError("שגיאת תקשורת בעת ההצטרפות. נסה שוב בעוד רגע.");
     } finally {
@@ -251,7 +264,11 @@ export function JoinInviteClient({
             </button>
 
             <div className="flex items-center justify-center pt-1">
-              <SignOutButton label="החלף חשבון Google" className="text-xs" />
+              <SignOutButton
+                label="החלף חשבון Google"
+                redirectTo={`/join/${token}`}
+                className="text-xs"
+              />
             </div>
           </form>
         )}
