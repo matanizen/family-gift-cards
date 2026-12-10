@@ -2666,14 +2666,18 @@ export function VaultWorkspace({
                 </div>
 
                 {/* Unified Frosted Glass Counter Capsule */}
-                <div className="inline-flex w-fit items-center divide-x divide-x-reverse divide-white/20 rounded-full border border-white/22 bg-white/14 px-3 py-1.5 text-[11.5px] backdrop-blur-md sm:px-3.5 sm:text-xs">
-                  <div className="flex items-center gap-1.5 pl-2.5">
+                <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-white/22 bg-white/14 px-3 py-1.5 text-[11.5px] backdrop-blur-md sm:px-3.5 sm:text-xs">
+                  <div className="flex items-center gap-1.5">
                     <span className="font-bold tabular-nums">
                       {summary.activeVouchersCount}
                     </span>
                     <span className="text-white/85">שוברים פעילים</span>
                   </div>
-                  <div className="flex items-center gap-1.5 pr-2.5">
+                  <span
+                    aria-hidden="true"
+                    className="h-3.5 w-px shrink-0 bg-white/25"
+                  />
+                  <div className="flex items-center gap-1.5">
                     <span className="font-bold tabular-nums">
                       {summary.documentsCount}
                     </span>
