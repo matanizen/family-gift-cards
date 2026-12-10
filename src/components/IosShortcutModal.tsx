@@ -196,7 +196,7 @@ export function IosShortcutModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5">
           {/* Endpoint URL Card */}
           <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-3.5 backdrop-blur-sm">
             <div className="flex items-center justify-between gap-2">
@@ -310,7 +310,7 @@ export function IosShortcutModal({
                     onChange={(e) => setLabelInput(e.target.value)}
                     placeholder="שם המכשיר (למשל: אייפון של מתן)"
                     maxLength={60}
-                    className="h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card/90 px-3.5 text-xs text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+                    className="h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card/90 px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none sm:text-xs"
                   />
                   <button
                     id="create-intake-token-button"

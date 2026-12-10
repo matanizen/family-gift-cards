@@ -13,7 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
       "מרכז משפחתי מאובטח לשוברי מתנה, זיכויים ומסמכים חשובים — נגיש מכל מכשיר.",
     start_url: "/",
     display: "standalone",
-    orientation: "portrait",
+    orientation: "any",
     dir: "rtl",
     lang: "he",
     background_color: "#edf2f8",

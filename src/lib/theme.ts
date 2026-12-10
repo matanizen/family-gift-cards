@@ -35,11 +35,29 @@ export function applyThemePreference(pref: ThemePreference): void {
     window.matchMedia("(prefers-color-scheme: dark)").matches;
   const resolvedDark = pref === "dark" || (pref === "system" && prefersDark);
   const metaColor = resolvedDark ? "#0a1018" : "#edf2f8";
-  const metaTag = document.querySelector<HTMLMetaElement>(
-    'meta[name="theme-color"]:not([media])'
+  const allThemeMetas = document.querySelectorAll<HTMLMetaElement>(
+    'meta[name="theme-color"]'
   );
-  if (metaTag) {
-    metaTag.content = metaColor;
+  if (allThemeMetas.length > 0) {
+    allThemeMetas.forEach((tag) => {
+      if (pref === "system") {
+        const media = tag.getAttribute("media") ?? "";
+        if (media.includes("dark")) {
+          tag.content = "#0a1018";
+        } else if (media.includes("light")) {
+          tag.content = "#edf2f8";
+        } else {
+          tag.content = metaColor;
+        }
+      } else {
+        tag.content = metaColor;
+      }
+    });
+  } else if (document.head) {
+    const meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.content = metaColor;
+    document.head.appendChild(meta);
   }
 }
 

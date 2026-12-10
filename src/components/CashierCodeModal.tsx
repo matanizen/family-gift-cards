@@ -166,7 +166,7 @@ export function CashierCodeModal({
         </div>
 
         {/* Scrollable Pure-White High-Contrast Scanning Surface */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5">
           {/* Format Toggle: Barcode vs QR with Gliding Pill Indicator */}
           <div
             role="tablist"

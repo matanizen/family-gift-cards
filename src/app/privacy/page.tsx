@@ -54,7 +54,11 @@ export default function PrivacyPolicyPage() {
               <li>
                 <strong className="text-ink">התראות וקיצורי דרך (אופציונלי):</strong>{" "}
                 מנוי Web Push אם בחרת להפעיל תזכורות תפוגה, וטוקן אישי מוצפן
-                בגיבוב (SHA-256) אם הגדרת את קיצור השיתוף באייפון.
+                בגיבוב{" "}
+                <span dir="ltr" className="whitespace-nowrap">
+                  (SHA-256)
+                </span>{" "}
+                אם הגדרת את קיצור השיתוף באייפון.
               </li>
             </ul>
           </section>

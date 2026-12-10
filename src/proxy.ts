@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { sanitizeInternalRedirectPath } from "@/lib/invite-utils";
 import { getSupabaseConfig, isSupabaseConfigured } from "@/lib/supabase/config";
 
 const PUBLIC_PATHS = [
@@ -28,7 +29,7 @@ function isPublicPath(pathname: string): boolean {
  *    expired session cookies automatically).
  */
 export async function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
 
   if (
     !isSupabaseConfigured() ||
@@ -64,13 +65,22 @@ export async function proxy(request: NextRequest) {
   if (!isSignedIn && !isPublicPath(pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
+    loginUrl.search = "";
+    const intended = `${pathname}${search}`;
+    if (pathname !== "/") {
+      const safeIntended = sanitizeInternalRedirectPath(intended, "");
+      if (safeIntended) {
+        loginUrl.searchParams.set("next", safeIntended);
+      }
+    }
     return NextResponse.redirect(loginUrl);
   }
 
   if (isSignedIn && pathname === "/login") {
-    const homeUrl = request.nextUrl.clone();
-    homeUrl.pathname = "/";
-    return NextResponse.redirect(homeUrl);
+    const rawNext = request.nextUrl.searchParams.get("next");
+    const safeNext = sanitizeInternalRedirectPath(rawNext, "/");
+    const targetUrl = new URL(safeNext, request.nextUrl.origin);
+    return NextResponse.redirect(targetUrl);
   }
 
   return supabaseResponse;

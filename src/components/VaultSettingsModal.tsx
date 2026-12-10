@@ -231,6 +231,9 @@ export function VaultSettingsModal({
         setHouseholdError(res.error);
         return;
       }
+      if (res.name) {
+        setVaultNameDraft(res.name);
+      }
       onNotify(`שם הכספת עודכן ל-"${res.name}"`);
       router.refresh();
     } catch {
@@ -358,7 +361,7 @@ export function VaultSettingsModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5">
           {/* Household Switcher & Management (Live Mode) */}
           {isLiveMode && currentMember && (
             <section className="space-y-3 rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">

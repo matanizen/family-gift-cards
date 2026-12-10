@@ -133,6 +133,18 @@ const loadCashierCodeModal = () =>
     import("@/components/CashierCodeModal").then((m) => m.CashierCodeModal)
   );
 
+const loadExpiryRemindersModal = () =>
+  retryDynamicImport(() =>
+    import("@/components/ExpiryRemindersModal").then(
+      (m) => m.ExpiryRemindersModal
+    )
+  );
+
+const loadVaultSettingsModal = () =>
+  retryDynamicImport(() =>
+    import("@/components/VaultSettingsModal").then((m) => m.VaultSettingsModal)
+  );
+
 // Lazy-load heavy modals on demand so initial mobile PWA load stays ultra-fast
 const AddItemModal = dynamic(
   () =>
@@ -149,15 +161,10 @@ const CashierCodeModal = dynamic(loadCashierCodeModal, {
   ssr: false,
   loading: ModalLoadingBackdrop,
 });
-const ExpiryRemindersModal = dynamic(
-  () =>
-    retryDynamicImport(() =>
-      import("@/components/ExpiryRemindersModal").then(
-        (m) => m.ExpiryRemindersModal
-      )
-    ),
-  { ssr: false, loading: ModalLoadingBackdrop }
-);
+const ExpiryRemindersModal = dynamic(loadExpiryRemindersModal, {
+  ssr: false,
+  loading: ModalLoadingBackdrop,
+});
 const FamilyMembersModal = dynamic(
   () =>
     retryDynamicImport(() =>
@@ -174,15 +181,10 @@ const IosShortcutModal = dynamic(
     ),
   { ssr: false, loading: ModalLoadingBackdrop }
 );
-const VaultSettingsModal = dynamic(
-  () =>
-    retryDynamicImport(() =>
-      import("@/components/VaultSettingsModal").then(
-        (m) => m.VaultSettingsModal
-      )
-    ),
-  { ssr: false, loading: ModalLoadingBackdrop }
-);
+const VaultSettingsModal = dynamic(loadVaultSettingsModal, {
+  ssr: false,
+  loading: ModalLoadingBackdrop,
+});
 const VaultLockScreen = dynamic(
   () =>
     retryDynamicImport(() =>
@@ -626,11 +628,14 @@ export function VaultWorkspace({
         }
         if (cancelled) return;
 
-        // Preload checkout-critical chunks using the exact next/dynamic loaders
-        // so Cashier Barcode/QR works offline even if never opened online.
+        // Preload offline-capable chunks using the exact next/dynamic loaders
+        // so Cashier Barcode/QR, Detail Sheet, Settings/Backup, and Reminders
+        // work offline even if never opened while online.
         await Promise.allSettled([
           loadCashierCodeModal(),
           loadItemDetailSheet(),
+          loadVaultSettingsModal(),
+          loadExpiryRemindersModal(),
         ]);
         if (cancelled) return;
 
@@ -1025,6 +1030,8 @@ export function VaultWorkspace({
     const expiringVouchersSoon: VaultItem[] = [];
 
     for (const item of items) {
+      // Skip undecryptable E2EE items so they never distort active counts or totals
+      if (item.isE2ee && item.e2eePayload) continue;
       const days = getDaysUntilExpiry(item.expiresAt, todayIso);
       const isExpired =
         item.status === "expired" || (days !== null && days < 0);
@@ -2388,7 +2395,13 @@ export function VaultWorkspace({
             <button
               id="desktop-shortcut-button"
               type="button"
-              onClick={() => setIsShortcutOpen(true)}
+              onClick={() => {
+                if (isOffline) {
+                  showToast("הגדרת קיצור דרך זמינה רק עם חיבור לאינטרנט");
+                  return;
+                }
+                setIsShortcutOpen(true);
+              }}
               className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
             >
               <Smartphone className="h-4.5 w-4.5" />
@@ -2488,8 +2501,8 @@ export function VaultWorkspace({
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sticky Translucent Liquid Glass Header */}
-        <header className="glass-bar header-safe-top sticky top-0 z-30 border-b border-hairline/60 px-4 pb-2.5 lg:px-8 lg:py-3.5">
+        {/* Sticky Translucent Liquid Glass Header (z-[45] sits above mobile z-40 bottom dock) */}
+        <header className="glass-bar header-safe-top sticky top-0 z-[45] border-b border-hairline/60 px-4 pb-2.5 lg:px-8 lg:py-3.5">
           <div className="mx-auto flex max-w-4xl flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
             {/* Top Row: Brand/Title + Clean 2-Orb Action Cluster (Mobile) */}
             <div className="flex items-center justify-between gap-3">
@@ -2547,7 +2560,13 @@ export function VaultWorkspace({
                   currentMember={currentMember}
                   households={households}
                   onManualRefresh={handleManualRefresh}
-                  onOpenShortcut={() => setIsShortcutOpen(true)}
+                  onOpenShortcut={() => {
+                    if (isOffline) {
+                      showToast("הגדרת קיצור דרך זמינה רק עם חיבור לאינטרנט");
+                      return;
+                    }
+                    setIsShortcutOpen(true);
+                  }}
                   onOpenMembers={() => {
                     if (isOffline) {
                       showToast("ניהול חברי משפחה זמין רק עם חיבור לאינטרנט");
@@ -2884,7 +2903,7 @@ export function VaultWorkspace({
                   onChange={(e) =>
                     setSortBy(e.target.value as VaultSortOption)
                   }
-                  className="liquid-pill h-8 appearance-none rounded-full pr-7.5 pl-3 text-[11.5px] font-medium text-ink-secondary transition-colors focus:outline-none focus:ring-2 focus:ring-brand/35"
+                  className="liquid-pill h-8 appearance-none rounded-full pr-7.5 pl-3 text-base font-medium text-ink-secondary transition-colors focus:outline-none focus:ring-2 focus:ring-brand/35 sm:text-[11.5px]"
                 >
                   {VAULT_SORT_OPTIONS.filter(
                     (opt) =>
@@ -2964,8 +2983,17 @@ export function VaultWorkspace({
                     </button>
                   )}
                   <button
+                    id="empty-add-item-button"
                     type="button"
-                    onClick={() => setIsAddOpen(true)}
+                    onClick={() => {
+                      if (isOffline) {
+                        showToast(
+                          "אין חיבור לאינטרנט — צפייה וברקודים לקופה זמינים, הוספה תתאפשר כשיחזור החיבור"
+                        );
+                        return;
+                      }
+                      setIsAddOpen(true);
+                    }}
                     className="liquid-brand-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white"
                   >
                     <Plus className="h-4 w-4" />
@@ -3099,6 +3127,7 @@ export function VaultWorkspace({
           createdByName={currentMember?.displayName ?? "מתן"}
           householdId={activeHouseholdId}
           isLiveMode={isLiveMode}
+          isE2eeMode={isE2eeMode}
           existingItems={items}
           existingTags={allTags}
           existingDocumentCategories={allDocumentCategories}
@@ -3114,6 +3143,10 @@ export function VaultWorkspace({
           onOpenShortcutSetup={() => {
             setIsAddOpen(false);
             setEditingItem(null);
+            if (isOffline) {
+              showToast("הגדרת קיצור דרך זמינה רק עם חיבור לאינטרנט");
+              return;
+            }
             setIsShortcutOpen(true);
           }}
           onSave={handleSaveItem}
@@ -3162,6 +3195,10 @@ export function VaultWorkspace({
           onClose={() => setIsSettingsOpen(false)}
           onOpenShortcutSetup={() => {
             setIsSettingsOpen(false);
+            if (isOffline) {
+              showToast("הגדרת קיצור דרך זמינה רק עם חיבור לאינטרנט");
+              return;
+            }
             setIsShortcutOpen(true);
           }}
           onOpenE2eeUpgrade={
@@ -3215,11 +3252,11 @@ export function VaultWorkspace({
         />
       )}
 
-      {/* Top Toast Notification (never overlaps modal action buttons) */}
+      {/* Top Toast Notification (z-[80] floats above CashierCodeModal z-[70]) */}
       {toastMessage && (
         <div
           role="status"
-          className="fixed top-4 left-1/2 z-[60] max-w-[92vw] -translate-x-1/2 rounded-full border border-white/15 bg-[#0c1726]/90 px-4 py-2 text-center text-xs font-medium text-white shadow-xl backdrop-blur-md"
+          className="fixed top-4 left-1/2 z-[80] max-w-[92vw] -translate-x-1/2 rounded-full border border-white/15 bg-[#0c1726]/90 px-4 py-2 text-center text-xs font-medium text-white shadow-xl backdrop-blur-md"
         >
           {toastMessage}
         </div>
