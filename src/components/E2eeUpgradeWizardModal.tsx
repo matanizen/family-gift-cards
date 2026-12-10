@@ -305,7 +305,7 @@ export function E2eeUpgradeWizardModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-5">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5">
           {step === 1 && (
             <div className="space-y-4">
               <div className="rounded-[22px] border border-brand/25 bg-brand-soft/40 p-4 text-xs leading-relaxed text-ink-secondary">

@@ -110,7 +110,18 @@ export default function LoginPage({
           <div className="flex items-center gap-1.5 pt-1 text-[11px] text-ink-muted">
             <Lock className="h-3.5 w-3.5 shrink-0" />
             <span>
-              מוגן ב-AES-256-GCM, OAuth 2.0 ובידוד נתונים מלא (RLS)
+              מוגן ב-
+              <span dir="ltr" className="whitespace-nowrap">
+                AES-256-GCM
+              </span>
+              ,{" "}
+              <span dir="ltr" className="whitespace-nowrap">
+                OAuth 2.0
+              </span>{" "}
+              ובידוד נתונים מלא{" "}
+              <span dir="ltr" className="whitespace-nowrap">
+                (RLS)
+              </span>
             </span>
           </div>
         </div>

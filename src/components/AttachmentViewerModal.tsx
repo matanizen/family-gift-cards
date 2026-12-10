@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   ExternalLink,
   FileText,
   RotateCcw,
+  Share2,
   X,
   ZoomIn,
   ZoomOut,
@@ -42,23 +44,55 @@ export function AttachmentViewerModal({
   );
   const [zoom, setZoom] = useState(1);
 
-  useBodyScrollLock(true);
-
   const safeIndex =
     attachments.length > 0
       ? Math.min(Math.max(0, index), attachments.length - 1)
       : 0;
   const current = attachments[safeIndex];
+  const isValid = Boolean(current && isSafeAttachmentUrl(current.url));
   const hasMultiple = attachments.length > 1;
   const isImage = current?.mimeType.startsWith("image/") ?? false;
   const isPdf = current?.mimeType === "application/pdf";
+  const isBlobUrl = Boolean(current?.url.startsWith("blob:"));
+
+  useBodyScrollLock(isValid);
 
   const goTo = (nextIndex: number) => {
     setIndex(nextIndex);
     setZoom(1);
   };
 
+  const handleShareBlobFile = async () => {
+    if (!current || !isBlobUrl) return;
+    try {
+      const resp = await fetch(current.url);
+      const blob = await resp.blob();
+      const file = new File([blob], current.fileName, {
+        type: current.mimeType || "application/pdf",
+      });
+      if (
+        typeof navigator !== "undefined" &&
+        typeof navigator.share === "function" &&
+        (!navigator.canShare || navigator.canShare({ files: [file] }))
+      ) {
+        await navigator.share({
+          files: [file],
+          title: current.fileName,
+        });
+        return;
+      }
+    } catch {
+      // Fall through to anchor download below
+    }
+    const a = document.createElement("a");
+    a.href = current.url;
+    a.download = current.fileName;
+    a.click();
+  };
+
   useEffect(() => {
+    if (!isValid) return;
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         // Prevent the underlying ItemDetailSheet from also closing on Escape
@@ -83,9 +117,9 @@ export function AttachmentViewerModal({
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [onClose, hasMultiple, attachments.length, isImage]);
+  }, [isValid, onClose, hasMultiple, attachments.length, isImage]);
 
-  if (!current || !isSafeAttachmentUrl(current.url)) return null;
+  if (!isValid || !current) return null;
 
   return (
     <div
@@ -114,7 +148,7 @@ export function AttachmentViewerModal({
             </span>
             {hasMultiple && (
               <span>
-                · {index + 1} מתוך {attachments.length}
+                · {safeIndex + 1} מתוך {attachments.length}
               </span>
             )}
           </div>
@@ -167,13 +201,20 @@ export function AttachmentViewerModal({
           <a
             id="lightbox-open-external"
             href={current.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="פתח בחלון חדש"
+            download={isBlobUrl ? current.fileName : undefined}
+            target={isBlobUrl ? undefined : "_blank"}
+            rel={isBlobUrl ? undefined : "noopener noreferrer"}
+            aria-label={isBlobUrl ? "הורד קובץ" : "פתח בחלון חדש"}
             className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-hover"
           >
-            <ExternalLink className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">פתח מקור</span>
+            {isBlobUrl ? (
+              <Download className="h-3.5 w-3.5" />
+            ) : (
+              <ExternalLink className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden sm:inline">
+              {isBlobUrl ? "הורד" : "פתח מקור"}
+            </span>
           </a>
 
           <button
@@ -190,7 +231,7 @@ export function AttachmentViewerModal({
 
       {/* Main Viewport */}
       <div
-        className="relative flex flex-1 items-center justify-center overflow-auto p-4"
+        className="relative flex flex-1 items-center justify-center overflow-auto overscroll-contain p-4"
         onClick={(e) => e.stopPropagation()}
       >
         {isImage ? (
@@ -220,22 +261,44 @@ export function AttachmentViewerModal({
               title={current.fileName}
               className="hidden h-[78dvh] w-full rounded-2xl border border-white/15 bg-white sm:block"
             />
-            <div className="flex w-full max-w-[260px] flex-col items-center rounded-3xl border border-white/15 bg-white/10 px-5 py-7 text-center sm:hidden">
+            <div className="flex w-full max-w-[270px] flex-col items-center rounded-3xl border border-white/15 bg-white/10 px-5 py-7 text-center sm:hidden">
               <FileText className="h-12 w-12 text-[#F3C87D]" />
               <p className="mt-3 text-sm font-semibold">תצוגת PDF במובייל</p>
               <p className="mt-1.5 text-xs leading-relaxed text-white/75">
-                לצפייה נוחה בכל העמודים, הגדלה ושיתוף באייפון — פתח את המסמך
-                בנגן ה-PDF המובנה.
+                {isBlobUrl
+                  ? "קובץ PDF מוצפן שפוענח בדפדפן — פתח בשיתוף iOS או הורד לצפייה בכל העמודים."
+                  : "לצפייה נוחה בכל העמודים, הגדלה ושיתוף באייפון — פתח את המסמך בנגן ה-PDF המובנה."}
               </p>
-              <a
-                href={current.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-5 inline-flex h-11 items-center gap-2 rounded-2xl bg-brand px-5 text-sm font-semibold text-white"
-              >
-                <ExternalLink className="h-4 w-4" />
-                פתח PDF במסך מלא
-              </a>
+              {isBlobUrl ? (
+                <div className="mt-5 flex w-full flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={handleShareBlobFile}
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-sm font-semibold text-white"
+                  >
+                    <Share2 className="h-4 w-4" />
+                    פתח / שתף PDF באייפון
+                  </button>
+                  <a
+                    href={current.url}
+                    download={current.fileName}
+                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl bg-white/15 px-4 text-xs font-semibold text-white"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    הורד למכשיר
+                  </a>
+                </div>
+              ) : (
+                <a
+                  href={current.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-5 inline-flex h-11 items-center gap-2 rounded-2xl bg-brand px-5 text-sm font-semibold text-white"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  פתח PDF במסך מלא
+                </a>
+              )}
             </div>
           </div>
         ) : (
@@ -248,11 +311,16 @@ export function AttachmentViewerModal({
             <p className="mt-3 text-sm font-medium">{current.fileName}</p>
             <a
               href={current.url}
-              target="_blank"
-              rel="noopener noreferrer"
+              download={isBlobUrl ? current.fileName : undefined}
+              target={isBlobUrl ? undefined : "_blank"}
+              rel={isBlobUrl ? undefined : "noopener noreferrer"}
               className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white"
             >
-              <ExternalLink className="h-3.5 w-3.5" />
+              {isBlobUrl ? (
+                <Download className="h-3.5 w-3.5" />
+              ) : (
+                <ExternalLink className="h-3.5 w-3.5" />
+              )}
               פתח / הורד קובץ
             </a>
           </div>
@@ -265,7 +333,7 @@ export function AttachmentViewerModal({
               id="lightbox-prev"
               type="button"
               onClick={() =>
-                goTo((index - 1 + attachments.length) % attachments.length)
+                goTo((safeIndex - 1 + attachments.length) % attachments.length)
               }
               aria-label="קובץ קודם"
               className="fixed right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white hover:bg-black/85 sm:right-4 sm:h-11 sm:w-11"
@@ -275,7 +343,7 @@ export function AttachmentViewerModal({
             <button
               id="lightbox-next"
               type="button"
-              onClick={() => goTo((index + 1) % attachments.length)}
+              onClick={() => goTo((safeIndex + 1) % attachments.length)}
               aria-label="קובץ הבא"
               className="fixed left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white hover:bg-black/85 sm:left-4 sm:h-11 sm:w-11"
             >
@@ -292,7 +360,7 @@ export function AttachmentViewerModal({
           onClick={(e) => e.stopPropagation()}
         >
           {attachments.map((att, i) => {
-            const active = i === index;
+            const active = i === safeIndex;
             return (
               <button
                 key={att.id}

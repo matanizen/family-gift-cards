@@ -210,12 +210,19 @@ html {
 
 body {
   background-color: var(--surface-canvas);
-  background-image: var(--canvas-mesh);
-  background-attachment: fixed;
   color: var(--ink-primary);
   font-family: var(--font-sans);
   overflow-x: clip;
   text-rendering: optimizeLegibility;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: var(--canvas-mesh);
 }
 
 /* Normalize iOS Safari date inputs so they match text/select inputs in width and alignment */
@@ -351,6 +358,7 @@ input[type="date"]::-webkit-date-and-time-value {
 
 /* Ocean Blue Apple Liquid Glass primary action pill / orb */
 .liquid-brand-btn {
+  color: #ffffff;
   background-image: linear-gradient(
     155deg,
     #359eff 0%,

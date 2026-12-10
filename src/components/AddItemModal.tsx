@@ -10,6 +10,7 @@ import {
   FileText,
   Gift,
   Loader2,
+  Lock,
   Paperclip,
   Plus,
   ReceiptText,
@@ -71,6 +72,7 @@ interface AddItemModalProps {
   createdByName?: string;
   householdId?: string;
   isLiveMode?: boolean;
+  isE2eeMode?: boolean;
   existingItems?: VaultItem[];
   existingTags?: string[];
   existingDocumentCategories?: string[];
@@ -103,6 +105,7 @@ export function AddItemModal({
   createdByName = "מתן",
   householdId,
   isLiveMode = false,
+  isE2eeMode = false,
   existingItems = [],
   existingTags = [],
   existingDocumentCategories = [],
@@ -315,115 +318,7 @@ export function AddItemModal({
     }
   };
 
-  const handleFilesSelected = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const selectedFiles = Array.from(e.target.files ?? []);
-    e.target.value = "";
-    if (selectedFiles.length === 0 || preparingFiles) return;
-
-    const remainingSlots = MAX_FILES_PER_SAVE - queuedAttachments.length;
-    if (remainingSlots <= 0) {
-      setScanStatus("error");
-      setScanMessage(`ניתן לצרף עד ${MAX_FILES_PER_SAVE} קבצים בפעולה אחת.`);
-      return;
-    }
-
-    const filesToProcess = selectedFiles.slice(0, remainingSlots);
-    const validationError = validateClientFiles(filesToProcess);
-    if (validationError) {
-      setScanStatus("error");
-      setScanMessage(validationError);
-      return;
-    }
-
-    const shouldAutoScanFirstFile =
-      !isEdit && !title.trim() && queuedAttachments.length === 0;
-
-    setPreparingFiles(true);
-    let newlyQueued: QueuedAttachment[] = [];
-    let firstFileForScan: { file: File; isPdf: boolean } | null = null;
-    let firstWasPdf = false;
-
-    try {
-      const preparedEntries = await Promise.all(
-        filesToProcess.map(async (rawFile) => {
-          const inferredMime = inferMimeTypeFromName(rawFile.name, rawFile.type);
-          const isPdf = inferredMime === "application/pdf";
-          if (isPdf) {
-            const pdfUrl = URL.createObjectURL(rawFile);
-            blobUrlsRef.current.add(pdfUrl);
-            return {
-              isPdf: true,
-              queued: {
-                file: rawFile,
-                attachment: {
-                  id: createLocalId("att-local"),
-                  fileName: rawFile.name,
-                  mimeType: "application/pdf",
-                  fileSizeBytes: rawFile.size,
-                  previewUrl: pdfUrl,
-                },
-              } as QueuedAttachment,
-            };
-          }
-
-          const { file, previewUrl } = await prepareImageForScan(rawFile, {
-            createPreview: true,
-          });
-          if (previewUrl) blobUrlsRef.current.add(previewUrl);
-          return {
-            isPdf: false,
-            queued: {
-              file,
-              attachment: {
-                id: createLocalId("att-local"),
-                fileName: file.name,
-                mimeType: inferMimeTypeFromName(file.name, file.type),
-                fileSizeBytes: file.size,
-                previewUrl,
-              },
-            } as QueuedAttachment,
-          };
-        })
-      );
-
-      newlyQueued = preparedEntries.map((entry) => entry.queued);
-      if (preparedEntries.length > 0) {
-        firstFileForScan = {
-          file: preparedEntries[0].queued.file,
-          isPdf: preparedEntries[0].isPdf,
-        };
-        firstWasPdf = preparedEntries[0].isPdf;
-      }
-    } finally {
-      setPreparingFiles(false);
-    }
-
-    if (
-      firstWasPdf &&
-      !isEdit &&
-      queuedAttachments.length === 0 &&
-      !title.trim() &&
-      !dirtyFieldsRef.current.has("itemType")
-    ) {
-      setItemType("document");
-    }
-
-    setQueuedAttachments((prev) => [...prev, ...newlyQueued]);
-
-    if (!shouldAutoScanFirstFile || !firstFileForScan) {
-      setScanStatus("success");
-      setScanMessage(
-        newlyQueued.length === 1
-          ? "הקובץ צורף ויישמר עם הפריט."
-          : `${newlyQueued.length} קבצים צורפו ויישמרו עם הפריט.`
-      );
-      return;
-    }
-
-    const { file: scanFile, isPdf: scanningPdf } = firstFileForScan;
-
+  const runSmartScanForFile = async (scanFile: File, scanningPdf: boolean) => {
     // Large PDFs (> 3.8 MB) bypass Vercel's 4.5 MB limit by staging temporarily in Supabase Storage
     if (scanFile.size > DIRECT_SCAN_MAX_BYTES && !isLiveMode) {
       setScanStatus("success");
@@ -433,7 +328,6 @@ export function AddItemModal({
       return;
     }
 
-    // Auto-run Gemini Smart Scan on the first uploaded photo or PDF in Create mode
     scanAbortRef.current?.abort();
     const controller = new AbortController();
     scanAbortRef.current = controller;
@@ -515,6 +409,123 @@ export function AddItemModal({
         "אירעה שגיאת תקשורת בזמן הסריקה. הקובץ צורף — ניתן למלא ידנית."
       );
     }
+  };
+
+  const handleFilesSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const selectedFiles = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (selectedFiles.length === 0 || preparingFiles) return;
+
+    const remainingSlots = MAX_FILES_PER_SAVE - queuedAttachments.length;
+    if (remainingSlots <= 0) {
+      setScanStatus("error");
+      setScanMessage(`ניתן לצרף עד ${MAX_FILES_PER_SAVE} קבצים בפעולה אחת.`);
+      return;
+    }
+
+    const filesToProcess = selectedFiles.slice(0, remainingSlots);
+    const validationError = validateClientFiles(filesToProcess);
+    if (validationError) {
+      setScanStatus("error");
+      setScanMessage(validationError);
+      return;
+    }
+
+    // In Zero-Knowledge E2EE mode, NEVER silently upload plaintext files to Gemini AI;
+    // require explicit user opt-in via the manual AI scan button below.
+    const shouldAutoScanFirstFile =
+      !isE2eeMode && !isEdit && !title.trim() && queuedAttachments.length === 0;
+
+    setPreparingFiles(true);
+    let newlyQueued: QueuedAttachment[] = [];
+    let firstFileForScan: { file: File; isPdf: boolean } | null = null;
+    let firstWasPdf = false;
+
+    try {
+      const preparedEntries = await Promise.all(
+        filesToProcess.map(async (rawFile) => {
+          const inferredMime = inferMimeTypeFromName(rawFile.name, rawFile.type);
+          const isPdf = inferredMime === "application/pdf";
+          if (isPdf) {
+            const pdfUrl = URL.createObjectURL(rawFile);
+            blobUrlsRef.current.add(pdfUrl);
+            return {
+              isPdf: true,
+              queued: {
+                file: rawFile,
+                attachment: {
+                  id: createLocalId("att-local"),
+                  fileName: rawFile.name,
+                  mimeType: "application/pdf",
+                  fileSizeBytes: rawFile.size,
+                  previewUrl: pdfUrl,
+                },
+              } as QueuedAttachment,
+            };
+          }
+
+          const { file, previewUrl } = await prepareImageForScan(rawFile, {
+            createPreview: true,
+          });
+          if (previewUrl) blobUrlsRef.current.add(previewUrl);
+          return {
+            isPdf: false,
+            queued: {
+              file,
+              attachment: {
+                id: createLocalId("att-local"),
+                fileName: file.name,
+                mimeType: inferMimeTypeFromName(file.name, file.type),
+                fileSizeBytes: file.size,
+                previewUrl,
+              },
+            } as QueuedAttachment,
+          };
+        })
+      );
+
+      newlyQueued = preparedEntries.map((entry) => entry.queued);
+      if (preparedEntries.length > 0) {
+        firstFileForScan = {
+          file: preparedEntries[0].queued.file,
+          isPdf: preparedEntries[0].isPdf,
+        };
+        firstWasPdf = preparedEntries[0].isPdf;
+      }
+    } finally {
+      setPreparingFiles(false);
+    }
+
+    if (
+      firstWasPdf &&
+      !isEdit &&
+      queuedAttachments.length === 0 &&
+      !title.trim() &&
+      !dirtyFieldsRef.current.has("itemType")
+    ) {
+      setItemType("document");
+    }
+
+    setQueuedAttachments((prev) => [...prev, ...newlyQueued]);
+
+    if (!shouldAutoScanFirstFile || !firstFileForScan) {
+      if (isE2eeMode && !isEdit) {
+        setScanStatus("idle");
+        setScanMessage(null);
+        return;
+      }
+      setScanStatus("success");
+      setScanMessage(
+        newlyQueued.length === 1
+          ? "הקובץ צורף ויישמר עם הפריט."
+          : `${newlyQueued.length} קבצים צורפו ויישמרו עם הפריט.`
+      );
+      return;
+    }
+
+    await runSmartScanForFile(firstFileForScan.file, firstFileForScan.isPdf);
   };
 
   const handleRemoveQueued = (attId: string) => {
@@ -843,17 +854,25 @@ export function AddItemModal({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 text-sm font-semibold text-brand">
-                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    {isE2eeMode && !isEdit ? (
+                      <Lock className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    )}
                     <span>
                       {isEdit
                         ? "צרף תמונות או קבצי PDF"
-                        : "סריקה חכמה מתמונה או PDF"}
+                        : isE2eeMode
+                          ? "צרף תמונות או PDF (מוצפן מקצה לקצה)"
+                          : "סריקה חכמה מתמונה או PDF"}
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-ink-secondary">
                     {isEdit
                       ? "ניתן לצרף מספר תמונות או מסמכי PDF (עד 50MB לקובץ)"
-                      : "העלה תמונה או PDF למילוי אוטומטי עם AI (עד 50MB)"}
+                      : isE2eeMode
+                        ? "יוצפנו בדפדפן לפני השמירה — ניתן להפעיל סריקת AI ידנית לאחר הצירוף"
+                        : "העלה תמונה או PDF למילוי אוטומטי עם AI (עד 50MB)"}
                   </p>
                 </div>
               </button>
@@ -998,6 +1017,41 @@ export function AddItemModal({
                 })}
               </div>
             )}
+
+            {isE2eeMode &&
+              !isEdit &&
+              queuedAttachments.length > 0 &&
+              scanStatus === "idle" && (
+                <div
+                  id="e2ee-scan-opt-in-banner"
+                  className="flex flex-col gap-2 rounded-2xl border border-brand/20 bg-card/90 px-3 py-2.5 text-xs text-ink-secondary sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex items-start gap-2">
+                    <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" />
+                    <span className="leading-relaxed">
+                      מצב Zero-Knowledge: הקובץ לא נשלח ל-AI אוטומטית ויישמר
+                      מוצפן בלבד.
+                    </span>
+                  </div>
+                  <button
+                    id="e2ee-manual-ai-scan-button"
+                    type="button"
+                    disabled={preparingFiles || saving}
+                    onClick={() => {
+                      const first = queuedAttachments[0];
+                      if (!first) return;
+                      void runSmartScanForFile(
+                        first.file,
+                        first.attachment.mimeType === "application/pdf"
+                      );
+                    }}
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-3 py-1.5 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    <span>סרוק עם AI (חד-פעמי)</span>
+                  </button>
+                </div>
+              )}
 
             {scanStatus === "scanning" && (
               <div className="flex items-center gap-2 rounded-2xl bg-card/90 px-3 py-2 text-xs font-medium text-brand">
@@ -1157,6 +1211,7 @@ export function AddItemModal({
                         required
                         value={amount}
                         onChange={(e) => {
+                          dirtyFieldsRef.current.add("amount");
                           setAmount(e.target.value);
                           if (saveError) setSaveError(null);
                         }}
@@ -1168,9 +1223,10 @@ export function AddItemModal({
                           id="input-currency"
                           aria-label="מטבע"
                           value={currency}
-                          onChange={(e) =>
-                            setCurrency(e.target.value as CurrencyCode)
-                          }
+                          onChange={(e) => {
+                            dirtyFieldsRef.current.add("currency");
+                            setCurrency(e.target.value as CurrencyCode);
+                          }}
                           className={`${FIELD_CLASS} pl-7 pr-2.5 text-center font-medium`}
                         >
                           <option value="ILS">₪ ILS</option>
@@ -1217,7 +1273,10 @@ export function AddItemModal({
                         id="input-expiry"
                         type="date"
                         value={expiresAt}
-                        onChange={(e) => setExpiresAt(e.target.value)}
+                        onChange={(e) => {
+                          dirtyFieldsRef.current.add("expiresAt");
+                          setExpiresAt(e.target.value);
+                        }}
                         className={FIELD_CLASS}
                       />
                     </div>
@@ -1236,7 +1295,10 @@ export function AddItemModal({
                       id="input-expiry"
                       type="date"
                       value={expiresAt}
-                      onChange={(e) => setExpiresAt(e.target.value)}
+                      onChange={(e) => {
+                        dirtyFieldsRef.current.add("expiresAt");
+                        setExpiresAt(e.target.value);
+                      }}
                       className={FIELD_CLASS}
                     />
                   </div>
@@ -1255,7 +1317,10 @@ export function AddItemModal({
                       type="text"
                       dir="ltr"
                       value={cardCode}
-                      onChange={(e) => setCardCode(e.target.value)}
+                      onChange={(e) => {
+                        dirtyFieldsRef.current.add("cardCode");
+                        setCardCode(e.target.value);
+                      }}
                       placeholder="XXXX-XXXX-XXXX"
                       className={MONO_FIELD_CLASS}
                     />
@@ -1273,7 +1338,10 @@ export function AddItemModal({
                         type="text"
                         dir="ltr"
                         value={pinCode}
-                        onChange={(e) => setPinCode(e.target.value)}
+                        onChange={(e) => {
+                          dirtyFieldsRef.current.add("pinCode");
+                          setPinCode(e.target.value);
+                        }}
                         placeholder="1234"
                         className={MONO_FIELD_CLASS}
                       />
@@ -1290,7 +1358,10 @@ export function AddItemModal({
                         id="input-branch"
                         type="text"
                         value={branch}
-                        onChange={(e) => setBranch(e.target.value)}
+                        onChange={(e) => {
+                          dirtyFieldsRef.current.add("branch");
+                          setBranch(e.target.value);
+                        }}
                         placeholder="עזריאלי ת״א"
                         className={FIELD_CLASS}
                       />
@@ -1311,7 +1382,10 @@ export function AddItemModal({
                       type="url"
                       dir="ltr"
                       value={redeemUrl}
-                      onChange={(e) => setRedeemUrl(e.target.value)}
+                      onChange={(e) => {
+                        dirtyFieldsRef.current.add("redeemUrl");
+                        setRedeemUrl(e.target.value);
+                      }}
                       placeholder="https://buyme.co.il"
                       className={MONO_FIELD_CLASS}
                     />
@@ -1329,7 +1403,10 @@ export function AddItemModal({
                       type="text"
                       dir="ltr"
                       value={receiptNumber}
-                      onChange={(e) => setReceiptNumber(e.target.value)}
+                      onChange={(e) => {
+                        dirtyFieldsRef.current.add("receiptNumber");
+                        setReceiptNumber(e.target.value);
+                      }}
                       placeholder="IL-AZR-904821"
                       className={MONO_FIELD_CLASS}
                     />
@@ -1361,6 +1438,7 @@ export function AddItemModal({
                           maxLength={MAX_CATEGORY_LENGTH}
                           value={customCategoryInput}
                           onChange={(e) => {
+                            dirtyFieldsRef.current.add("documentCategory");
                             setCustomCategoryInput(e.target.value);
                             if (saveError) setSaveError(null);
                           }}
@@ -1387,6 +1465,7 @@ export function AddItemModal({
                           id="input-doc-category"
                           value={documentCategory}
                           onChange={(e) => {
+                            dirtyFieldsRef.current.add("documentCategory");
                             if (e.target.value === CUSTOM_CATEGORY_SENTINEL) {
                               setIsCustomCategoryMode(true);
                               setCustomCategoryInput("");
@@ -1420,7 +1499,10 @@ export function AddItemModal({
                       id="input-doc-expiry"
                       type="date"
                       value={expiresAt}
-                      onChange={(e) => setExpiresAt(e.target.value)}
+                      onChange={(e) => {
+                        dirtyFieldsRef.current.add("expiresAt");
+                        setExpiresAt(e.target.value);
+                      }}
                       className={FIELD_CLASS}
                     />
                   </div>
@@ -1438,7 +1520,10 @@ export function AddItemModal({
                       id="input-doc-owner"
                       type="text"
                       value={ownerName}
-                      onChange={(e) => setOwnerName(e.target.value)}
+                      onChange={(e) => {
+                        dirtyFieldsRef.current.add("ownerName");
+                        setOwnerName(e.target.value);
+                      }}
                       placeholder="משפחתי / שם"
                       className={FIELD_CLASS}
                     />
@@ -1455,7 +1540,10 @@ export function AddItemModal({
                       type="text"
                       dir="ltr"
                       value={referenceNumber}
-                      onChange={(e) => setReferenceNumber(e.target.value)}
+                      onChange={(e) => {
+                        dirtyFieldsRef.current.add("referenceNumber");
+                        setReferenceNumber(e.target.value);
+                      }}
                       placeholder="POL-12345"
                       className={MONO_FIELD_CLASS}
                     />

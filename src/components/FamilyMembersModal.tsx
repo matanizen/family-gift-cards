@@ -358,7 +358,7 @@ export function FamilyMembersModal({
                   onChange={(e) =>
                     setInviteRole(e.target.value as "member" | "admin")
                   }
-                  className={`${INPUT_CLASS} h-10 pl-8 text-xs`}
+                  className={`${INPUT_CLASS} h-10 pl-8 text-base sm:text-xs`}
                 >
                   <option value="member">חבר משפחה</option>
                   <option value="admin">מנהל משפחה</option>
@@ -456,7 +456,7 @@ export function FamilyMembersModal({
                           value={embedPassphrase}
                           onChange={(e) => setEmbedPassphrase(e.target.value)}
                           placeholder="סיסמת הכספת..."
-                          className={`${INPUT_CLASS} h-9 text-xs`}
+                          className={`${INPUT_CLASS} h-9 text-base sm:text-xs`}
                         />
                         <button
                           type="submit"

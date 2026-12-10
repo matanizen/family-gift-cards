@@ -14,10 +14,12 @@ function InvalidInviteCard({
   title,
   description,
   icon: Icon,
+  isSignedIn = true,
 }: {
   title: string;
   description: string;
   icon: typeof AlertTriangle;
+  isSignedIn?: boolean;
 }) {
   return (
     <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
@@ -33,16 +35,18 @@ function InvalidInviteCard({
         </p>
         <div className="mt-6 flex flex-col gap-2.5">
           <Link
-            href="/onboarding"
+            href={isSignedIn ? "/onboarding" : "/login?next=/onboarding"}
             className="liquid-brand-btn flex h-11 w-full items-center justify-center rounded-full text-sm font-semibold"
           >
-            פתח כספת חדשה או הדבק קישור אחר
+            {isSignedIn
+              ? "פתח כספת חדשה או הדבק קישור אחר"
+              : "התחבר ופתח כספת משלך"}
           </Link>
           <Link
             href="/"
             className="flex h-10 w-full items-center justify-center rounded-full text-xs font-semibold text-ink-secondary hover:bg-subtle hover:text-ink"
           >
-            חזרה לדף הבית
+            {isSignedIn ? "חזרה לדף הבית" : "דף ההתחברות"}
           </Link>
         </div>
       </section>
@@ -67,7 +71,14 @@ async function JoinInviteLoader({
     );
   }
 
-  const preview = await previewHouseholdInvite(token);
+  // Check session + invite preview concurrently so invalid-invite CTAs know auth state
+  const supabase = await createSupabaseServerClient();
+  const [preview, userRes] = await Promise.all([
+    previewHouseholdInvite(token),
+    supabase.auth.getUser(),
+  ]);
+  const user = userRes.data.user;
+  const isSignedIn = Boolean(user?.email);
 
   if (preview.status === "expired") {
     return (
@@ -75,6 +86,7 @@ async function JoinInviteLoader({
         title="תוקף קישור ההזמנה פג"
         description="קישור ההזמנה הזה כבר אינו בתוקף. בקש ממנהל המשפחה ליצור קישור חדש מתוך 'ניהול משפחה' ולשלוח שוב בוואטסאפ."
         icon={Clock}
+        isSignedIn={isSignedIn}
       />
     );
   }
@@ -85,6 +97,7 @@ async function JoinInviteLoader({
         title="קישור ההזמנה כבר נוצל במלואו"
         description="קישור זה הגיע למספר המרבי של מצטרפים. בקש ממנהל המשפחה לשלוח קישור הזמנה חדש."
         icon={AlertTriangle}
+        isSignedIn={isSignedIn}
       />
     );
   }
@@ -95,6 +108,7 @@ async function JoinInviteLoader({
         title="שירות ההזמנות טרם הוגדר בשרת"
         description="יש להגדיר את המשתנה SUPABASE_SERVICE_ROLE_KEY בשרת כדי להפעיל הצטרפות באמצעות קישור הזמנה."
         icon={ShieldAlert}
+        isSignedIn={isSignedIn}
       />
     );
   }
@@ -103,17 +117,12 @@ async function JoinInviteLoader({
     return (
       <InvalidInviteCard
         title="קישור ההזמנה לא נמצא"
-        description="ייתכן שהקישור בוטל על ידי מנהל המשפחה או שנעתיק חלקית. בדוק שהקישור מלא ובקש קישור חדש במידת הצורך."
+        description="ייתכן שהקישור בוטל על ידי מנהל המשפחה או שהועתק חלקית. בדוק שהקישור מלא ובקש קישור חדש במידת הצורך."
         icon={ShieldAlert}
+        isSignedIn={isSignedIn}
       />
     );
   }
-
-  // Check if visitor is already signed in with Google
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
 
   const userEmail = user?.email?.trim().toLowerCase() ?? null;
   const fullNameFromGoogle =

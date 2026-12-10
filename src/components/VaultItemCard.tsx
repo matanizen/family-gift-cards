@@ -2,6 +2,7 @@
 
 import { memo } from "react";
 import {
+  AlertTriangle,
   Check,
   Clock,
   Copy,
@@ -45,6 +46,7 @@ export const VaultItemCard = memo(function VaultItemCard({
   const typeConfig = VAULT_TYPE_REGISTRY[item.itemType];
   const daysLeft = getDaysUntilExpiry(item.expiresAt, todayIso);
   const isUsedOrArchived = item.status === "used" || item.status === "archived";
+  const isUndecryptableE2ee = Boolean(item.isE2ee && item.e2eePayload);
 
   const isExpiringSoon =
     !isUsedOrArchived && daysLeft !== null && daysLeft >= 0 && daysLeft <= 30;
@@ -117,7 +119,12 @@ export const VaultItemCard = memo(function VaultItemCard({
           </div>
 
           {/* Right/End Summary Metric */}
-          {balanceItem ? (
+          {isUndecryptableE2ee ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-danger-soft px-2.5 py-0.5 text-[11px] font-semibold text-danger">
+              <AlertTriangle className="h-3 w-3" />
+              שגיאת פענוח
+            </span>
+          ) : balanceItem ? (
             <div className="shrink-0 text-left">
               <div
                 className={`text-[18px] font-bold leading-tight tracking-tight tabular-nums ${
@@ -148,7 +155,8 @@ export const VaultItemCard = memo(function VaultItemCard({
         </div>
 
         {/* Hairline Remaining Balance Progress Bar for partially used vouchers */}
-        {balanceItem &&
+        {!isUndecryptableE2ee &&
+          balanceItem &&
           !isUsedOrArchived &&
           item.metadata.remainingBalance < item.metadata.originalAmount && (
             <div className="mt-2.5">
@@ -164,7 +172,11 @@ export const VaultItemCard = memo(function VaultItemCard({
         {/* Calm Meta Row: Status/Expiry + Inline Attachments + Document Reference */}
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11.5px]">
           <div className="flex flex-wrap items-center gap-2">
-            {isUsedOrArchived ? (
+            {isUndecryptableE2ee ? (
+              <span className="text-[11px] text-danger">
+                לא ניתן לפענח פריט זה עם המפתח הנוכחי
+              </span>
+            ) : isUsedOrArchived ? (
               <span className="inline-flex items-center rounded-full bg-subtle/90 px-2 py-0.5 text-[11px] font-medium text-ink-muted">
                 נוצל
               </span>
