@@ -41,32 +41,27 @@ import {
 } from "@/app/actions/vault";
 import {
   createE2eeVaultItemAction,
-  unsealE2eeVaultItemAction,
   updateE2eeVaultItemAction,
 } from "@/app/actions/e2ee";
 import type { SaveVaultItemPayload } from "@/components/AddItemModal";
 import { MobileHeaderMenu } from "@/components/MobileHeaderMenu";
 import { SignOutButton } from "@/components/SignOutButton";
 import { VaultItemCard } from "@/components/VaultItemCard";
+import { useE2eeSession } from "@/hooks/useE2eeSession";
+import { useOfflineVault } from "@/hooks/useOfflineVault";
+import {
+  useVaultFilters,
+  type VaultNavTab,
+  type VaultVoucherFilter,
+} from "@/hooks/useVaultFilters";
+import { useVaultRealtime } from "@/hooks/useVaultRealtime";
 import type {
   FamilyMember,
   HouseholdE2eeMetadata,
   HouseholdSummary,
 } from "@/lib/auth";
-import {
-  decryptSealedVaultItemPayload,
-  decryptVaultItemPayload,
-  encryptVaultItemPayload,
-  unlockVaultFromFragmentKey,
-  unwrapHouseholdRsaPrivateKey,
-  verifyVaultKey,
-} from "@/lib/crypto/e2ee-client";
-import {
-  clearHouseholdVaultKey,
-  consumePendingInviteVaultKey,
-  loadHouseholdVaultKey,
-  saveHouseholdVaultKey,
-} from "@/lib/crypto/e2ee-keystore";
+import { encryptVaultItemPayload } from "@/lib/crypto/e2ee-client";
+import { clearHouseholdVaultKey } from "@/lib/crypto/e2ee-keystore";
 import {
   uploadFilesDirectToSupabase,
   validateClientFiles,
@@ -74,30 +69,17 @@ import {
 import {
   clearOfflineVaultCache,
   formatSyncClockTime,
-  loadOfflineVaultSnapshot,
-  saveOfflineVaultSnapshot,
   useOnlineStatus,
 } from "@/lib/offline-cache";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { VAULT_SORT_OPTIONS, type VaultSortOption } from "@/lib/vault-sort";
 import {
-  VAULT_SORT_OPTIONS,
-  sortVaultItems,
-  type VaultSortOption,
-} from "@/lib/vault-sort";
-import {
-  DOCUMENT_CATEGORIES,
   appendBalanceHistory,
   formatMoney,
-  getDaysUntilExpiry,
   getLocalTodayIso,
   inferMimeTypeFromName,
   isBalanceItem,
   type BalanceVaultItem,
-  type CurrencyCode,
   type DocumentCategory,
-  type DocumentMetadata,
-  type GiftCardMetadata,
-  type StoreCreditMetadata,
   type VaultAttachment,
   type VaultItem,
   type VaultItemType,
@@ -217,8 +199,8 @@ function revokeDemoBlobUrls(attachments: VaultAttachment[]) {
   }
 }
 
-type NavTab = "home" | "vouchers" | "documents";
-type VoucherFilter = "all" | "gift_card" | "store_credit" | "used";
+type NavTab = VaultNavTab;
+type VoucherFilter = VaultVoucherFilter;
 
 interface VaultWorkspaceProps {
   initialItems: VaultItem[];
@@ -261,54 +243,34 @@ export function VaultWorkspace({
       ? `live:${currentMember.householdId}:${currentMember.email}`
       : "demo";
 
-  const isE2eeMode = Boolean(
-    isLiveMode && currentMember?.encryptionMode === "e2ee" && e2eeMetadata
-  );
-  const currentHouseholdIdForE2ee = currentMember?.householdId;
-  const [e2eeKeyEntry, setE2eeKeyEntry] = useState<{
-    householdId: string;
-    key: CryptoKey;
-  } | null>(null);
-  const [e2eeRsaEntry, setE2eeRsaEntry] = useState<{
-    householdId: string;
-    key: CryptoKey;
-  } | null>(null);
-  const [e2eeCheckedHouseholdId, setE2eeCheckedHouseholdId] = useState<
-    string | null
-  >(null);
   const [isE2eeUpgradeOpen, setIsE2eeUpgradeOpen] = useState(false);
-
-  const e2eeVaultKey =
-    isE2eeMode &&
-    currentHouseholdIdForE2ee &&
-    e2eeKeyEntry?.householdId === currentHouseholdIdForE2ee
-      ? e2eeKeyEntry.key
-      : null;
-  const e2eeRsaPrivateKey =
-    isE2eeMode &&
-    currentHouseholdIdForE2ee &&
-    e2eeRsaEntry?.householdId === currentHouseholdIdForE2ee
-      ? e2eeRsaEntry.key
-      : null;
-  const e2eeCheckingKeystore =
-    isE2eeMode &&
-    Boolean(currentHouseholdIdForE2ee) &&
-    !e2eeVaultKey &&
-    e2eeCheckedHouseholdId !== currentHouseholdIdForE2ee;
-
   const [items, setItems] = useState<VaultItem[]>(initialItems);
   const [prevInitialItems, setPrevInitialItems] =
     useState<VaultItem[]>(initialItems);
   const offlineHydratedRef = useRef(false);
-  const e2eeRsaKeyRef = useRef<{ householdId: string; key: CryptoKey } | null>(
-    null
-  );
-  const unsealingIdsRef = useRef<Set<string>>(new Set());
   const lastLocalMutationAtRef = useRef<number>(0);
 
   const markLocalMutation = useCallback(() => {
     lastLocalMutationAtRef.current = new Date().getTime();
   }, []);
+
+  const {
+    isE2eeMode,
+    e2eeVaultKey,
+    e2eeRsaPrivateKey,
+    e2eeCheckingKeystore,
+    unlockWithKey,
+    lockCurrentDevice,
+  } = useE2eeSession({
+    isLiveMode,
+    isOffline,
+    currentMember,
+    e2eeMetadata,
+    initialItems,
+    offlineHydratedRef,
+    markLocalMutation,
+    setItems,
+  });
 
   if (prevInitialItems !== initialItems) {
     setPrevInitialItems(initialItems);
@@ -319,230 +281,6 @@ export function VaultWorkspace({
 
   const [familyMembers, setFamilyMembers] =
     useState<FamilyMember[]>(initialFamilyMembers);
-  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
-  const [offlineReady, setOfflineReady] = useState(false);
-
-  // Auto-unlock E2EE vault from pending `#vk=` invite fragment or IndexedDB keystore
-  useEffect(() => {
-    if (!isE2eeMode || !currentHouseholdIdForE2ee || !e2eeMetadata) {
-      return;
-    }
-
-    let cancelled = false;
-    const targetHouseholdId = currentHouseholdIdForE2ee;
-    const userScope = currentMember?.email;
-
-    const attemptAutoUnlock = async () => {
-      try {
-        // 1. Check `#vk=` fragment stashed from a WhatsApp E2EE spouse invite
-        const pendingKeyB64 = consumePendingInviteVaultKey(targetHouseholdId);
-        if (pendingKeyB64) {
-          const imported = await unlockVaultFromFragmentKey({
-            householdId: targetHouseholdId,
-            rawKeyB64Url: pendingKeyB64,
-            keyVerifier: e2eeMetadata.keyVerifier,
-          });
-          await saveHouseholdVaultKey(targetHouseholdId, imported, userScope);
-          if (!cancelled) {
-            setE2eeKeyEntry({ householdId: targetHouseholdId, key: imported });
-            setE2eeCheckedHouseholdId(targetHouseholdId);
-          }
-          return;
-        }
-
-        // 2. Check non-extractable CryptoKey persisted in IndexedDB on this device
-        const storedKey = await loadHouseholdVaultKey(
-          targetHouseholdId,
-          userScope
-        );
-        if (storedKey) {
-          const valid = await verifyVaultKey(
-            storedKey,
-            e2eeMetadata.keyVerifier,
-            targetHouseholdId
-          );
-          if (valid && !cancelled) {
-            setE2eeKeyEntry({ householdId: targetHouseholdId, key: storedKey });
-            setE2eeCheckedHouseholdId(targetHouseholdId);
-            return;
-          }
-        }
-      } catch {
-        // Fall through to VaultLockScreen
-      }
-
-      if (!cancelled) {
-        setE2eeCheckedHouseholdId(targetHouseholdId);
-      }
-    };
-
-    void attemptAutoUnlock();
-    return () => {
-      cancelled = true;
-    };
-  }, [isE2eeMode, currentHouseholdIdForE2ee, currentMember?.email, e2eeMetadata]);
-
-  // Transparently decrypt all E2EE items in-browser (and auto-unseal any `/api/intake` RSA-sealed items)
-  useEffect(() => {
-    if (
-      !isE2eeMode ||
-      !e2eeVaultKey ||
-      !currentHouseholdIdForE2ee ||
-      !e2eeMetadata
-    ) {
-      return;
-    }
-
-    // Never overwrite a newer IndexedDB offline snapshot with stale cached HTML items
-    if (isOffline && offlineHydratedRef.current) {
-      return;
-    }
-
-    let cancelled = false;
-
-    const decryptAll = async () => {
-      let rsaPrivKey: CryptoKey | null =
-        e2eeRsaKeyRef.current?.householdId === currentHouseholdIdForE2ee
-          ? e2eeRsaKeyRef.current.key
-          : null;
-      const needsRsa =
-        Boolean(e2eeMetadata.wrappedPrivateKey) &&
-        initialItems.some(
-          (it) =>
-            Boolean(it.e2eeSealedKey) ||
-            it.attachments.some((att) => Boolean(att.encSealedKey))
-        );
-
-      if (needsRsa && !rsaPrivKey && e2eeMetadata.wrappedPrivateKey) {
-        try {
-          rsaPrivKey = await unwrapHouseholdRsaPrivateKey({
-            wrappedPrivateKey: e2eeMetadata.wrappedPrivateKey,
-            vaultKey: e2eeVaultKey,
-            householdId: currentHouseholdIdForE2ee,
-          });
-          if (!cancelled) {
-            e2eeRsaKeyRef.current = {
-              householdId: currentHouseholdIdForE2ee,
-              key: rsaPrivKey,
-            };
-            setE2eeRsaEntry({
-              householdId: currentHouseholdIdForE2ee,
-              key: rsaPrivKey,
-            });
-          }
-        } catch (err) {
-          console.error("[E2EE] Failed unwrapping RSA private key:", err);
-        }
-      }
-
-      const decryptedList = await Promise.all(
-        initialItems.map(async (item): Promise<VaultItem> => {
-          if (!item.isE2ee || !item.e2eePayload) {
-            return item;
-          }
-
-          try {
-            const payload =
-              item.e2eeSealedKey && rsaPrivKey
-                ? await decryptSealedVaultItemPayload({
-                    e2eePayload: item.e2eePayload,
-                    e2eeSealedKey: item.e2eeSealedKey,
-                    rsaPrivateKey: rsaPrivKey,
-                    householdId: currentHouseholdIdForE2ee,
-                  })
-                : await decryptVaultItemPayload(
-                    item.e2eePayload,
-                    e2eeVaultKey,
-                    currentHouseholdIdForE2ee
-                  );
-
-            // Re-encrypt sealed `/api/intake` item under shared HVK in background (at most once in flight)
-            if (item.e2eeSealedKey && !unsealingIdsRef.current.has(item.id)) {
-              unsealingIdsRef.current.add(item.id);
-              markLocalMutation();
-              void encryptVaultItemPayload(
-                {
-                  title: payload.title,
-                  merchantOrIssuer: payload.merchantOrIssuer,
-                  notes: payload.notes,
-                  tags: payload.tags,
-                  metadata: payload.metadata,
-                },
-                e2eeVaultKey,
-                currentHouseholdIdForE2ee
-              )
-                .then((reencrypted) =>
-                  unsealE2eeVaultItemAction({
-                    expectedHouseholdId: currentHouseholdIdForE2ee,
-                    id: item.id,
-                    e2eePayload: reencrypted,
-                  })
-                )
-                .catch(() => {})
-                .finally(() => {
-                  unsealingIdsRef.current.delete(item.id);
-                });
-            }
-
-            const decryptedBase = {
-              id: item.id,
-              title: payload.title,
-              merchantOrIssuer: payload.merchantOrIssuer,
-              status: item.status,
-              expiresAt: item.expiresAt,
-              tags: payload.tags ?? [],
-              notes: payload.notes,
-              attachments: item.attachments,
-              createdByName: item.createdByName,
-              createdAt: item.createdAt,
-              updatedAt: item.updatedAt,
-              isE2ee: true,
-            };
-
-            if (item.itemType === "gift_card") {
-              return {
-                ...decryptedBase,
-                itemType: "gift_card",
-                metadata: payload.metadata as GiftCardMetadata,
-              };
-            }
-            if (item.itemType === "store_credit") {
-              return {
-                ...decryptedBase,
-                itemType: "store_credit",
-                metadata: payload.metadata as StoreCreditMetadata,
-              };
-            }
-            return {
-              ...decryptedBase,
-              itemType: "document",
-              metadata: payload.metadata as DocumentMetadata,
-            };
-          } catch (err) {
-            console.error(`[E2EE] Failed decrypting item ${item.id}:`, err);
-            return item;
-          }
-        })
-      );
-
-      if (!cancelled && !(isOffline && offlineHydratedRef.current)) {
-        setItems(decryptedList);
-      }
-    };
-
-    void decryptAll();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    isE2eeMode,
-    e2eeVaultKey,
-    currentHouseholdIdForE2ee,
-    e2eeMetadata,
-    initialItems,
-    isOffline,
-    markLocalMutation,
-  ]);
 
   const prevInitialMembersRef = useRef(initialFamilyMembers);
   useEffect(() => {
@@ -552,174 +290,24 @@ export function VaultWorkspace({
     }
   }, [initialFamilyMembers]);
 
-  // Register Service Worker for every user (enables Offline Checkout Mode even
-  // without Web Push) and warm checkout-critical chunks during idle time.
-  useEffect(() => {
-    if (!isOnline || typeof window === "undefined") return;
-    let cancelled = false;
-
-    const collectStaticAssets = (): string[] => {
-      const urls = new Set<string>();
-      document
-        .querySelectorAll<HTMLScriptElement | HTMLLinkElement>(
-          'script[src], link[rel="stylesheet"][href]'
-        )
-        .forEach((el) => {
-          const raw =
-            el instanceof HTMLScriptElement ? el.src : el.href;
-          if (raw && raw.includes("/_next/static/")) {
-            urls.add(raw);
-          }
-        });
-      return Array.from(urls);
-    };
-
-    const postWarmShell = (worker: ServiceWorker | null, assetUrls: string[]) =>
-      new Promise<void>((resolve) => {
-        if (!worker) {
-          resolve();
-          return;
-        }
-        const channel = new MessageChannel();
-        const timeout = window.setTimeout(resolve, 4000);
-        channel.port1.onmessage = () => {
-          window.clearTimeout(timeout);
-          resolve();
-        };
-        worker.postMessage(
-          { type: "WARM_APP_SHELL", assetUrls, forceRefreshShell: true },
-          [channel.port2]
-        );
-      });
-
-    const warmServiceWorker = async () => {
-      if (!("serviceWorker" in navigator)) return;
-      try {
-        await navigator.serviceWorker.register("/sw.js", {
-          scope: "/",
-          updateViaCache: "none",
-        });
-        const reg = await navigator.serviceWorker.ready;
-        if (cancelled) return;
-
-        // Wait briefly for clients.claim() so subsequent dynamic chunk imports
-        // flow directly through the SW fetch handler and land in STATIC_CACHE.
-        if (!navigator.serviceWorker.controller) {
-          await new Promise<void>((resolve) => {
-            const onChange = () => {
-              navigator.serviceWorker.removeEventListener(
-                "controllerchange",
-                onChange
-              );
-              resolve();
-            };
-            navigator.serviceWorker.addEventListener(
-              "controllerchange",
-              onChange
-            );
-            window.setTimeout(() => {
-              navigator.serviceWorker.removeEventListener(
-                "controllerchange",
-                onChange
-              );
-              resolve();
-            }, 2000);
-          });
-        }
-        if (cancelled) return;
-
-        // Preload offline-capable chunks using the exact next/dynamic loaders
-        // so Cashier Barcode/QR, Detail Sheet, Settings/Backup, and Reminders
-        // work offline even if never opened while online.
-        await Promise.allSettled([
-          loadCashierCodeModal(),
-          loadItemDetailSheet(),
-          loadVaultSettingsModal(),
-          loadExpiryRemindersModal(),
-        ]);
-        if (cancelled) return;
-
-        await postWarmShell(reg.active, collectStaticAssets());
-        if (!cancelled) {
-          setOfflineReady(true);
-        }
-      } catch {
-        // Best-effort offline preparation
-      }
-    };
-
-    const timer = window.setTimeout(() => {
-      void warmServiceWorker();
-    }, 150);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [isOnline]);
-
-  // Persist sanitized vault items to IndexedDB whenever genuinely online so
-  // offline reloads always recover the latest codes, PINs, and balances.
-  // In Zero-Knowledge E2EE mode, snapshots are AES-256-GCM encrypted with `e2eeVaultKey`.
-  useEffect(() => {
-    if (!isOnline || (typeof navigator !== "undefined" && !navigator.onLine)) {
-      return;
-    }
-    if (
-      isE2eeMode &&
-      (!e2eeVaultKey || items.some((it) => Boolean(it.e2eePayload)))
-    ) {
-      return;
-    }
-    let cancelled = false;
-    void saveOfflineVaultSnapshot(ownerKey, items, {
-      isE2eeMode,
-      e2eeVaultKey,
-    }).then((savedAt) => {
-      if (!cancelled && savedAt) {
-        setLastSyncedAt(savedAt);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [isOnline, isE2eeMode, e2eeVaultKey, ownerKey, items]);
-
-  // When offline (e.g. cold-opening cached PWA shell in a zero-signal mall),
-  // hydrate items from the latest IndexedDB snapshot instead of stale HTML.
-  const wasOfflineRef = useRef(false);
-  useEffect(() => {
-    const actuallyOffline =
-      isOffline || (typeof navigator !== "undefined" && !navigator.onLine);
-    if (actuallyOffline) {
-      wasOfflineRef.current = true;
-      if (isE2eeMode && !e2eeVaultKey) {
-        return;
-      }
-      let cancelled = false;
-      void loadOfflineVaultSnapshot(ownerKey, {
-        isE2eeMode,
-        e2eeVaultKey,
-      }).then((snapshot) => {
-        if (!cancelled && snapshot) {
-          offlineHydratedRef.current = true;
-          setItems(snapshot.items);
-          setLastSyncedAt(snapshot.savedAt);
-        }
-      });
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    offlineHydratedRef.current = false;
-    if (wasOfflineRef.current) {
-      wasOfflineRef.current = false;
-      if (isLiveMode) {
-        router.refresh();
-      }
-    }
-  }, [isOffline, isLiveMode, isE2eeMode, e2eeVaultKey, ownerKey, router]);
+  const { lastSyncedAt, offlineReady } = useOfflineVault({
+    isOnline,
+    isOffline,
+    isLiveMode,
+    isE2eeMode,
+    e2eeVaultKey,
+    ownerKey,
+    items,
+    offlineHydratedRef,
+    preloadChunks: () => [
+      loadCashierCodeModal(),
+      loadItemDetailSheet(),
+      loadVaultSettingsModal(),
+      loadExpiryRemindersModal(),
+    ],
+    onReconnectRefresh: () => router.refresh(),
+    setItems,
+  });
 
   // React 19 + Next.js 16 pattern: return null during static prerender, then
   // seamlessly read the user's real local calendar date on the client.
@@ -740,7 +328,6 @@ export function VaultWorkspace({
   >("הכל");
   const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<VaultSortOption>("newest");
-  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [cashierItemId, setCashierItemId] = useState<string | null>(null);
@@ -755,12 +342,7 @@ export function VaultWorkspace({
 
   const toastTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
-  const refreshTimerRef = useRef<number | null>(null);
-  const lastHiddenAtRef = useRef<number>(0);
   const isFormOpenRef = useRef<boolean>(false);
-  const realtimeStatusRef = useRef<string>("INIT");
-  const realtimeRetryAttemptRef = useRef<number>(0);
-  const [realtimeReconnectTick, setRealtimeReconnectTick] = useState(0);
 
   useEffect(() => {
     isFormOpenRef.current = isAddOpen || Boolean(editingItem);
@@ -777,188 +359,17 @@ export function VaultWorkspace({
     }, 2600);
   }, []);
 
-  // Auto-sync when iPhone PWA resumes from background (>=5s away or dropped Realtime socket)
-  // or returns from iOS Safari bfcache (`pageshow`).
-  useEffect(() => {
-    if (!isLiveMode || !isOnline || typeof document === "undefined") return;
-
-    const handleResume = (forceRefresh = false) => {
-      if (isFormOpenRef.current) return;
-      const hiddenMs =
-        lastHiddenAtRef.current > 0
-          ? new Date().getTime() - lastHiddenAtRef.current
-          : 0;
-      const socketDisconnected = realtimeStatusRef.current !== "SUBSCRIBED";
-
-      if (forceRefresh || hiddenMs >= 5_000 || socketDisconnected) {
-        lastHiddenAtRef.current = 0;
-        router.refresh();
-      }
-      if (socketDisconnected) {
-        realtimeRetryAttemptRef.current = 0;
-        setRealtimeReconnectTick((t) => t + 1);
-      }
-    };
-
-    const handleVisibility = () => {
-      if (document.visibilityState === "hidden") {
-        lastHiddenAtRef.current = new Date().getTime();
-        return;
-      }
-      if (document.visibilityState === "visible") {
-        handleResume(false);
-      }
-    };
-
-    const handlePageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) {
-        handleResume(true);
-      }
-    };
-
-    document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("pageshow", handlePageShow);
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibility);
-      window.removeEventListener("pageshow", handlePageShow);
-    };
-  }, [isLiveMode, isOnline, router]);
-
-  // Lightweight Supabase Realtime sync with bounded exponential backoff reconnect
-  // so edits/spends/deletes on a partner's phone stay live even after iOS suspension.
   const activeHouseholdId = currentMember?.householdId;
-  useEffect(() => {
-    if (!isLiveMode || !isOnline || !activeHouseholdId) {
-      realtimeStatusRef.current = "OFFLINE";
-      return;
-    }
-
-    let cancelled = false;
-    let debounceTimer: number | null = null;
-    let reconnectTimer: number | null = null;
-    let supabase: ReturnType<typeof createSupabaseBrowserClient> | null = null;
-    try {
-      supabase = createSupabaseBrowserClient();
-    } catch {
-      return;
-    }
-
-    realtimeStatusRef.current = "CONNECTING";
-
-    const scheduleRemoteRefresh = () => {
-      if (new Date().getTime() - lastLocalMutationAtRef.current < 2500) {
-        return;
-      }
-      if (isFormOpenRef.current) return;
-      if (debounceTimer !== null) {
-        window.clearTimeout(debounceTimer);
-      }
-      debounceTimer = window.setTimeout(() => {
-        debounceTimer = null;
-        if (isFormOpenRef.current) return;
-        router.refresh();
-        showToast("הכספת עודכנה ממכשיר אחר");
-      }, 600);
-    };
-
-    const scheduleReconnect = () => {
-      if (cancelled || reconnectTimer !== null) return;
-      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
-        return;
-      }
-      if (realtimeRetryAttemptRef.current >= 5) return;
-      const attempt = realtimeRetryAttemptRef.current;
-      realtimeRetryAttemptRef.current += 1;
-      const delayMs = Math.min(30_000, 2_000 * Math.pow(2, attempt));
-      reconnectTimer = window.setTimeout(() => {
-        reconnectTimer = null;
-        if (!cancelled) {
-          setRealtimeReconnectTick((t) => t + 1);
-        }
-      }, delayMs);
-    };
-
-    const householdFilter = `household_id=eq.${activeHouseholdId}`;
-    const channel = supabase
-      .channel(`family-vault-live-${activeHouseholdId}-${realtimeReconnectTick}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "vault_items",
-          filter: householdFilter,
-        },
-        scheduleRemoteRefresh
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "item_attachments",
-          filter: householdFilter,
-        },
-        scheduleRemoteRefresh
-      )
-      .subscribe((status) => {
-        if (cancelled) return;
-        realtimeStatusRef.current = status;
-        if (status === "SUBSCRIBED") {
-          realtimeRetryAttemptRef.current = 0;
-        } else if (
-          status === "CHANNEL_ERROR" ||
-          status === "TIMED_OUT" ||
-          status === "CLOSED"
-        ) {
-          scheduleReconnect();
-        }
-      });
-
-    return () => {
-      cancelled = true;
-      if (debounceTimer !== null) {
-        window.clearTimeout(debounceTimer);
-      }
-      if (reconnectTimer !== null) {
-        window.clearTimeout(reconnectTimer);
-      }
-      void supabase?.removeChannel(channel);
-    };
-  }, [
-    activeHouseholdId,
+  const { isRefreshing, handleManualRefresh } = useVaultRealtime({
     isLiveMode,
     isOnline,
-    realtimeReconnectTick,
-    router,
+    isOffline,
+    activeHouseholdId,
+    isFormOpenRef,
+    lastLocalMutationAtRef,
+    onRefresh: () => router.refresh(),
     showToast,
-  ]);
-
-  const handleManualRefresh = useCallback(() => {
-    if (!isLiveMode) return;
-    if (isOffline) {
-      showToast("אין חיבור לאינטרנט — הסנכרון יתבצע אוטומטית כשיחזור החיבור");
-      return;
-    }
-    setIsRefreshing(true);
-    router.refresh();
-    showToast("מסנכרן נתונים מהענן...");
-    if (refreshTimerRef.current !== null) {
-      window.clearTimeout(refreshTimerRef.current);
-    }
-    refreshTimerRef.current = window.setTimeout(() => {
-      setIsRefreshing(false);
-      refreshTimerRef.current = null;
-    }, 900);
-  }, [isLiveMode, isOffline, router, showToast]);
-
-  useEffect(() => {
-    return () => {
-      if (refreshTimerRef.current !== null) {
-        window.clearTimeout(refreshTimerRef.current);
-      }
-    };
-  }, []);
+  });
 
   useEffect(() => {
     return () => {
@@ -983,211 +394,24 @@ export function VaultWorkspace({
     return found;
   }, [items, cashierItemId]);
 
-  // Merge default document categories with any user-defined custom categories present in items
-  const allDocumentCategories = useMemo(() => {
-    const list: string[] = [...DOCUMENT_CATEGORIES];
-    const seen = new Set(list.map((c) => c.toLowerCase()));
-    for (const item of items) {
-      if (item.itemType !== "document") continue;
-      const cat = item.metadata.documentCategory?.trim();
-      if (!cat) continue;
-      const key = cat.toLowerCase();
-      if (!seen.has(key)) {
-        seen.add(key);
-        list.push(cat);
-      }
-    }
-    return list;
-  }, [items]);
-
-  // Unique tags across the whole vault, ordered by frequency (for AddItemModal quick-pick)
-  const allTags = useMemo(() => {
-    const counts = new Map<string, { label: string; count: number }>();
-    for (const item of items) {
-      for (const tag of item.tags) {
-        const key = tag.toLowerCase();
-        const prev = counts.get(key);
-        if (prev) prev.count += 1;
-        else counts.set(key, { label: tag, count: 1 });
-      }
-    }
-    return Array.from(counts.values())
-      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "he"))
-      .map((entry) => entry.label);
-  }, [items]);
-
-  // Aggregate summary metrics for the Family Wallet Hero
-  const summary = useMemo(() => {
-    const totalsByCurrency: Record<CurrencyCode, number> = {
-      ILS: 0,
-      USD: 0,
-      EUR: 0,
-    };
-    let activeVouchersCount = 0;
-    let documentsCount = 0;
-    const expiringSoon: VaultItem[] = [];
-    const expiredActive: VaultItem[] = [];
-    const expiringVouchersSoon: VaultItem[] = [];
-
-    for (const item of items) {
-      // Skip undecryptable E2EE items so they never distort active counts or totals
-      if (item.isE2ee && item.e2eePayload) continue;
-      const days = getDaysUntilExpiry(item.expiresAt, todayIso);
-      const isExpired =
-        item.status === "expired" || (days !== null && days < 0);
-
-      if (item.itemType === "document") {
-        if (item.status === "active") documentsCount += 1;
-      } else if (item.status === "active" && !isExpired) {
-        activeVouchersCount += 1;
-        totalsByCurrency[item.metadata.currency] +=
-          item.metadata.remainingBalance;
-      }
-
-      if (item.status === "active") {
-        if (isExpired) {
-          expiredActive.push(item);
-        } else if (days !== null && days >= 0 && days <= 30) {
-          expiringSoon.push(item);
-          if (isBalanceItem(item)) {
-            expiringVouchersSoon.push(item);
-          }
-        }
-      }
-    }
-
-    expiringSoon.sort((a, b) =>
-      (a.expiresAt ?? "9999").localeCompare(b.expiresAt ?? "9999")
-    );
-
-    const secondaryCurrencies = (["USD", "EUR"] as CurrencyCode[]).filter(
-      (c) => totalsByCurrency[c] > 0
-    );
-
-    return {
-      totalBalanceIls: totalsByCurrency.ILS,
-      totalsByCurrency,
-      secondaryCurrencies,
-      activeVouchersCount,
-      documentsCount,
-      expiringSoon,
-      expiringVouchersSoon,
-      expiredActive,
-    };
-  }, [items, todayIso]);
-
-  // Auto-recover if the last document under a custom category was deleted or recategorized
-  const effectiveDocCategoryFilter = useMemo(() => {
-    if (docCategoryFilter === "הכל") return "הכל";
-    const key = docCategoryFilter.toLowerCase();
-    return allDocumentCategories.some((c) => c.toLowerCase() === key)
-      ? docCategoryFilter
-      : "הכל";
-  }, [allDocumentCategories, docCategoryFilter]);
-
-  // Base tab-scoped items (before tag filtering), used to populate relevant tag pills
-  const tabScopedItems = useMemo(() => {
-    return items.filter((item) => {
-      if (activeTab === "home") {
-        return item.status === "active";
-      }
-      if (activeTab === "vouchers") {
-        if (!isBalanceItem(item)) return false;
-        if (voucherFilter === "used") {
-          return item.status === "used";
-        }
-        if (item.status === "used" || item.status === "archived") {
-          return false;
-        }
-        if (voucherFilter !== "all" && item.itemType !== voucherFilter) {
-          return false;
-        }
-        return true;
-      }
-      if (item.itemType !== "document") return false;
-      if (
-        effectiveDocCategoryFilter !== "הכל" &&
-        item.metadata.documentCategory.toLowerCase() !==
-          effectiveDocCategoryFilter.toLowerCase()
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [items, activeTab, voucherFilter, effectiveDocCategoryFilter]);
-
-  const tabScopedTags = useMemo(() => {
-    const counts = new Map<string, { label: string; count: number }>();
-    for (const item of tabScopedItems) {
-      for (const tag of item.tags) {
-        const key = tag.toLowerCase();
-        const prev = counts.get(key);
-        if (prev) prev.count += 1;
-        else counts.set(key, { label: tag, count: 1 });
-      }
-    }
-    if (activeTagFilter && !counts.has(activeTagFilter.toLowerCase())) {
-      counts.set(activeTagFilter.toLowerCase(), {
-        label: activeTagFilter,
-        count: 0,
-      });
-    }
-    return Array.from(counts.values())
-      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "he"))
-      .map((entry) => entry.label);
-  }, [tabScopedItems, activeTagFilter]);
-
-  const effectiveSortBy: VaultSortOption =
-    activeTab === "documents" && !searchQuery && sortBy === "balance_desc"
-      ? "newest"
-      : sortBy;
-
-  // Filtered & sorted list based on active navigation tab, sub-filters, tag filter, and global search
-  const visibleItems = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    const tagFilterKey = activeTagFilter?.toLowerCase() ?? null;
-    const pool = query ? items : tabScopedItems;
-
-    const filtered = pool.filter((item) => {
-      if (
-        tagFilterKey &&
-        !item.tags.some((t) => t.toLowerCase() === tagFilterKey)
-      ) {
-        return false;
-      }
-
-      if (!query) return true;
-
-      const extraFields =
-        item.itemType === "document"
-          ? [
-              item.metadata.documentCategory,
-              item.metadata.ownerName ?? "",
-              item.metadata.referenceNumber ?? "",
-            ]
-          : item.itemType === "store_credit"
-            ? [
-                item.metadata.cardCode ?? "",
-                item.metadata.branch ?? "",
-                item.metadata.receiptNumber ?? "",
-              ]
-            : [item.metadata.cardCode ?? ""];
-
-      const searchable = [
-        item.title,
-        item.merchantOrIssuer,
-        item.notes ?? "",
-        ...item.tags,
-        ...extraFields,
-      ]
-        .join(" ")
-        .toLowerCase();
-
-      return searchable.includes(query);
-    });
-
-    return sortVaultItems(filtered, effectiveSortBy);
-  }, [items, tabScopedItems, activeTagFilter, searchQuery, effectiveSortBy]);
+  const {
+    allDocumentCategories,
+    allTags,
+    summary,
+    effectiveDocCategoryFilter,
+    tabScopedTags,
+    effectiveSortBy,
+    visibleItems,
+  } = useVaultFilters({
+    items,
+    todayIso,
+    activeTab,
+    voucherFilter,
+    docCategoryFilter,
+    activeTagFilter,
+    searchQuery,
+    sortBy,
+  });
 
   const handleCopyCode = useCallback(
     async (id: string, value: string) => {
@@ -2280,8 +1504,7 @@ export function VaultWorkspace({
         e2eeMetadata={e2eeMetadata}
         households={households}
         onUnlocked={(key) => {
-          setE2eeKeyEntry({ householdId: currentMember.householdId, key });
-          setE2eeCheckedHouseholdId(currentMember.householdId);
+          unlockWithKey(currentMember.householdId, key);
         }}
       />
     );
@@ -3223,15 +2446,11 @@ export function VaultWorkspace({
                     ),
                     clearOfflineVaultCache(),
                   ]);
-                  e2eeRsaKeyRef.current = null;
-                  unsealingIdsRef.current.clear();
                   setItems([]);
                   setSelectedItemId(null);
                   setCashierItemId(null);
                   setEditingItem(null);
-                  setE2eeKeyEntry(null);
-                  setE2eeRsaEntry(null);
-                  setE2eeCheckedHouseholdId(activeHouseholdId);
+                  lockCurrentDevice(activeHouseholdId);
                   setIsSettingsOpen(false);
                   showToast("הכספת ננעלה ונמחקו נתונים מקומיים ממכשיר זה");
                 }
@@ -3247,8 +2466,7 @@ export function VaultWorkspace({
           items={items}
           onClose={() => setIsE2eeUpgradeOpen(false)}
           onUpgraded={(key) => {
-            setE2eeKeyEntry({ householdId: currentMember.householdId, key });
-            setE2eeCheckedHouseholdId(currentMember.householdId);
+            unlockWithKey(currentMember.householdId, key);
             setIsE2eeUpgradeOpen(false);
             router.refresh();
           }}

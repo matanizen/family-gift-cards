@@ -121,12 +121,28 @@ test.describe("PR B — Multi-Device Sync, Offline Integrity & Lock-Screen Flows
       'updateQuery.eq("updated_at", parsed.data.expectedUpdatedAt)'
     );
 
-    // Workspace tracks Realtime status, bounded reconnect, pageshow, and unseal dedup
-    expect(workspaceSrc).toContain("realtimeStatusRef");
-    expect(workspaceSrc).toContain("realtimeReconnectTick");
-    expect(workspaceSrc).toContain('window.addEventListener("pageshow"');
-    expect(workspaceSrc).toContain("unsealingIdsRef");
-    expect(workspaceSrc).toContain("offlineHydratedRef");
+    const realtimeHookSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/hooks/useVaultRealtime.ts"),
+      "utf-8"
+    );
+    const e2eeHookSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/hooks/useE2eeSession.ts"),
+      "utf-8"
+    );
+    const offlineHookSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/hooks/useOfflineVault.ts"),
+      "utf-8"
+    );
+
+    // Hooks track Realtime status, bounded reconnect, pageshow, unseal dedup, and offline hydration
+    expect(realtimeHookSrc).toContain("realtimeStatusRef");
+    expect(realtimeHookSrc).toContain("realtimeReconnectTick");
+    expect(realtimeHookSrc).toContain('window.addEventListener("pageshow"');
+    expect(e2eeHookSrc).toContain("unsealingIdsRef");
+    expect(offlineHookSrc).toContain("offlineHydratedRef");
+    expect(workspaceSrc).toContain("useVaultRealtime(");
+    expect(workspaceSrc).toContain("useE2eeSession(");
+    expect(workspaceSrc).toContain("useOfflineVault(");
   });
 
   test("H5 & H6: ItemDetailSheet prevents attachment decrypt loops and PushNotificationsCard handles multi-household + iPadOS", () => {
