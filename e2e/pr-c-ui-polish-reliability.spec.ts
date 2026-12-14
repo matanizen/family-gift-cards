@@ -102,11 +102,26 @@ test.describe("PR C — Live UI/UX Polish & Reliability", () => {
       path.join(process.cwd(), "src/components/AddItemModal.tsx"),
       "utf-8"
     );
+    const scanPickerSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/components/forms/SmartScanAttachmentPicker.tsx"),
+      "utf-8"
+    );
+    const balanceFieldsSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/components/forms/BalanceItemFields.tsx"),
+      "utf-8"
+    );
+    const docFieldsSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/components/forms/DocumentItemFields.tsx"),
+      "utf-8"
+    );
+    const combinedFormSrc = `${addModalSrc}\n${balanceFieldsSrc}\n${docFieldsSrc}`;
+
     // M1: E2EE mode gates auto-scan behind explicit user opt-in
     expect(addModalSrc).toContain("isE2eeMode?: boolean");
     expect(addModalSrc).toContain("!isE2eeMode && !isEdit");
-    expect(addModalSrc).toContain("e2ee-manual-ai-scan-button");
+    expect(scanPickerSrc).toContain("e2ee-manual-ai-scan-button");
     // M4: All key fields mark dirtyFieldsRef so Smart Scan never overwrites user edits
+    expect(addModalSrc).toContain("dirtyFieldsRef.current.add(field)");
     for (const field of [
       "amount",
       "currency",
@@ -120,7 +135,7 @@ test.describe("PR C — Live UI/UX Polish & Reliability", () => {
       "ownerName",
       "referenceNumber",
     ]) {
-      expect(addModalSrc).toContain(`dirtyFieldsRef.current.add("${field}")`);
+      expect(combinedFormSrc).toContain(`onMarkDirty("${field}")`);
     }
 
     // M7: AttachmentViewerModal gates scroll lock on isValid via useModalLayer and uses safeIndex
