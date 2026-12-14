@@ -4,23 +4,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
-  Camera,
-  CheckCircle2,
-  ChevronDown,
   FileText,
   Gift,
   Loader2,
-  Lock,
-  Paperclip,
-  Plus,
   ReceiptText,
-  RotateCcw,
   Smartphone,
-  Sparkles,
-  Tag,
-  Trash2,
   X,
 } from "lucide-react";
+import { BalanceItemFields } from "@/components/forms/BalanceItemFields";
+import { DocumentItemFields } from "@/components/forms/DocumentItemFields";
+import {
+  SmartScanAttachmentPicker,
+  type QueuedAttachment,
+} from "@/components/forms/SmartScanAttachmentPicker";
+import { TagEditor } from "@/components/forms/TagEditor";
+import { GLASS_INPUT_CLASS } from "@/components/ui";
+import { useModalLayer } from "@/hooks/useModalLayer";
 import {
   DIRECT_SCAN_MAX_BYTES,
   deleteTempScanFileFromSupabase,
@@ -30,15 +29,10 @@ import {
 import { findPotentialDuplicate } from "@/lib/duplicate-check";
 import { prepareImageForScan } from "@/lib/image-resize";
 import type { ScannedVaultItem } from "@/lib/scan-schema";
-import { useModalLayer } from "@/hooks/useModalLayer";
 import {
-  CURRENCY_SYMBOLS,
   DEFAULT_TAG_SUGGESTIONS,
   DOCUMENT_CATEGORIES,
-  MAX_CATEGORY_LENGTH,
   MAX_MONETARY_AMOUNT,
-  MAX_TAGS_PER_ITEM,
-  MAX_TAG_LENGTH,
   VAULT_TYPE_REGISTRY,
   appendBalanceHistory,
   formatMoney,
@@ -49,15 +43,9 @@ import {
   normalizeTags,
   type CurrencyCode,
   type DocumentCategory,
-  type VaultAttachment,
   type VaultItem,
   type VaultItemType,
 } from "@/types/vault";
-
-interface QueuedAttachment {
-  attachment: VaultAttachment;
-  file: File;
-}
 
 export interface SaveVaultItemPayload {
   item: VaultItem;
@@ -85,12 +73,7 @@ interface AddItemModalProps {
 }
 
 const MAX_FILES_PER_SAVE = 6;
-const CUSTOM_CATEGORY_SENTINEL = "__custom__";
-
-const FIELD_CLASS =
-  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/75 px-3.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none sm:text-sm";
-
-const MONO_FIELD_CLASS = `${FIELD_CLASS} font-mono text-left`;
+const FIELD_CLASS = GLASS_INPUT_CLASS;
 
 function createLocalId(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -812,255 +795,25 @@ export function AddItemModal({
           noValidate
           className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-5 py-5"
         >
-          {/* Multi-File Upload & Smart Scan Section */}
-          <div className="min-w-0 space-y-2.5 rounded-[22px] border border-dashed border-brand/35 bg-brand-soft/55 p-3.5 backdrop-blur-sm">
-            <input
-              ref={fileInputRef}
-              id="smart-scan-file-input"
-              type="file"
-              accept="image/*,application/pdf"
-              multiple
-              onChange={handleFilesSelected}
-              className="hidden"
-            />
-
-            {queuedAttachments.length === 0 && existingAttachments.length === 0 ? (
-              <button
-                id="smart-scan-trigger"
-                type="button"
-                disabled={scanStatus === "scanning" || preparingFiles}
-                onClick={() => fileInputRef.current?.click()}
-                className="flex w-full items-center gap-3 text-right transition-opacity disabled:opacity-60"
-              >
-                <div className="liquid-brand-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
-                  {scanStatus === "scanning" || preparingFiles ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                  ) : (
-                    <Camera className="h-5 w-5" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-sm font-semibold text-brand">
-                    {isE2eeMode && !isEdit ? (
-                      <Lock className="h-3.5 w-3.5 shrink-0" />
-                    ) : (
-                      <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                    )}
-                    <span>
-                      {isEdit
-                        ? "צרף תמונות או קבצי PDF"
-                        : isE2eeMode
-                          ? "צרף תמונות או PDF (מוצפן מקצה לקצה)"
-                          : "סריקה חכמה מתמונה או PDF"}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-ink-secondary">
-                    {isEdit
-                      ? "ניתן לצרף מספר תמונות או מסמכי PDF (עד 50MB לקובץ)"
-                      : isE2eeMode
-                        ? "יוצפנו בדפדפן לפני השמירה — ניתן להפעיל סריקת AI ידנית לאחר הצירוף"
-                        : "העלה תמונה או PDF למילוי אוטומטי עם AI (עד 50MB)"}
-                  </p>
-                </div>
-              </button>
-            ) : (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-brand">
-                    קבצים מצורפים (
-                    {existingAttachments.length -
-                      removedAttachmentIds.length +
-                      queuedAttachments.length}
-                    )
-                  </span>
-                  {queuedAttachments.length < MAX_FILES_PER_SAVE && (
-                    <button
-                      id="add-more-files-button"
-                      type="button"
-                      disabled={scanStatus === "scanning" || preparingFiles || saving}
-                      onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1 rounded-full border border-brand/30 bg-card/90 px-3 py-1 text-xs font-semibold text-brand hover:bg-brand-soft disabled:opacity-50"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      הוסף קובץ
-                    </button>
-                  )}
-                </div>
-
-                {/* Existing attachments (Edit mode) */}
-                {existingAttachments.map((att) => {
-                  const markedForRemoval = removedAttachmentIds.includes(
-                    att.id
-                  );
-                  return (
-                    <div
-                      key={att.id}
-                      className={`flex items-center justify-between gap-2.5 rounded-2xl border border-hairline/80 bg-card/90 px-3 py-2 ${
-                        markedForRemoval ? "opacity-55" : ""
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <Paperclip className="h-4 w-4 shrink-0 text-brand" />
-                        <div className="min-w-0">
-                          <div
-                            dir="ltr"
-                            className={`truncate text-right font-mono text-xs font-medium text-ink ${
-                              markedForRemoval ? "line-through" : ""
-                            }`}
-                          >
-                            {att.fileName}
-                          </div>
-                          <div className="text-[11px] text-ink-muted">
-                            <span dir="ltr">
-                              {Math.max(
-                                1,
-                                Math.round(att.fileSizeBytes / 1024)
-                              )}{" "}
-                              KB
-                            </span>
-                            {markedForRemoval ? " · יוסר בשמירה" : " · שמור"}
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() => toggleRemoveExisting(att.id)}
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
-                          markedForRemoval
-                            ? "bg-subtle text-ink hover:bg-hairline"
-                            : "text-danger hover:bg-danger-soft"
-                        }`}
-                      >
-                        {markedForRemoval ? (
-                          <>
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            בטל
-                          </>
-                        ) : (
-                          <>
-                            <Trash2 className="h-3.5 w-3.5" />
-                            הסר
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  );
-                })}
-
-                {/* Newly queued attachments */}
-                {queuedAttachments.map(({ attachment }) => {
-                  const isPdf = attachment.mimeType === "application/pdf";
-                  return (
-                    <div
-                      key={attachment.id}
-                      className="flex items-center justify-between gap-2.5 rounded-2xl border border-brand/25 bg-card/90 px-3 py-2"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        {isPdf ? (
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
-                            <FileText className="h-4 w-4" />
-                          </div>
-                        ) : (
-                          attachment.previewUrl && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={attachment.previewUrl}
-                              alt={attachment.fileName}
-                              className="h-9 w-9 shrink-0 rounded-xl border border-hairline object-cover"
-                            />
-                          )
-                        )}
-                        <div className="min-w-0">
-                          <div
-                            dir="ltr"
-                            className="truncate text-right font-mono text-xs font-medium text-ink"
-                          >
-                            {attachment.fileName}
-                          </div>
-                          <div className="text-[11px] text-brand">
-                            <span dir="ltr">
-                              {Math.max(
-                                1,
-                                Math.round(attachment.fileSizeBytes / 1024)
-                              )}{" "}
-                              KB
-                            </span>{" "}
-                            · חדש
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        aria-label={`הסר ${attachment.fileName}`}
-                        disabled={scanStatus === "scanning" || saving}
-                        onClick={() => handleRemoveQueued(attachment.id)}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-danger-soft hover:text-danger disabled:opacity-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {isE2eeMode &&
-              !isEdit &&
-              queuedAttachments.length > 0 &&
-              scanStatus === "idle" && (
-                <div
-                  id="e2ee-scan-opt-in-banner"
-                  className="flex flex-col gap-2 rounded-2xl border border-brand/20 bg-card/90 px-3 py-2.5 text-xs text-ink-secondary sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex items-start gap-2">
-                    <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" />
-                    <span className="leading-relaxed">
-                      מצב Zero-Knowledge: הקובץ לא נשלח ל-AI אוטומטית ויישמר
-                      מוצפן בלבד.
-                    </span>
-                  </div>
-                  <button
-                    id="e2ee-manual-ai-scan-button"
-                    type="button"
-                    disabled={preparingFiles || saving}
-                    onClick={() => {
-                      const first = queuedAttachments[0];
-                      if (!first) return;
-                      void runSmartScanForFile(
-                        first.file,
-                        first.attachment.mimeType === "application/pdf"
-                      );
-                    }}
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-3 py-1.5 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
-                  >
-                    <Sparkles className="h-3 w-3" />
-                    <span>סרוק עם AI (חד-פעמי)</span>
-                  </button>
-                </div>
-              )}
-
-            {scanStatus === "scanning" && (
-              <div className="flex items-center gap-2 rounded-2xl bg-card/90 px-3 py-2 text-xs font-medium text-brand">
-                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-                <span>{scanMessage}</span>
-              </div>
-            )}
-
-            {scanStatus === "success" && scanMessage && (
-              <div className="flex items-start gap-2 rounded-2xl bg-success-soft px-3 py-2 text-xs font-medium text-success">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{scanMessage}</span>
-              </div>
-            )}
-
-            {scanStatus === "error" && scanMessage && (
-              <div className="flex items-start gap-2 rounded-2xl bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{scanMessage}</span>
-              </div>
-            )}
-          </div>
+          <SmartScanAttachmentPicker
+            fileInputRef={fileInputRef}
+            isEdit={isEdit}
+            isE2eeMode={isE2eeMode}
+            saving={saving}
+            preparingFiles={preparingFiles}
+            maxFilesPerSave={MAX_FILES_PER_SAVE}
+            existingAttachments={existingAttachments}
+            removedAttachmentIds={removedAttachmentIds}
+            queuedAttachments={queuedAttachments}
+            scanStatus={scanStatus}
+            scanMessage={scanMessage}
+            onFilesSelected={handleFilesSelected}
+            onToggleRemoveExisting={toggleRemoveExisting}
+            onRemoveQueued={handleRemoveQueued}
+            onTriggerManualE2eeScan={(file, isPdf) => {
+              void runSmartScanForFile(file, isPdf);
+            }}
+          />
 
           {/* Dynamic Item Type Picker (Create Mode only) with Gliding Liquid Glass Indicator */}
           {!isEdit && (
@@ -1175,455 +928,65 @@ export function AddItemModal({
               />
             </div>
 
-            {/* Balance-specific fields */}
             {(itemType === "gift_card" || itemType === "store_credit") && (
-              <>
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:items-end">
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="input-amount"
-                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
-                    >
-                      {isEdit
-                        ? `סכום מקורי (${CURRENCY_SYMBOLS[currency]}) *`
-                        : `סכום (${CURRENCY_SYMBOLS[currency]}) *`}
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        id="input-amount"
-                        type="number"
-                        inputMode="decimal"
-                        min="0.01"
-                        step="0.01"
-                        required
-                        value={amount}
-                        onChange={(e) => {
-                          dirtyFieldsRef.current.add("amount");
-                          setAmount(e.target.value);
-                          if (saveError) setSaveError(null);
-                        }}
-                        placeholder="300"
-                        className={`${FIELD_CLASS} flex-1`}
-                      />
-                      <div className="relative w-22 shrink-0">
-                        <select
-                          id="input-currency"
-                          aria-label="מטבע"
-                          value={currency}
-                          onChange={(e) => {
-                            dirtyFieldsRef.current.add("currency");
-                            setCurrency(e.target.value as CurrencyCode);
-                          }}
-                          className={`${FIELD_CLASS} pl-7 pr-2.5 text-center font-medium`}
-                        >
-                          <option value="ILS">₪ ILS</option>
-                          <option value="USD">$ USD</option>
-                          <option value="EUR">€ EUR</option>
-                        </select>
-                        <ChevronDown className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {isEdit ? (
-                    <div className="min-w-0">
-                      <label
-                        htmlFor="input-remaining-balance"
-                        className="mb-1.5 block text-xs font-semibold text-ink-secondary"
-                      >
-                        יתרה נוכחית ({CURRENCY_SYMBOLS[currency]}) *
-                      </label>
-                      <input
-                        id="input-remaining-balance"
-                        type="number"
-                        inputMode="decimal"
-                        min="0"
-                        step="0.01"
-                        required
-                        value={remainingBalance}
-                        onChange={(e) => {
-                          setRemainingBalance(e.target.value);
-                          if (saveError) setSaveError(null);
-                        }}
-                        className={FIELD_CLASS}
-                      />
-                    </div>
-                  ) : (
-                    <div className="min-w-0">
-                      <label
-                        htmlFor="input-expiry"
-                        className="mb-1.5 block text-xs font-semibold text-ink-secondary"
-                      >
-                        תאריך תפוגה
-                      </label>
-                      <input
-                        id="input-expiry"
-                        type="date"
-                        value={expiresAt}
-                        onChange={(e) => {
-                          dirtyFieldsRef.current.add("expiresAt");
-                          setExpiresAt(e.target.value);
-                        }}
-                        className={FIELD_CLASS}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {isEdit && (
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="input-expiry"
-                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
-                    >
-                      תאריך תפוגה
-                    </label>
-                    <input
-                      id="input-expiry"
-                      type="date"
-                      value={expiresAt}
-                      onChange={(e) => {
-                        dirtyFieldsRef.current.add("expiresAt");
-                        setExpiresAt(e.target.value);
-                      }}
-                      className={FIELD_CLASS}
-                    />
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:items-end">
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="input-code"
-                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
-                    >
-                      קוד שובר / ברקוד
-                    </label>
-                    <input
-                      id="input-code"
-                      type="text"
-                      dir="ltr"
-                      value={cardCode}
-                      onChange={(e) => {
-                        dirtyFieldsRef.current.add("cardCode");
-                        setCardCode(e.target.value);
-                      }}
-                      placeholder="XXXX-XXXX-XXXX"
-                      className={MONO_FIELD_CLASS}
-                    />
-                  </div>
-                  {itemType === "gift_card" ? (
-                    <div className="min-w-0">
-                      <label
-                        htmlFor="input-pin"
-                        className="mb-1.5 block text-xs font-semibold text-ink-secondary"
-                      >
-                        קוד PIN / CVV
-                      </label>
-                      <input
-                        id="input-pin"
-                        type="text"
-                        dir="ltr"
-                        value={pinCode}
-                        onChange={(e) => {
-                          dirtyFieldsRef.current.add("pinCode");
-                          setPinCode(e.target.value);
-                        }}
-                        placeholder="1234"
-                        className={MONO_FIELD_CLASS}
-                      />
-                    </div>
-                  ) : (
-                    <div className="min-w-0">
-                      <label
-                        htmlFor="input-branch"
-                        className="mb-1.5 block text-xs font-semibold text-ink-secondary"
-                      >
-                        סניף
-                      </label>
-                      <input
-                        id="input-branch"
-                        type="text"
-                        value={branch}
-                        onChange={(e) => {
-                          dirtyFieldsRef.current.add("branch");
-                          setBranch(e.target.value);
-                        }}
-                        placeholder="עזריאלי ת״א"
-                        className={FIELD_CLASS}
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {itemType === "gift_card" ? (
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="input-redeem-url"
-                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
-                    >
-                      קישור לאתר המימוש (אופציונלי)
-                    </label>
-                    <input
-                      id="input-redeem-url"
-                      type="url"
-                      dir="ltr"
-                      value={redeemUrl}
-                      onChange={(e) => {
-                        dirtyFieldsRef.current.add("redeemUrl");
-                        setRedeemUrl(e.target.value);
-                      }}
-                      placeholder="https://buyme.co.il"
-                      className={MONO_FIELD_CLASS}
-                    />
-                  </div>
-                ) : (
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="input-receipt-number"
-                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
-                    >
-                      מספר קבלה / זיכוי
-                    </label>
-                    <input
-                      id="input-receipt-number"
-                      type="text"
-                      dir="ltr"
-                      value={receiptNumber}
-                      onChange={(e) => {
-                        dirtyFieldsRef.current.add("receiptNumber");
-                        setReceiptNumber(e.target.value);
-                      }}
-                      placeholder="IL-AZR-904821"
-                      className={MONO_FIELD_CLASS}
-                    />
-                  </div>
-                )}
-              </>
+              <BalanceItemFields
+                itemType={itemType}
+                isEdit={isEdit}
+                amount={amount}
+                remainingBalance={remainingBalance}
+                currency={currency}
+                expiresAt={expiresAt}
+                cardCode={cardCode}
+                pinCode={pinCode}
+                redeemUrl={redeemUrl}
+                branch={branch}
+                receiptNumber={receiptNumber}
+                onMarkDirty={(field) => dirtyFieldsRef.current.add(field)}
+                onClearError={() => {
+                  if (saveError) setSaveError(null);
+                }}
+                onAmountChange={setAmount}
+                onRemainingBalanceChange={setRemainingBalance}
+                onCurrencyChange={setCurrency}
+                onExpiresAtChange={setExpiresAt}
+                onCardCodeChange={setCardCode}
+                onPinCodeChange={setPinCode}
+                onRedeemUrlChange={setRedeemUrl}
+                onBranchChange={setBranch}
+                onReceiptNumberChange={setReceiptNumber}
+              />
             )}
 
-            {/* Document-specific fields */}
             {itemType === "document" && (
-              <>
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:items-end">
-                  <div className="min-w-0">
-                    <label
-                      htmlFor={
-                        isCustomCategoryMode
-                          ? "input-custom-doc-category"
-                          : "input-doc-category"
-                      }
-                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
-                    >
-                      קטגוריה
-                    </label>
-                    {isCustomCategoryMode ? (
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          id="input-custom-doc-category"
-                          type="text"
-                          maxLength={MAX_CATEGORY_LENGTH}
-                          value={customCategoryInput}
-                          onChange={(e) => {
-                            dirtyFieldsRef.current.add("documentCategory");
-                            setCustomCategoryInput(e.target.value);
-                            if (saveError) setSaveError(null);
-                          }}
-                          placeholder="למשל: חינוך, מיסים..."
-                          className={`${FIELD_CLASS} flex-1`}
-                        />
-                        <button
-                          id="cancel-custom-category-button"
-                          type="button"
-                          aria-label="חזרה לרשימת הקטגוריות"
-                          onClick={() => {
-                            setIsCustomCategoryMode(false);
-                            setCustomCategoryInput("");
-                            if (saveError) setSaveError(null);
-                          }}
-                          className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-subtle text-ink-secondary hover:bg-hairline hover:text-ink"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="relative">
-                        <select
-                          id="input-doc-category"
-                          value={documentCategory}
-                          onChange={(e) => {
-                            dirtyFieldsRef.current.add("documentCategory");
-                            if (e.target.value === CUSTOM_CATEGORY_SENTINEL) {
-                              setIsCustomCategoryMode(true);
-                              setCustomCategoryInput("");
-                              return;
-                            }
-                            setDocumentCategory(e.target.value);
-                          }}
-                          className={`${FIELD_CLASS} pl-9`}
-                        >
-                          {categoryOptions.map((cat) => (
-                            <option key={cat} value={cat}>
-                              {cat}
-                            </option>
-                          ))}
-                          <option value={CUSTOM_CATEGORY_SENTINEL}>
-                            + קטגוריה חדשה...
-                          </option>
-                        </select>
-                        <ChevronDown className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="input-doc-expiry"
-                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
-                    >
-                      תוקף / חידוש
-                    </label>
-                    <input
-                      id="input-doc-expiry"
-                      type="date"
-                      value={expiresAt}
-                      onChange={(e) => {
-                        dirtyFieldsRef.current.add("expiresAt");
-                        setExpiresAt(e.target.value);
-                      }}
-                      className={FIELD_CLASS}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:items-end">
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="input-doc-owner"
-                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
-                    >
-                      משויך ל-
-                    </label>
-                    <input
-                      id="input-doc-owner"
-                      type="text"
-                      value={ownerName}
-                      onChange={(e) => {
-                        dirtyFieldsRef.current.add("ownerName");
-                        setOwnerName(e.target.value);
-                      }}
-                      placeholder="משפחתי / שם"
-                      className={FIELD_CLASS}
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="input-doc-ref"
-                      className="mb-1.5 block text-xs font-semibold text-ink-secondary"
-                    >
-                      מספר פוליסה / אסמכתא
-                    </label>
-                    <input
-                      id="input-doc-ref"
-                      type="text"
-                      dir="ltr"
-                      value={referenceNumber}
-                      onChange={(e) => {
-                        dirtyFieldsRef.current.add("referenceNumber");
-                        setReferenceNumber(e.target.value);
-                      }}
-                      placeholder="POL-12345"
-                      className={MONO_FIELD_CLASS}
-                    />
-                  </div>
-                </div>
-              </>
+              <DocumentItemFields
+                documentCategory={documentCategory}
+                categoryOptions={categoryOptions}
+                isCustomCategoryMode={isCustomCategoryMode}
+                customCategoryInput={customCategoryInput}
+                expiresAt={expiresAt}
+                ownerName={ownerName}
+                referenceNumber={referenceNumber}
+                onMarkDirty={(field) => dirtyFieldsRef.current.add(field)}
+                onClearError={() => {
+                  if (saveError) setSaveError(null);
+                }}
+                onDocumentCategoryChange={setDocumentCategory}
+                onCustomCategoryModeChange={setIsCustomCategoryMode}
+                onCustomCategoryInputChange={setCustomCategoryInput}
+                onExpiresAtChange={setExpiresAt}
+                onOwnerNameChange={setOwnerName}
+                onReferenceNumberChange={setReferenceNumber}
+              />
             )}
 
-            {/* Tag Chip Editor (All Item Types) */}
-            <div id="tag-editor" className="min-w-0 space-y-2">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="input-tag-draft"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary"
-                >
-                  <Tag className="h-3.5 w-3.5 text-brand" />
-                  <span>תגיות (אופציונלי)</span>
-                </label>
-                <span className="text-[11px] text-ink-muted tabular-nums">
-                  {tags.length}/{MAX_TAGS_PER_ITEM}
-                </span>
-              </div>
-
-              {tags.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="inline-flex items-center gap-1 rounded-full bg-brand-soft py-1 pr-2.5 pl-1.5 text-xs font-semibold text-brand"
-                    >
-                      <span>#{tag}</span>
-                      <button
-                        type="button"
-                        aria-label={`הסר תגית ${tag}`}
-                        onClick={() => handleRemoveTag(tag)}
-                        className="flex h-4 w-4 items-center justify-center rounded-full hover:bg-brand hover:text-white"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {tags.length < MAX_TAGS_PER_ITEM && (
-                <div className="flex gap-2">
-                  <input
-                    id="input-tag-draft"
-                    type="text"
-                    maxLength={MAX_TAG_LENGTH}
-                    value={tagDraft}
-                    onChange={(e) => setTagDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === ",") {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        if (tagDraft.trim()) {
-                          handleAddTagsFromInput(tagDraft);
-                        }
-                      }
-                    }}
-                    placeholder="למשל: מתנה, ילדים, רכב"
-                    className={`${FIELD_CLASS} flex-1`}
-                  />
-                  <button
-                    id="add-tag-button"
-                    type="button"
-                    disabled={!tagDraft.trim()}
-                    onClick={() => handleAddTagsFromInput(tagDraft)}
-                    className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full border border-brand/30 bg-brand-soft px-4 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-45"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>הוסף</span>
-                  </button>
-                </div>
-              )}
-
-              {tags.length < MAX_TAGS_PER_ITEM && suggestedTags.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  <span className="text-[11px] text-ink-muted">בחירה מהירה:</span>
-                  {suggestedTags.map((suggestion) => (
-                    <button
-                      key={suggestion}
-                      type="button"
-                      onClick={() => handleAddTagsFromInput(suggestion)}
-                      className="rounded-full border border-hairline bg-card/75 px-3 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:bg-brand-soft hover:text-brand"
-                    >
-                      + {suggestion}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <TagEditor
+              tags={tags}
+              tagDraft={tagDraft}
+              suggestedTags={suggestedTags}
+              onTagDraftChange={setTagDraft}
+              onAddTags={handleAddTagsFromInput}
+              onRemoveTag={handleRemoveTag}
+            />
 
             <div className="min-w-0">
               <label

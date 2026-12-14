@@ -2,24 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  CalendarPlus,
-  Check,
   CheckCircle2,
-  Clock,
-  Copy,
-  Expand,
-  ExternalLink,
   FileText,
   Gift,
   Loader2,
-  Paperclip,
   Pencil,
-  Plus,
-  QrCode,
   ReceiptText,
   RotateCcw,
-  ScanBarcode,
-  Tag,
   Trash2,
   X,
 } from "lucide-react";
@@ -29,26 +18,20 @@ import {
   type ViewableAttachment,
 } from "@/components/AttachmentViewerModal";
 import { CashierCodeModal } from "@/components/CashierCodeModal";
-import {
-  CheckoutCodeSvg,
-  type CheckoutCodeFormat,
-} from "@/components/CheckoutCodeSvg";
+import type { CheckoutCodeFormat } from "@/components/CheckoutCodeSvg";
+import { ItemAttachmentsSection } from "@/components/detail/ItemAttachmentsSection";
+import { ItemCheckoutPassCard } from "@/components/detail/ItemCheckoutPassCard";
+import { ItemMetadataCard } from "@/components/detail/ItemMetadataCard";
 import { SmartBalancePanel } from "@/components/SmartBalancePanel";
+import { useModalLayer } from "@/hooks/useModalLayer";
 import { canEncodeCode128 } from "@/lib/checkout-codes";
 import {
   decryptAttachmentBytes,
   unsealEphemeralKey,
 } from "@/lib/crypto/e2ee-client";
-import {
-  buildSafeIcsFileName,
-  downloadIcsFile,
-  generateVaultItemIcs,
-} from "@/lib/ics-calendar";
 import { prepareImageForScan } from "@/lib/image-resize";
-import { useModalLayer } from "@/hooks/useModalLayer";
 import {
   VAULT_TYPE_REGISTRY,
-  formatHebrewDate,
   getDaysUntilExpiry,
   isBalanceItem,
   isSafeHttpUrl,
@@ -598,505 +581,44 @@ export function ItemDetailSheet({
               />
             )}
 
-            {/* Unified Checkout Pass Card (Code + Barcode/QR + PIN in one clean glass surface) */}
-            {(cardCode || pinCode) && (
-              <div className="divide-y divide-hairline/70 overflow-hidden rounded-[22px] border border-hairline/80 bg-card/75 backdrop-blur-sm">
-                {cardCode && (
-                  <div className="flex items-center justify-between gap-3 px-4 py-3">
-                    <div className="min-w-0 flex-1 text-right">
-                      <div className="text-[11px] font-medium text-ink-muted">
-                        קוד שובר / מספר כרטיס
-                      </div>
-                      <div
-                        dir="ltr"
-                        className="mt-0.5 select-all break-all text-right font-mono text-[15px] font-semibold tracking-wider text-ink"
-                      >
-                        {cardCode}
-                      </div>
-                    </div>
-                    <button
-                      id="sheet-copy-code"
-                      type="button"
-                      onClick={() => onCopyCode(item.id, cardCode)}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
-                        copiedItemId === item.id
-                          ? "bg-success-soft text-success"
-                          : "bg-brand-soft text-brand hover:bg-brand hover:text-white"
-                      }`}
-                    >
-                      {copiedItemId === item.id ? (
-                        <>
-                          <Check className="h-3.5 w-3.5" />
-                          הועתק
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" />
-                          העתק
-                        </>
-                      )}
-                    </button>
-                  </div>
-                )}
+            <ItemCheckoutPassCard
+              itemId={item.id}
+              cardCode={cardCode}
+              pinCode={pinCode}
+              docRefNumber={docRefNumber}
+              showScanner={Boolean(balanceItem && !isUsed)}
+              cardCodeSupportsBarcode={cardCodeSupportsBarcode}
+              effectiveCodeFormat={effectiveCodeFormat}
+              copiedItemId={copiedItemId}
+              onSelectCodeFormat={setCodeFormat}
+              onOpenCashier={() => setCashierOpen(true)}
+              onCopyCode={onCopyCode}
+            />
 
-                {/* Scannable Barcode / QR Code Preview (strictly pure #FFFFFF surface) */}
-                {cardCode && balanceItem && !isUsed && (
-                  <div id="checkout-code-card" className="p-3.5">
-                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <div className="inline-flex rounded-full bg-subtle/85 p-0.5">
-                        <div className="relative grid grid-cols-2">
-                          <span
-                            aria-hidden="true"
-                            className="liquid-tab-indicator pointer-events-none absolute inset-y-0 right-0 w-1/2 rounded-full"
-                            style={{
-                              transform: `translate3d(${
-                                effectiveCodeFormat === "barcode" ? 0 : -100
-                              }%, 0, 0)`,
-                            }}
-                          />
-                          <button
-                            id="sheet-code-format-barcode"
-                            type="button"
-                            disabled={!cardCodeSupportsBarcode}
-                            onClick={() => setCodeFormat("barcode")}
-                            className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors duration-200 disabled:opacity-40 ${
-                              effectiveCodeFormat === "barcode"
-                                ? "text-brand"
-                                : "text-ink-muted hover:text-ink"
-                            }`}
-                          >
-                            <ScanBarcode className="h-3.5 w-3.5" />
-                            ברקוד
-                          </button>
-                          <button
-                            id="sheet-code-format-qr"
-                            type="button"
-                            onClick={() => setCodeFormat("qr")}
-                            className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors duration-200 ${
-                              effectiveCodeFormat === "qr"
-                                ? "text-brand"
-                                : "text-ink-muted hover:text-ink"
-                            }`}
-                          >
-                            <QrCode className="h-3.5 w-3.5" />
-                            QR
-                          </button>
-                        </div>
-                      </div>
+            <ItemMetadataCard
+              item={item}
+              isUsed={isUsed}
+              isExpired={isExpired}
+              daysLeft={daysLeft}
+              redeemUrl={redeemUrl}
+              onSelectTag={onSelectTag}
+              onClose={onClose}
+              onNotify={onNotify}
+            />
 
-                      <button
-                        id="open-cashier-mode-button"
-                        type="button"
-                        onClick={() => setCashierOpen(true)}
-                        className="liquid-brand-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white"
-                      >
-                        <Expand className="h-3.5 w-3.5" />
-                        <span>הצג לקופאי</span>
-                      </button>
-                    </div>
-
-                    {/* Strictly pure #FFFFFF surface for optical barcode scanners in Light & Dark Mode */}
-                    <button
-                      id="checkout-code-preview-trigger"
-                      type="button"
-                      onClick={() => setCashierOpen(true)}
-                      aria-label="הגדל ברקוד או קוד QR לסריקה בקופה"
-                      className="block w-full rounded-2xl border border-neutral-200 bg-white px-3 py-3 transition-colors hover:border-brand/50"
-                    >
-                      <div key={effectiveCodeFormat} className="animate-tab-panel-in">
-                        <CheckoutCodeSvg
-                          value={cardCode}
-                          format={effectiveCodeFormat}
-                          barcodeHeight={58}
-                          qrSize={132}
-                        />
-                      </div>
-                      <span
-                        dir="ltr"
-                        className="mt-1.5 block truncate text-center font-mono text-[11px] font-semibold tracking-wider text-neutral-700"
-                      >
-                        {cardCode}
-                      </span>
-                    </button>
-                  </div>
-                )}
-
-                {pinCode && (
-                  <div className="flex items-center justify-between gap-3 px-4 py-3">
-                    <div className="min-w-0 flex-1 text-right">
-                      <div className="text-[11px] font-medium text-ink-muted">
-                        קוד סודי (PIN / CVV)
-                      </div>
-                      <div
-                        dir="ltr"
-                        className="mt-0.5 select-all text-right font-mono text-[15px] font-semibold tracking-widest text-ink"
-                      >
-                        {pinCode}
-                      </div>
-                    </div>
-                    <button
-                      id="sheet-copy-pin"
-                      type="button"
-                      onClick={() => onCopyCode(`${item.id}-pin`, pinCode)}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
-                        copiedItemId === `${item.id}-pin`
-                          ? "bg-success-soft text-success"
-                          : "bg-subtle/90 text-ink-secondary hover:bg-hairline"
-                      }`}
-                    >
-                      {copiedItemId === `${item.id}-pin` ? (
-                        <>
-                          <Check className="h-3.5 w-3.5" />
-                          הועתק
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" />
-                          העתק
-                        </>
-                      )}
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Document Reference / Policy Number Box with One-Tap Copy */}
-            {docRefNumber && (
-              <div className="flex items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card/75 px-4 py-3 backdrop-blur-sm">
-                <div className="min-w-0 flex-1 text-right">
-                  <div className="text-[11px] font-medium text-ink-muted">
-                    מספר פוליסה / אסמכתא
-                  </div>
-                  <div
-                    dir="ltr"
-                    className="mt-0.5 select-all break-all text-right font-mono text-[15px] font-semibold tracking-wider text-ink"
-                  >
-                    {docRefNumber}
-                  </div>
-                </div>
-                <button
-                  id="sheet-copy-ref"
-                  type="button"
-                  onClick={() => onCopyCode(`${item.id}-ref`, docRefNumber)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
-                    copiedItemId === `${item.id}-ref`
-                      ? "bg-success-soft text-success"
-                      : "bg-brand-soft text-brand hover:bg-brand hover:text-white"
-                  }`}
-                >
-                  {copiedItemId === `${item.id}-ref` ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" />
-                      הועתק
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      העתק
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
-
-            {/* Apple Settings-Style Grouped Details Card (Expiry, Metadata, Redeem Link, Notes & Tags) */}
-            <div className="divide-y divide-hairline/70 overflow-hidden rounded-[22px] border border-hairline/80 bg-card/70 backdrop-blur-sm">
-              {/* Row 1: Expiry Date + Inline Apple Calendar Reminder */}
-              <div className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
-                    <Clock className="h-3.5 w-3.5 shrink-0" />
-                    <span>תאריך תפוגה</span>
-                  </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium text-ink">
-                    {item.expiresAt ? (
-                      <>
-                        <span>{formatHebrewDate(item.expiresAt)}</span>
-                        {!isUsed && isExpired && (
-                          <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-semibold text-danger">
-                            פג תוקף
-                          </span>
-                        )}
-                        {!isUsed && !isExpired && daysLeft === 0 && (
-                          <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning">
-                            פג תוקף היום
-                          </span>
-                        )}
-                        {!isUsed &&
-                          !isExpired &&
-                          daysLeft !== null &&
-                          daysLeft > 0 && (
-                            <span className="text-xs font-normal text-ink-muted">
-                              בעוד {daysLeft} ימים
-                            </span>
-                          )}
-                      </>
-                    ) : (
-                      <span className="text-ink-secondary">ללא תפוגה</span>
-                    )}
-                  </div>
-                </div>
-
-                {item.expiresAt && !isUsed && !isExpired && (
-                  <button
-                    id="add-calendar-reminder-button"
-                    type="button"
-                    onClick={() => {
-                      const ics = generateVaultItemIcs(item);
-                      if (!ics) return;
-                      downloadIcsFile(
-                        ics,
-                        buildSafeIcsFileName(
-                          `${item.merchantOrIssuer}-${item.expiresAt}`
-                        )
-                      );
-                      onNotify(
-                        "קובץ תזכורת ליומן הורד (תזכורות 14 ו-3 ימים לפני)"
-                      );
-                    }}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-3 py-1.5 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white active:scale-95"
-                  >
-                    <CalendarPlus className="h-3.5 w-3.5 shrink-0" />
-                    <span>תזכורת ליומן</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Row 2: Type-Specific Context (Category/Owner OR Branch/Receipt OR Added By) */}
-              <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                <span className="shrink-0 text-xs font-medium text-ink-muted">
-                  {item.itemType === "document"
-                    ? "קטגוריה / שיוך"
-                    : item.itemType === "store_credit"
-                      ? "סניף / קבלה"
-                      : "נוסף על ידי"}
-                </span>
-                <div className="min-w-0 text-left font-medium text-ink">
-                  {item.itemType === "document" ? (
-                    <span className="break-words">
-                      {item.metadata.documentCategory}
-                      {item.metadata.ownerName && ` · ${item.metadata.ownerName}`}
-                    </span>
-                  ) : item.itemType === "store_credit" ? (
-                    <div>
-                      <span className="break-words">
-                        {item.metadata.branch || "לא צוין"}
-                      </span>
-                      {item.metadata.receiptNumber && (
-                        <span
-                          dir="ltr"
-                          className="block break-all font-mono text-xs text-ink-muted"
-                        >
-                          {item.metadata.receiptNumber}
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="break-words">{item.createdByName}</span>
-                  )}
-                </div>
-              </div>
-
-              {/* Row 3: Redeem URL for Gift Cards (validated http/https only) */}
-              {redeemUrl && (
-                <a
-                  href={redeemUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between px-4 py-3 text-sm font-semibold text-brand transition-colors hover:bg-brand-soft/45"
-                >
-                  <span>מעבר לאתר המימוש</span>
-                  <ExternalLink className="h-4 w-4 shrink-0" />
-                </a>
-              )}
-
-              {/* Row 4: Notes */}
-              {item.notes && (
-                <div className="px-4 py-3 text-sm leading-relaxed text-ink-secondary">
-                  <div className="mb-1 text-[11px] font-semibold text-ink-muted">
-                    הערות
-                  </div>
-                  <p className="whitespace-pre-wrap break-words text-[13.5px]">
-                    {item.notes}
-                  </p>
-                </div>
-              )}
-
-              {/* Row 5: Tags */}
-              {item.tags.length > 0 && (
-                <div id="detail-sheet-tags" className="px-4 py-3">
-                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-ink-muted">
-                    <Tag className="h-3 w-3" />
-                    <span>תגיות</span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {item.tags.map((tag) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => {
-                          onSelectTag?.(tag);
-                          onClose();
-                        }}
-                        className="inline-flex items-center rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
-                      >
-                        #{tag}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Attachments Section (Quick Attach + Full-Screen Zoomable Viewer) */}
-            <div className="rounded-[22px] border border-hairline/80 bg-card/60 p-3.5 backdrop-blur-sm">
-              <input
-                ref={quickFileInputRef}
-                id="quick-attach-input"
-                type="file"
-                accept="image/*,application/pdf"
-                multiple
-                onChange={handleQuickAttachChange}
-                className="hidden"
-              />
-
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-ink-secondary">
-                  קבצים מצורפים ({item.attachments.length})
-                </span>
-                <button
-                  id="quick-attach-button"
-                  type="button"
-                  disabled={uploadingFiles || isOffline}
-                  title={isOffline ? "הוספת קבצים זמינה רק עם חיבור לאינטרנט" : undefined}
-                  onClick={() => quickFileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-[11.5px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
-                >
-                  {uploadingFiles ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Plus className="h-3.5 w-3.5" />
-                  )}
-                  <span>{uploadingFiles ? "מעלה..." : "צרף קובץ"}</span>
-                </button>
-              </div>
-
-              {loadingUrls && (
-                <p className="mb-2 text-[11px] text-ink-muted">
-                  טוען קישור מאובטח...
-                </p>
-              )}
-
-              {isOffline &&
-                item.attachments.some(
-                  (att) => !signedUrls[att.id] && !att.previewUrl
-                ) && (
-                  <p className="mb-2 text-[11px] text-ink-muted">
-                    קבצים השמורים בענן ייטענו כשיחזור החיבור — קודים וברקודים
-                    זמינים כרגיל.
-                  </p>
-                )}
-
-              {item.attachments.length > 0 ? (
-                <ul className="space-y-2">
-                  {item.attachments.map((att) => {
-                    const resolvedUrl = att.isEncrypted
-                      ? signedUrls[att.id]
-                      : signedUrls[att.id] ?? att.previewUrl;
-                    const isImage = att.mimeType.startsWith("image/");
-                    const isPdf = att.mimeType === "application/pdf";
-                    const sizeKb = Math.max(
-                      1,
-                      Math.round(att.fileSizeBytes / 1024)
-                    );
-                    const isRemoving = deletingAttId === att.id;
-
-                    return (
-                      <li
-                        key={att.id}
-                        className="overflow-hidden rounded-2xl border border-hairline/75 bg-card/85"
-                      >
-                        {isImage && resolvedUrl && (
-                          <button
-                            type="button"
-                            onClick={() => openLightboxForId(att.id)}
-                            aria-label={`הגדל תמונה ${att.fileName}`}
-                            className="group relative block w-full border-b border-hairline/70 bg-subtle/40 p-2 text-center"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={resolvedUrl}
-                              alt={att.fileName}
-                              onError={() => handleAttachmentImageError(att.id)}
-                              className="max-h-52 w-full rounded-xl object-contain"
-                            />
-                            <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs opacity-90 transition-opacity group-hover:opacity-100">
-                              <Expand className="h-3 w-3" />
-                              הגדל
-                            </span>
-                          </button>
-                        )}
-                        <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <Paperclip className="h-3.5 w-3.5 shrink-0 text-brand" />
-                            <span
-                              dir="ltr"
-                              className="truncate font-mono text-xs text-ink"
-                            >
-                              {att.fileName}
-                            </span>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <span
-                              dir="ltr"
-                              className="text-[11px] text-ink-muted tabular-nums"
-                            >
-                              {sizeKb} KB
-                            </span>
-                            {resolvedUrl && (
-                              <button
-                                type="button"
-                                onClick={() => openLightboxForId(att.id)}
-                                className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
-                              >
-                                <Expand className="h-3 w-3" />
-                                <span>{isPdf ? "צפה PDF" : "צפה"}</span>
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              disabled={isRemoving || isOffline}
-                              title={
-                                isOffline
-                                  ? "מחיקת קבצים זמינה רק עם חיבור לאינטרנט"
-                                  : undefined
-                              }
-                              onClick={() =>
-                                handleDeleteAttachmentClick(att.id)
-                              }
-                              aria-label={`הסר קובץ ${att.fileName}`}
-                              className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
-                            >
-                              {isRemoving ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Trash2 className="h-3.5 w-3.5" />
-                              )}
-                            </button>
-                          </div>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <div className="rounded-xl border border-dashed border-hairline/80 bg-subtle/35 px-3.5 py-2.5 text-center text-[11.5px] text-ink-muted">
-                  אין קבצים מצורפים — ניתן לצרף תמונות שובר או קבצי PDF בלחיצה
-                  למעלה.
-                </div>
-              )}
-            </div>
+            <ItemAttachmentsSection
+              attachments={item.attachments}
+              signedUrls={signedUrls}
+              loadingUrls={loadingUrls}
+              uploadingFiles={uploadingFiles}
+              deletingAttId={deletingAttId}
+              isOffline={isOffline}
+              quickFileInputRef={quickFileInputRef}
+              onQuickAttachChange={handleQuickAttachChange}
+              onOpenLightbox={openLightboxForId}
+              onImageError={handleAttachmentImageError}
+              onDeleteAttachment={handleDeleteAttachmentClick}
+            />
           </div>
 
           {/* Pinned Action Footer with Two-Step Delete Confirmation */}
