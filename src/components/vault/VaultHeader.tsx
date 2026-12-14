@@ -1,0 +1,137 @@
+"use client";
+
+import Image from "next/image";
+import { Bell, Search, X } from "lucide-react";
+import { MobileHeaderMenu } from "@/components/MobileHeaderMenu";
+import type { VaultNavTab } from "@/hooks/useVaultFilters";
+import type { FamilyMember, HouseholdSummary } from "@/lib/auth";
+
+export interface VaultHeaderProps {
+  pageTitle: string;
+  activeTab: VaultNavTab;
+  tabTransitionDir: "forward" | "backward" | "none";
+  searchQuery: string;
+  expiryAlertCount: number;
+  isLiveMode: boolean;
+  isAdmin: boolean;
+  isOffline: boolean;
+  isRefreshing: boolean;
+  currentMember: FamilyMember | null;
+  households: HouseholdSummary[];
+  onSearchChange: (value: string) => void;
+  onOpenExpiry: () => void;
+  onManualRefresh: () => void;
+  onOpenShortcut: () => void;
+  onOpenMembers: () => void;
+  onOpenSettings: () => void;
+}
+
+export function VaultHeader({
+  pageTitle,
+  activeTab,
+  tabTransitionDir,
+  searchQuery,
+  expiryAlertCount,
+  isLiveMode,
+  isAdmin,
+  isOffline,
+  isRefreshing,
+  currentMember,
+  households,
+  onSearchChange,
+  onOpenExpiry,
+  onManualRefresh,
+  onOpenShortcut,
+  onOpenMembers,
+  onOpenSettings,
+}: VaultHeaderProps) {
+  return (
+    <header className="glass-bar header-safe-top sticky top-0 z-[45] border-b border-hairline/60 px-4 pb-2.5 lg:px-8 lg:py-3.5">
+      <div className="mx-auto flex max-w-4xl flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+        {/* Top Row: Brand/Title + Clean 2-Orb Action Cluster (Mobile) */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Image
+              src="/icons/icon-192.png"
+              alt="הכספת המשפחתית"
+              width={34}
+              height={34}
+              className="shrink-0 rounded-2xl shadow-sm ring-1 ring-white/50 lg:hidden"
+            />
+            <div className="min-w-0">
+              <h1
+                key={searchQuery ? "search" : activeTab}
+                className={`truncate text-lg font-bold leading-tight tracking-tight text-ink lg:text-2xl ${
+                  tabTransitionDir !== "none" || searchQuery
+                    ? "animate-tab-panel-in"
+                    : ""
+                }`}
+              >
+                {pageTitle}
+              </h1>
+              <p className="truncate text-[11px] text-ink-muted lg:hidden">
+                {isLiveMode && currentMember
+                  ? `${currentMember.householdName} • ${currentMember.displayName}`
+                  : "תצוגת דמו"}
+              </p>
+            </div>
+          </div>
+
+          {/* Mobile Floating Glass Orbs (Reminders Bell + Liquid Glass Menu Dropdown) */}
+          <div className="flex shrink-0 items-center gap-2 lg:hidden">
+            <button
+              id="mobile-expiry-reminders-button"
+              type="button"
+              onClick={onOpenExpiry}
+              aria-label="תזכורות תפוגה"
+              className="liquid-orb relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand"
+            >
+              <Bell className="h-4.5 w-4.5" />
+              {expiryAlertCount > 0 && (
+                <span className="absolute -top-0.5 -left-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-white shadow-xs tabular-nums">
+                  {expiryAlertCount}
+                </span>
+              )}
+            </button>
+
+            <MobileHeaderMenu
+              isLiveMode={isLiveMode}
+              isAdmin={isAdmin}
+              isOffline={isOffline}
+              isRefreshing={isRefreshing}
+              currentMember={currentMember}
+              households={households}
+              onManualRefresh={onManualRefresh}
+              onOpenShortcut={onOpenShortcut}
+              onOpenMembers={onOpenMembers}
+              onOpenSettings={onOpenSettings}
+            />
+          </div>
+        </div>
+
+        {/* Floating Pill Liquid Glass Search Bubble */}
+        <div className="relative w-full lg:max-w-sm">
+          <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+          <input
+            id="global-search-input"
+            type="search"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="חיפוש חנות, ביטוח, קוד, סניף..."
+            className="liquid-pill h-10 w-full rounded-full pr-10 pl-9 text-base text-ink placeholder:text-ink-muted transition-all focus:outline-none focus:ring-2 focus:ring-brand/40 sm:text-sm"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="נקה חיפוש"
+              onClick={() => onSearchChange("")}
+              className="absolute left-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-ink-muted/20 text-ink-secondary hover:bg-ink-muted/35 hover:text-ink"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

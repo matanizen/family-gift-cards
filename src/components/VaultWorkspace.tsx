@@ -9,26 +9,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
-import {
-  AlertTriangle,
-  ArrowUpDown,
-  Bell,
-  FileText,
-  Gift,
-  Home,
-  Plus,
-  RefreshCw,
-  Search,
-  Settings,
-  ShieldCheck,
-  Smartphone,
-  Tag,
-  Users,
-  WifiOff,
-  X,
-} from "lucide-react";
+import { FileText, Gift, Home, WifiOff } from "lucide-react";
 import {
   createVaultItemAction,
   deductBalanceAction,
@@ -44,9 +26,16 @@ import {
   updateE2eeVaultItemAction,
 } from "@/app/actions/e2ee";
 import type { SaveVaultItemPayload } from "@/components/AddItemModal";
-import { MobileHeaderMenu } from "@/components/MobileHeaderMenu";
-import { SignOutButton } from "@/components/SignOutButton";
 import { VaultItemCard } from "@/components/VaultItemCard";
+import { VaultBottomDock } from "@/components/vault/VaultBottomDock";
+import {
+  VaultDesktopSidebar,
+  type VaultNavItem,
+} from "@/components/vault/VaultDesktopSidebar";
+import { VaultEmptyState } from "@/components/vault/VaultEmptyState";
+import { VaultFilterBar } from "@/components/vault/VaultFilterBar";
+import { VaultHeader } from "@/components/vault/VaultHeader";
+import { VaultHeroCard } from "@/components/vault/VaultHeroCard";
 import { useE2eeSession } from "@/hooks/useE2eeSession";
 import { useOfflineVault } from "@/hooks/useOfflineVault";
 import {
@@ -71,10 +60,9 @@ import {
   formatSyncClockTime,
   useOnlineStatus,
 } from "@/lib/offline-cache";
-import { VAULT_SORT_OPTIONS, type VaultSortOption } from "@/lib/vault-sort";
+import type { VaultSortOption } from "@/lib/vault-sort";
 import {
   appendBalanceHistory,
-  formatMoney,
   getLocalTodayIso,
   inferMimeTypeFromName,
   isBalanceItem,
@@ -1406,7 +1394,7 @@ export function VaultWorkspace({
     }
   };
 
-  const navItems: { id: NavTab; label: string; icon: typeof Home }[] = [
+  const navItems: VaultNavItem[] = [
     { id: "home", label: "ראשי", icon: Home },
     { id: "vouchers", label: "שוברים וזיכויים", icon: Gift },
     { id: "documents", label: "מסמכים", icon: FileText },
@@ -1464,10 +1452,38 @@ export function VaultWorkspace({
     setCashierItemId(clicked.id);
   }, []);
 
+  const handleOpenAddModal = useCallback(() => {
+    if (isOffline) {
+      showToast(
+        "אין חיבור לאינטרנט — צפייה וברקודים לקופה זמינים, הוספה תתאפשר כשיחזור החיבור"
+      );
+      return;
+    }
+    setIsAddOpen(true);
+  }, [isOffline, showToast]);
+
+  const handleOpenShortcutModal = useCallback(() => {
+    if (isOffline) {
+      showToast("הגדרת קיצור דרך זמינה רק עם חיבור לאינטרנט");
+      return;
+    }
+    setIsShortcutOpen(true);
+  }, [isOffline, showToast]);
+
+  const handleOpenMembersModal = useCallback(() => {
+    if (isOffline) {
+      showToast("ניהול חברי משפחה זמין רק עם חיבור לאינטרנט");
+      return;
+    }
+    setIsMembersOpen(true);
+  }, [isOffline, showToast]);
+
   const defaultAddType: VaultItemType =
     activeTab === "documents" ? "document" : "gift_card";
 
   const isAdmin = currentMember?.role === "admin";
+  const expiryAlertCount =
+    summary.expiringSoon.length + summary.expiredActive.length;
   const pageTitle = searchQuery
     ? "תוצאות חיפוש"
     : activeTab === "home"
@@ -1517,315 +1533,49 @@ export function VaultWorkspace({
       data-offline-ready={offlineReady ? "true" : undefined}
       className="min-h-dvh text-ink lg:flex"
     >
-      {/* Desktop Floating Liquid Glass Navigation Rail (RTL — macOS Tahoe / iPadOS 26) */}
-      <aside className="liquid-glass hidden lg:sticky lg:top-4 lg:my-4 lg:mr-4 lg:flex lg:h-[calc(100dvh-2rem)] lg:w-68 lg:shrink-0 lg:flex-col lg:justify-between lg:rounded-[30px] lg:p-5">
-        <div>
-          <div className="flex items-center gap-3 px-1">
-            <Image
-              src="/icons/icon-192.png"
-              alt="הכספת המשפחתית"
-              width={42}
-              height={42}
-              className="rounded-2xl shadow-sm ring-1 ring-white/50"
-            />
-            <div>
-              <div className="text-base font-bold tracking-tight text-ink">
-                הכספת המשפחתית
-              </div>
-              <div className="text-xs text-ink-muted">
-                שוברים ומסמכים במקום אחד
-              </div>
-            </div>
-          </div>
-
-          <button
-            id="desktop-add-button"
-            type="button"
-            onClick={() => {
-              if (isOffline) {
-                showToast(
-                  "אין חיבור לאינטרנט — צפייה וברקודים לקופה זמינים, הוספה תתאפשר כשיחזור החיבור"
-                );
-                return;
-              }
-              setIsAddOpen(true);
-            }}
-            className="liquid-brand-btn mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-white"
-          >
-            <Plus className="h-4.5 w-4.5" />
-            הוספה חדשה
-          </button>
-
-          <nav aria-label="ניווט ראשי" className="mt-5 space-y-1">
-            <div className="relative grid grid-rows-3 gap-1.5">
-              <span
-                aria-hidden="true"
-                className="liquid-tab-indicator pointer-events-none absolute inset-x-0 top-0 h-11 rounded-full"
-                style={{
-                  transform: `translate3d(0, calc(${Math.max(0, activeNavIndex)} * (100% + 6px)), 0)`,
-                  opacity: activeNavIndex >= 0 ? 1 : 0,
-                }}
-              />
-              {navItems.map(({ id, label, icon: Icon }) => {
-                const active = activeTab === id && !searchQuery;
-                return (
-                  <button
-                    key={id}
-                    id={`desktop-nav-${id}`}
-                    type="button"
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => handleNavigateTab(id)}
-                    className={`relative z-10 flex h-11 w-full items-center gap-3 rounded-full px-4 text-sm transition-colors duration-200 ${
-                      active
-                        ? "font-semibold text-brand"
-                        : "font-medium text-ink-secondary hover:bg-subtle/60 hover:text-ink"
-                    }`}
-                  >
-                    <Icon
-                      className={`h-4.5 w-4.5 transition-transform duration-250 ${
-                        active ? "scale-110" : "scale-100"
-                      }`}
-                    />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="my-3 h-px bg-hairline/80" />
-            <div className="px-4 pb-1 text-[11px] font-semibold tracking-wide text-ink-muted">
-              כלים וניהול
-            </div>
-
-            <button
-              id="desktop-expiry-reminders-button"
-              type="button"
-              onClick={() => setIsExpiryOpen(true)}
-              className="flex w-full items-center justify-between gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
-            >
-              <span className="flex items-center gap-3">
-                <Bell className="h-4.5 w-4.5" />
-                <span>תזכורות תפוגה</span>
-              </span>
-              {summary.expiringSoon.length + summary.expiredActive.length >
-                0 && (
-                <span className="rounded-full bg-gold-soft px-2 py-0.5 text-[11px] font-bold text-gold tabular-nums">
-                  {summary.expiringSoon.length + summary.expiredActive.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              id="desktop-shortcut-button"
-              type="button"
-              onClick={() => {
-                if (isOffline) {
-                  showToast("הגדרת קיצור דרך זמינה רק עם חיבור לאינטרנט");
-                  return;
-                }
-                setIsShortcutOpen(true);
-              }}
-              className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
-            >
-              <Smartphone className="h-4.5 w-4.5" />
-              <span>שיתוף מהאייפון</span>
-            </button>
-
-            <button
-              id="desktop-settings-button"
-              type="button"
-              onClick={() => setIsSettingsOpen(true)}
-              className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
-            >
-              <Settings className="h-4.5 w-4.5" />
-              <span>הגדרות וגיבוי</span>
-            </button>
-
-            {isLiveMode && isAdmin && (
-              <button
-                id="desktop-family-members-button"
-                type="button"
-                onClick={() => {
-                  if (isOffline) {
-                    showToast("ניהול חברי משפחה זמין רק עם חיבור לאינטרנט");
-                    return;
-                  }
-                  setIsMembersOpen(true);
-                }}
-                className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
-              >
-                <Users className="h-4.5 w-4.5" />
-                <span>ניהול משפחה</span>
-              </button>
-            )}
-          </nav>
-        </div>
-
-        {/* Account / Security Status Footer */}
-        {isLiveMode && currentMember ? (
-          <div className="rounded-[22px] border border-hairline bg-subtle/80 p-3.5 text-xs backdrop-blur-md">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2 font-semibold text-brand">
-                <ShieldCheck className="h-4 w-4 shrink-0" />
-                <span className="truncate">שלום, {currentMember.displayName}</span>
-              </div>
-              <button
-                id="desktop-sync-button"
-                type="button"
-                onClick={handleManualRefresh}
-                aria-label="סנכרן נתונים מהענן"
-                title="סנכרן נתונים מהענן"
-                className="liquid-orb flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted hover:text-brand"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-brand" : ""}`}
-                />
-              </button>
-            </div>
-            <div
-              dir="ltr"
-              className="mt-1 truncate text-right font-mono text-[11px] text-ink-muted"
-            >
-              {currentMember.email}
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsSettingsOpen(true)}
-              className="mt-2 flex w-full items-center justify-between gap-2 rounded-full bg-card/75 px-2.5 py-1 text-[11px] font-semibold text-ink-secondary transition-colors hover:text-brand"
-            >
-              <span className="truncate">{currentMember.householdName}</span>
-              {households.length > 1 && (
-                <span className="shrink-0 rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] text-brand tabular-nums">
-                  {households.length}
-                </span>
-              )}
-            </button>
-            <div className="mt-2.5 border-t border-hairline pt-2">
-              <SignOutButton
-                id="desktop-sign-out-button"
-                label="התנתק מהחשבון"
-                className="w-full justify-start rounded-full px-2 py-1"
-              />
-            </div>
-          </div>
-        ) : (
-          <div className="rounded-[22px] border border-hairline bg-subtle/80 p-3.5 text-xs backdrop-blur-md">
-            <div className="flex items-center gap-2 font-semibold text-brand">
-              <ShieldCheck className="h-4 w-4" />
-              מצב תצוגת דמו מקומית
-            </div>
-            <p className="mt-1.5 leading-relaxed text-ink-secondary">
-              הוסף משתני Supabase ב-Vercel כדי להפעיל התחברות Google ושמירה
-              בענן.
-            </p>
-          </div>
-        )}
-      </aside>
+      {/* Desktop Floating Liquid Glass Navigation Rail */}
+      <VaultDesktopSidebar
+        navItems={navItems}
+        activeTab={activeTab}
+        activeNavIndex={activeNavIndex}
+        searchQuery={searchQuery}
+        expiryAlertCount={expiryAlertCount}
+        isLiveMode={isLiveMode}
+        isAdmin={isAdmin}
+        isRefreshing={isRefreshing}
+        currentMember={currentMember}
+        households={households}
+        onNavigateTab={handleNavigateTab}
+        onAddNew={handleOpenAddModal}
+        onOpenExpiry={() => setIsExpiryOpen(true)}
+        onOpenShortcut={handleOpenShortcutModal}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenMembers={handleOpenMembersModal}
+        onManualRefresh={handleManualRefresh}
+      />
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sticky Translucent Liquid Glass Header (z-[45] sits above mobile z-40 bottom dock) */}
-        <header className="glass-bar header-safe-top sticky top-0 z-[45] border-b border-hairline/60 px-4 pb-2.5 lg:px-8 lg:py-3.5">
-          <div className="mx-auto flex max-w-4xl flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
-            {/* Top Row: Brand/Title + Clean 2-Orb Action Cluster (Mobile) */}
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <Image
-                  src="/icons/icon-192.png"
-                  alt="הכספת המשפחתית"
-                  width={34}
-                  height={34}
-                  className="shrink-0 rounded-2xl shadow-sm ring-1 ring-white/50 lg:hidden"
-                />
-                <div className="min-w-0">
-                  <h1
-                    key={searchQuery ? "search" : activeTab}
-                    className={`truncate text-lg font-bold leading-tight tracking-tight text-ink lg:text-2xl ${
-                      tabTransitionDir !== "none" || searchQuery
-                        ? "animate-tab-panel-in"
-                        : ""
-                    }`}
-                  >
-                    {pageTitle}
-                  </h1>
-                  <p className="truncate text-[11px] text-ink-muted lg:hidden">
-                    {isLiveMode && currentMember
-                      ? `${currentMember.householdName} • ${currentMember.displayName}`
-                      : "תצוגת דמו"}
-                  </p>
-                </div>
-              </div>
-
-              {/* Mobile Floating Glass Orbs (Option A: Reminders Bell + Liquid Glass Menu Dropdown) */}
-              <div className="flex shrink-0 items-center gap-2 lg:hidden">
-                <button
-                  id="mobile-expiry-reminders-button"
-                  type="button"
-                  onClick={() => setIsExpiryOpen(true)}
-                  aria-label="תזכורות תפוגה"
-                  className="liquid-orb relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand"
-                >
-                  <Bell className="h-4.5 w-4.5" />
-                  {summary.expiringSoon.length + summary.expiredActive.length >
-                    0 && (
-                    <span className="absolute -top-0.5 -left-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-white shadow-xs tabular-nums">
-                      {summary.expiringSoon.length +
-                        summary.expiredActive.length}
-                    </span>
-                  )}
-                </button>
-
-                <MobileHeaderMenu
-                  isLiveMode={isLiveMode}
-                  isAdmin={isAdmin}
-                  isOffline={isOffline}
-                  isRefreshing={isRefreshing}
-                  currentMember={currentMember}
-                  households={households}
-                  onManualRefresh={handleManualRefresh}
-                  onOpenShortcut={() => {
-                    if (isOffline) {
-                      showToast("הגדרת קיצור דרך זמינה רק עם חיבור לאינטרנט");
-                      return;
-                    }
-                    setIsShortcutOpen(true);
-                  }}
-                  onOpenMembers={() => {
-                    if (isOffline) {
-                      showToast("ניהול חברי משפחה זמין רק עם חיבור לאינטרנט");
-                      return;
-                    }
-                    setIsMembersOpen(true);
-                  }}
-                  onOpenSettings={() => setIsSettingsOpen(true)}
-                />
-              </div>
-            </div>
-
-            {/* Floating Pill Liquid Glass Search Bubble */}
-            <div className="relative w-full lg:max-w-sm">
-              <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-              <input
-                id="global-search-input"
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="חיפוש חנות, ביטוח, קוד, סניף..."
-                className="liquid-pill h-10 w-full rounded-full pr-10 pl-9 text-base sm:text-sm text-ink placeholder:text-ink-muted transition-all focus:outline-none focus:ring-2 focus:ring-brand/40"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="נקה חיפוש"
-                  onClick={() => setSearchQuery("")}
-                  className="absolute left-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-ink-muted/20 text-ink-secondary hover:bg-ink-muted/35 hover:text-ink"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-        </header>
+        {/* Sticky Translucent Liquid Glass Header */}
+        <VaultHeader
+          pageTitle={pageTitle}
+          activeTab={activeTab}
+          tabTransitionDir={tabTransitionDir}
+          searchQuery={searchQuery}
+          expiryAlertCount={expiryAlertCount}
+          isLiveMode={isLiveMode}
+          isAdmin={isAdmin}
+          isOffline={isOffline}
+          isRefreshing={isRefreshing}
+          currentMember={currentMember}
+          households={households}
+          onSearchChange={setSearchQuery}
+          onOpenExpiry={() => setIsExpiryOpen(true)}
+          onManualRefresh={handleManualRefresh}
+          onOpenShortcut={handleOpenShortcutModal}
+          onOpenMembers={handleOpenMembersModal}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+        />
 
         {/* Scrollable Workspace Content */}
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-32 pt-3.5 lg:px-8 lg:pb-12 lg:pt-5">
@@ -1854,450 +1604,85 @@ export function VaultWorkspace({
 
           {/* Directional RTL Animated Tab Viewport */}
           <div key={activeTab} className={tabContentAnimClass}>
-          {/* Apple Wallet Ocean Blue Liquid Glass Hero Card (Home Tab) */}
-          {activeTab === "home" && !searchQuery && (
-            <section
-              id="home-balance-hero"
-              aria-label="סיכום יתרות"
-              className="liquid-hero mb-4 overflow-hidden rounded-[26px] p-4 text-white sm:mb-5 sm:rounded-[30px] sm:p-6"
-            >
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-                <div className="min-w-0">
-                  <div className="flex items-center justify-between gap-2 sm:block">
-                    <p className="text-[11px] font-medium tracking-wide text-white/80 sm:text-xs">
-                      יתרת שוברים וזיכויים זמינה
-                    </p>
-                  </div>
-
-                  <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                    <div className="text-[2.15rem] font-bold leading-none tracking-tight tabular-nums sm:text-[2.65rem]">
-                      {formatMoney(summary.totalBalanceIls, "ILS")}
-                    </div>
-                    {summary.secondaryCurrencies.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-white/95 tabular-nums">
-                        {summary.secondaryCurrencies.map((curr) => (
-                          <span
-                            key={curr}
-                            className="rounded-full border border-white/25 bg-white/16 px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-md"
-                          >
-                            + {formatMoney(summary.totalsByCurrency[curr], curr)}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Unified Frosted Glass Counter Capsule */}
-                <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-white/22 bg-white/14 px-3 py-1.5 text-[11.5px] backdrop-blur-md sm:px-3.5 sm:text-xs">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-bold tabular-nums">
-                      {summary.activeVouchersCount}
-                    </span>
-                    <span className="text-white/85">שוברים פעילים</span>
-                  </div>
-                  <span
-                    aria-hidden="true"
-                    className="h-3.5 w-px shrink-0 bg-white/25"
-                  />
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-bold tabular-nums">
-                      {summary.documentsCount}
-                    </span>
-                    <span className="text-white/85">מסמכים</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Expiring Soon or Expired Frosted Alert Capsule */}
-              {(summary.expiringSoon.length > 0 ||
-                summary.expiredActive.length > 0) && (
-                <button
-                  id="expiring-soon-banner"
-                  type="button"
-                  onClick={() => setIsExpiryOpen(true)}
-                  className="mt-3.5 flex w-full items-center justify-between gap-2.5 rounded-2xl border border-white/22 bg-white/15 px-3.5 py-2 text-right text-xs backdrop-blur-md transition-all hover:bg-white/22 active:scale-[0.99]"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#FFE08A]" />
-                    <span className="truncate font-medium">
-                      {summary.expiringSoon.length > 0
-                        ? summary.expiringSoon.length === 1
-                          ? `פג תוקף בקרוב: ${summary.expiringSoon[0].title}`
-                          : `${summary.expiringSoon.length} פריטים שפג תוקפם ב-30 הימים הקרובים`
-                        : `${summary.expiredActive.length} פריטים שפג תוקפם — לחץ לבדיקה`}
-                    </span>
-                  </div>
-                  <span className="shrink-0 text-[11px] font-semibold text-[#FFE08A]">
-                    לתזכורות
-                  </span>
-                </button>
-              )}
-            </section>
-          )}
-
-          {/* Contextual Sub-Filters */}
-          {!searchQuery && activeTab === "vouchers" && (
-            <>
-              {/* Compact Multi-Currency Active Vouchers Summary Strip */}
-              <div
-                id="vouchers-summary-strip"
-                className="liquid-glass mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[20px] px-3.5 py-2.5"
-              >
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="text-[11px] font-medium text-ink-muted">
-                    יתרה פעילה
-                  </span>
-                  <span className="text-[15px] font-bold text-brand tabular-nums">
-                    {formatMoney(summary.totalBalanceIls, "ILS")}
-                  </span>
-                  {summary.secondaryCurrencies.map((curr) => (
-                    <span
-                      key={curr}
-                      className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand tabular-nums"
-                    >
-                      + {formatMoney(summary.totalsByCurrency[curr], curr)}
-                    </span>
-                  ))}
-                  <span className="text-[11px] text-ink-muted tabular-nums">
-                    · {summary.activeVouchersCount} פעילים
-                  </span>
-                </div>
-
-                {summary.expiringVouchersSoon.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setIsExpiryOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-[11px] font-semibold text-warning transition-colors hover:bg-warning hover:text-white"
-                  >
-                    <AlertTriangle className="h-3 w-3 shrink-0" />
-                    <span>
-                      {summary.expiringVouchersSoon.length === 1
-                        ? "שובר 1 פג תוקף בקרוב"
-                        : `${summary.expiringVouchersSoon.length} פגי תוקף בקרוב`}
-                    </span>
-                  </button>
-                )}
-              </div>
-
-              <div
-                id="voucher-filter-bar"
-                className="mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
-              >
-                {(
-                  [
-                    { id: "all", label: "הכל" },
-                    { id: "gift_card", label: "שוברי מתנה" },
-                    { id: "store_credit", label: "זיכויים" },
-                    { id: "used", label: "נוצלו" },
-                  ] as { id: VoucherFilter; label: string }[]
-                ).map((pill) => {
-                  const active = voucherFilter === pill.id;
-                  return (
-                    <button
-                      key={pill.id}
-                      id={`voucher-filter-${pill.id}`}
-                      type="button"
-                      onClick={() => setVoucherFilter(pill.id)}
-                      className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
-                        active
-                          ? "liquid-brand-btn text-white"
-                          : "liquid-pill text-ink-secondary hover:text-ink"
-                      }`}
-                    >
-                      {pill.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
-
-          {!searchQuery && activeTab === "documents" && (
-            <div
-              id="doc-filter-bar"
-              className="mb-3 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
-            >
-              {["הכל", ...allDocumentCategories].map((cat) => {
-                const active =
-                  effectiveDocCategoryFilter.toLowerCase() ===
-                  cat.toLowerCase();
-                return (
-                  <button
-                    key={cat}
-                    id={`doc-filter-${cat}`}
-                    type="button"
-                    onClick={() => setDocCategoryFilter(cat)}
-                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
-                      active
-                        ? "liquid-brand-btn text-white"
-                        : "liquid-pill text-ink-secondary hover:text-ink"
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Quiet Tag Filter Strip (Single-Row Scrollable Capsules) */}
-          {!searchQuery && tabScopedTags.length > 0 && (
-            <div
-              id="tag-filter-bar"
-              className="mb-3.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
-            >
-              <span
-                className="inline-flex shrink-0 items-center pl-0.5 text-ink-muted"
-                title="סינון לפי תגית"
-              >
-                <Tag className="h-3.5 w-3.5" />
-                <span className="sr-only">תגיות:</span>
-              </span>
-              {activeTagFilter && (
-                <button
-                  id="clear-tag-filter"
-                  type="button"
-                  onClick={() => setActiveTagFilter(null)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
-                >
-                  <X className="h-3 w-3" />
-                  נקה
-                </button>
-              )}
-              {tabScopedTags.map((tag) => {
-                const active =
-                  activeTagFilter !== null &&
-                  activeTagFilter.toLowerCase() === tag.toLowerCase();
-                return (
-                  <button
-                    key={tag}
-                    id={`tag-filter-${tag}`}
-                    type="button"
-                    onClick={() => handleToggleTagFilter(tag)}
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all active:scale-95 ${
-                      active
-                        ? "liquid-brand-btn text-white font-semibold"
-                        : "border border-hairline/80 bg-card/60 text-ink-secondary backdrop-blur-sm hover:border-brand/30 hover:text-brand"
-                    }`}
-                  >
-                    #{tag}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Section Heading & Smart Sort Pill */}
-          <div className="mb-2.5 flex items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h2 className="text-[13px] font-semibold text-ink-secondary">
-                {searchQuery
-                  ? `נמצאו ${visibleItems.length} תוצאות`
-                  : activeTab === "home"
-                    ? "פריטים פעילים בכספת"
-                    : activeTab === "vouchers"
-                      ? "שוברים וזיכויים"
-                      : "מסמכים חשובים"}
-              </h2>
-              {!searchQuery && (
-                <span className="rounded-full bg-subtle/85 px-2 py-0.5 text-[11px] font-medium text-ink-muted tabular-nums">
-                  {visibleItems.length}
-                </span>
-              )}
-              {activeTagFilter && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">
-                  #{activeTagFilter}
-                  <button
-                    type="button"
-                    aria-label={`הסר סינון תגית ${activeTagFilter}`}
-                    onClick={() => setActiveTagFilter(null)}
-                    className="hover:text-ink"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              )}
-            </div>
-
-            {(visibleItems.length > 1 || effectiveSortBy !== "newest") && (
-              <label className="relative inline-flex shrink-0 items-center">
-                <ArrowUpDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-ink-muted" />
-                <select
-                  id="vault-sort-select"
-                  aria-label="מיון פריטים"
-                  value={effectiveSortBy}
-                  onChange={(e) =>
-                    setSortBy(e.target.value as VaultSortOption)
-                  }
-                  className="liquid-pill h-8 appearance-none rounded-full pr-7.5 pl-3 text-base font-medium text-ink-secondary transition-colors focus:outline-none focus:ring-2 focus:ring-brand/35 sm:text-[11.5px]"
-                >
-                  {VAULT_SORT_OPTIONS.filter(
-                    (opt) =>
-                      !opt.vouchersOnly ||
-                      activeTab !== "documents" ||
-                      Boolean(searchQuery)
-                  ).map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            {/* Apple Wallet Ocean Blue Liquid Glass Hero Card (Home Tab) */}
+            {activeTab === "home" && !searchQuery && (
+              <VaultHeroCard
+                summary={summary}
+                onOpenExpiry={() => setIsExpiryOpen(true)}
+              />
             )}
-          </div>
 
-          {/* Vault Items Grid */}
-          <div
-            key={`${voucherFilter}-${effectiveDocCategoryFilter}-${activeTagFilter ?? ""}`}
-            className={
-              voucherFilter !== "all" ||
-              effectiveDocCategoryFilter !== "הכל" ||
-              activeTagFilter !== null
-                ? "animate-tab-panel-in"
-                : undefined
-            }
-          >
-            {visibleItems.length > 0 ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
-                {visibleItems.map((item) => (
-                  <VaultItemCard
-                    key={item.id}
-                    item={item}
-                    todayIso={todayIso}
-                    isCopied={copiedId === item.id}
-                    activeTagFilter={activeTagFilter}
-                    onSelect={handleSelectCard}
-                    onCopyCode={handleCopyCode}
-                    onSelectTag={handleToggleTagFilter}
-                    onShowCashierCode={handleShowCashierCard}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="liquid-glass rounded-[30px] px-6 py-12 text-center">
-                <p className="text-sm font-semibold text-ink">
-                  {items.length === 0
-                    ? "הכספת המשפחתית עדיין ריקה"
-                    : "לא נמצאו פריטים להצגה"}
-                </p>
-                <p className="mt-1 text-xs text-ink-muted">
-                  {items.length === 0
-                    ? "הוסף את השובר, הזיכוי או המסמך הראשון — אפשר גם לסרוק ישירות מתמונה!"
-                    : "נסה לשנות את הסינון או הוסף פריט חדש לכספת המשפחתית."}
-                </p>
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  {searchQuery && (
-                    <button
-                      id="empty-clear-search"
-                      type="button"
-                      onClick={() => setSearchQuery("")}
-                      className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                      נקה חיפוש
-                    </button>
-                  )}
-                  {activeTagFilter && (
-                    <button
-                      id="empty-clear-tag"
-                      type="button"
-                      onClick={() => setActiveTagFilter(null)}
-                      className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-ink-secondary hover:text-ink"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                      נקה סינון תגית
-                    </button>
-                  )}
-                  <button
-                    id="empty-add-item-button"
-                    type="button"
-                    onClick={() => {
-                      if (isOffline) {
-                        showToast(
-                          "אין חיבור לאינטרנט — צפייה וברקודים לקופה זמינים, הוספה תתאפשר כשיחזור החיבור"
-                        );
-                        return;
-                      }
-                      setIsAddOpen(true);
-                    }}
-                    className="liquid-brand-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white"
-                  >
-                    <Plus className="h-4 w-4" />
-                    הוסף פריט חדש
-                  </button>
+            {/* Contextual Sub-Filters, Tags & Sort Bar */}
+            <VaultFilterBar
+              activeTab={activeTab}
+              searchQuery={searchQuery}
+              summary={summary}
+              voucherFilter={voucherFilter}
+              onVoucherFilterChange={setVoucherFilter}
+              allDocumentCategories={allDocumentCategories}
+              effectiveDocCategoryFilter={effectiveDocCategoryFilter}
+              onDocCategoryFilterChange={setDocCategoryFilter}
+              tabScopedTags={tabScopedTags}
+              activeTagFilter={activeTagFilter}
+              onToggleTagFilter={handleToggleTagFilter}
+              onClearTagFilter={() => setActiveTagFilter(null)}
+              visibleCount={visibleItems.length}
+              effectiveSortBy={effectiveSortBy}
+              onSortChange={setSortBy}
+              onOpenExpiry={() => setIsExpiryOpen(true)}
+            />
+
+            {/* Vault Items Grid */}
+            <div
+              key={`${voucherFilter}-${effectiveDocCategoryFilter}-${activeTagFilter ?? ""}`}
+              className={
+                voucherFilter !== "all" ||
+                effectiveDocCategoryFilter !== "הכל" ||
+                activeTagFilter !== null
+                  ? "animate-tab-panel-in"
+                  : undefined
+              }
+            >
+              {visibleItems.length > 0 ? (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
+                  {visibleItems.map((item) => (
+                    <VaultItemCard
+                      key={item.id}
+                      item={item}
+                      todayIso={todayIso}
+                      isCopied={copiedId === item.id}
+                      activeTagFilter={activeTagFilter}
+                      onSelect={handleSelectCard}
+                      onCopyCode={handleCopyCode}
+                      onSelectTag={handleToggleTagFilter}
+                      onShowCashierCode={handleShowCashierCard}
+                    />
+                  ))}
                 </div>
-              </div>
-            )}
-          </div>
+              ) : (
+                <VaultEmptyState
+                  totalItemsCount={items.length}
+                  searchQuery={searchQuery}
+                  activeTagFilter={activeTagFilter}
+                  onClearSearch={() => setSearchQuery("")}
+                  onClearTagFilter={() => setActiveTagFilter(null)}
+                  onAddNew={handleOpenAddModal}
+                />
+              )}
+            </div>
           </div>
         </main>
       </div>
 
       {/* Mobile Apple iOS 26 Floating Liquid Glass Pill Tab Bar + Detached "+" Orb */}
-      <nav
-        aria-label="ניווט תחתון"
-        className="bottom-safe-float pointer-events-none fixed inset-x-0 z-40 px-4 lg:hidden"
-      >
-        <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-2.5">
-          {/* Floating Liquid Glass Capsule with Spring-Gliding Active Pill */}
-          <div className="liquid-dock flex-1 rounded-full p-1.5">
-            <div className="relative grid grid-cols-3">
-              <span
-                aria-hidden="true"
-                className="liquid-tab-indicator pointer-events-none absolute inset-y-0 right-0 w-1/3 rounded-full"
-                style={{
-                  transform: `translate3d(${Math.max(0, activeNavIndex) * -100}%, 0, 0)`,
-                  opacity: activeNavIndex >= 0 ? 1 : 0,
-                }}
-              />
-              {navItems.map(({ id, label, icon: Icon }) => {
-                const active = activeTab === id && !searchQuery;
-                return (
-                  <button
-                    key={id}
-                    id={`mobile-nav-${id}`}
-                    type="button"
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => handleNavigateTab(id)}
-                    className={`relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-full px-2 py-2 text-[10px] transition-colors duration-200 active:scale-95 ${
-                      active
-                        ? "font-semibold text-brand"
-                        : "font-medium text-ink-secondary hover:text-ink"
-                    }`}
-                  >
-                    <Icon
-                      className={`h-4.5 w-4.5 transition-transform duration-300 ${
-                        active ? "-translate-y-0.5 scale-110" : "scale-100"
-                      }`}
-                    />
-                    <span className="truncate">{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Detached Circular Ocean Blue Liquid Glass "+" Orb */}
-          <button
-            id="mobile-add-button"
-            type="button"
-            onClick={() => {
-              if (isOffline) {
-                showToast(
-                  "אין חיבור לאינטרנט — צפייה וברקודים לקופה זמינים, הוספה תתאפשר כשיחזור החיבור"
-                );
-                return;
-              }
-              setIsAddOpen(true);
-            }}
-            aria-label="הוספה חדשה"
-            className="liquid-brand-btn flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-white"
-          >
-            <Plus className="h-6 w-6 stroke-[2.4]" />
-          </button>
-        </div>
-      </nav>
+      <VaultBottomDock
+        navItems={navItems}
+        activeTab={activeTab}
+        activeNavIndex={activeNavIndex}
+        searchQuery={searchQuery}
+        onNavigateTab={handleNavigateTab}
+        onAddNew={handleOpenAddModal}
+      />
 
       {/* Modals & Sheets (Lazy-loaded via next/dynamic) */}
       {selectedItem && !editingItem && (
