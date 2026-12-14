@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -12,12 +12,17 @@ import {
   Loader2,
   Lock,
   ShieldCheck,
-  X,
 } from "lucide-react";
 import {
   enableHouseholdE2eeAction,
   getAllHouseholdAttachmentSignedUrlsAction,
 } from "@/app/actions/e2ee";
+import {
+  AlertBanner,
+  GLASS_INPUT_CLASS,
+  GlassButton,
+  ModalSheet,
+} from "@/components/ui";
 import type { FamilyMember } from "@/lib/auth";
 import {
   createHouseholdE2eeSetup,
@@ -26,7 +31,6 @@ import {
 } from "@/lib/crypto/e2ee-client";
 import { saveHouseholdVaultKey } from "@/lib/crypto/e2ee-keystore";
 import { uploadEncryptedBytesToSupabase } from "@/lib/direct-upload";
-import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import type { VaultItem } from "@/types/vault";
 
 interface E2eeUpgradeWizardModalProps {
@@ -37,8 +41,7 @@ interface E2eeUpgradeWizardModalProps {
   onNotify: (message: string) => void;
 }
 
-const INPUT_CLASS =
-  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/85 px-3.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none sm:text-sm";
+const INPUT_CLASS = GLASS_INPUT_CLASS;
 
 export function E2eeUpgradeWizardModal({
   currentMember,
@@ -59,18 +62,6 @@ export function E2eeUpgradeWizardModal({
   const [progressPct, setProgressPct] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [migrating, setMigrating] = useState(false);
-
-  useBodyScrollLock(true);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !migrating) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose, migrating]);
 
   const handleCopyRecoveryKey = async () => {
     try {
@@ -255,57 +246,19 @@ export function E2eeUpgradeWizardModal({
   };
 
   return (
-    <div
-      id="e2ee-upgrade-wizard-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="e2ee-wizard-title"
-      className="fixed inset-0 z-[55] flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-      onClick={() => {
-        if (!migrating) onClose();
-      }}
+    <ModalSheet
+      open
+      onClose={onClose}
+      dialogId="e2ee-upgrade-wizard-modal"
+      titleId="e2ee-wizard-title"
+      title="הצפנה מקצה לקצה (Zero-Knowledge)"
+      subtitle={`שלב ${step} מתוך 3 • ${currentMember.householdName}`}
+      icon={<ShieldCheck className="h-5 w-5" />}
+      maxWidth="lg"
+      zIndexClass="z-[55]"
+      canClose={!migrating}
+      hideCloseWhenLocked
     >
-      <div
-        className="liquid-sheet animate-sheet-up pb-safe flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex justify-center pt-2.5 sm:hidden">
-          <div className="h-1 w-10 rounded-full bg-ink-muted/30" />
-        </div>
-
-        {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline/80 px-5 py-4">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h2
-                id="e2ee-wizard-title"
-                className="truncate text-base font-bold tracking-tight text-ink"
-              >
-                הצפנה מקצה לקצה (Zero-Knowledge)
-              </h2>
-              <p className="truncate text-xs text-ink-muted">
-                שלב {step} מתוך 3 • {currentMember.householdName}
-              </p>
-            </div>
-          </div>
-
-          {!migrating && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="סגור"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary hover:bg-hairline hover:text-ink"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5">
           {step === 1 && (
             <div className="space-y-4">
               <div className="rounded-[22px] border border-brand/25 bg-brand-soft/40 p-4 text-xs leading-relaxed text-ink-secondary">
@@ -467,30 +420,30 @@ export function E2eeUpgradeWizardModal({
               </label>
 
               {error && (
-                <p
-                  role="alert"
-                  className="rounded-2xl bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
-                >
+                <AlertBanner variant="error" showIcon={false}>
                   {error}
-                </p>
+                </AlertBanner>
               )}
 
               <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
+                <GlassButton
+                  variant="glass"
+                  size="md"
+                  className="px-5 text-xs"
                   onClick={() => setStep(1)}
-                  className="h-11 rounded-full border border-hairline bg-card px-5 text-xs font-semibold text-ink-secondary hover:bg-subtle"
                 >
                   חזרה
-                </button>
-                <button
+                </GlassButton>
+                <GlassButton
                   id="e2ee-start-migration-button"
                   type="submit"
-                  className="liquid-brand-btn flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-sm font-semibold"
+                  variant="brand"
+                  size="md"
+                  className="flex-1"
+                  icon={<Lock className="h-4 w-4" />}
                 >
-                  <Lock className="h-4 w-4" />
                   <span>הצפן את הכספת ({items.length} פריטים)</span>
-                </button>
+                </GlassButton>
               </div>
             </form>
           )}
@@ -519,8 +472,6 @@ export function E2eeUpgradeWizardModal({
               </p>
             </div>
           )}
-        </div>
-      </div>
-    </div>
+    </ModalSheet>
   );
 }

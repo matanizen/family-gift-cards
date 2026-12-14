@@ -27,6 +27,7 @@ export {
 } from "./GlassPill";
 export {
   ModalSheet,
+  type ModalSheetIconTone,
   type ModalSheetMaxWidth,
   type ModalSheetProps,
 } from "./ModalSheet";

@@ -14,7 +14,6 @@ import {
   Trash2,
   UserPlus,
   Users,
-  X,
 } from "lucide-react";
 import {
   createHouseholdInviteAction,
@@ -25,13 +24,18 @@ import {
   addFamilyMemberAction,
   removeFamilyMemberAction,
 } from "@/app/actions/vault";
+import {
+  AlertBanner,
+  GLASS_INPUT_CLASS,
+  GlassButton,
+  ModalSheet,
+} from "@/components/ui";
 import type { FamilyMember, HouseholdE2eeMetadata } from "@/lib/auth";
 import { unlockVaultWithPassphrase } from "@/lib/crypto/e2ee-client";
 import {
   buildWhatsAppInviteUrl,
   type HouseholdInviteSummary,
 } from "@/lib/invite-utils";
-import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 
 interface FamilyMembersModalProps {
   currentMember: FamilyMember;
@@ -42,8 +46,7 @@ interface FamilyMembersModalProps {
   onNotify: (message: string) => void;
 }
 
-const INPUT_CLASS =
-  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/75 px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none sm:text-sm";
+const INPUT_CLASS = GLASS_INPUT_CLASS;
 
 function formatInviteExpiry(iso: string): string {
   try {
@@ -95,8 +98,6 @@ export function FamilyMembersModal({
     revokingInviteId !== null ||
     embeddingKey;
 
-  useBodyScrollLock(true);
-
   useEffect(() => {
     let cancelled = false;
     void listHouseholdInvitesAction()
@@ -113,19 +114,6 @@ export function FamilyMembersModal({
       cancelled = true;
     };
   }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isBusy) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose, isBusy]);
 
   const handleCreateInvite = async () => {
     if (creatingInvite) return;
@@ -290,53 +278,18 @@ export function FamilyMembersModal({
     typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-black/45 backdrop-blur-sm sm:items-center sm:p-4"
-      onClick={() => {
-        if (!isBusy) onClose();
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="family-members-title"
+    <ModalSheet
+      open
+      onClose={onClose}
+      titleId="family-members-title"
+      title="חברי המשפחה והזמנות"
+      subtitle={`${currentMember.householdName} • רק חברים מאושרים רואים את הכספת`}
+      icon={<Users className="h-4.5 w-4.5" />}
+      maxWidth="lg"
+      sheetClassName="max-h-[90dvh]"
+      bodyClassName="space-y-5"
+      canClose={!isBusy}
     >
-      <div
-        className="liquid-sheet animate-sheet-up pb-safe flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="shrink-0">
-          <div className="flex justify-center pt-2.5 sm:hidden">
-            <div className="h-1 w-10 rounded-full bg-ink-muted/30" />
-          </div>
-          <div className="flex items-center justify-between border-b border-hairline/80 px-5 py-4">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-                <Users className="h-4.5 w-4.5" />
-              </div>
-              <div>
-                <h2
-                  id="family-members-title"
-                  className="text-base font-bold tracking-tight text-ink"
-                >
-                  חברי המשפחה והזמנות
-                </h2>
-                <p className="text-xs text-ink-muted">
-                  {currentMember.householdName} • רק חברים מאושרים רואים את הכספת
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={onClose}
-              aria-label="סגור"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary hover:bg-hairline disabled:opacity-50"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        <div className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-5 py-5">
           {/* 1-Tap WhatsApp / Link Family Invites */}
           <section className="space-y-3 rounded-[22px] border border-brand/20 bg-brand-soft/35 p-4 backdrop-blur-sm">
             <div className="flex items-center justify-between gap-2">
@@ -692,25 +645,22 @@ export function FamilyMembersModal({
             </div>
 
             {error && (
-              <p
-                role="alert"
-                className="rounded-2xl bg-danger-soft px-3.5 py-2 text-xs font-medium text-danger"
-              >
+              <AlertBanner variant="error" showIcon={false}>
                 {error}
-              </p>
+              </AlertBanner>
             )}
 
-            <button
+            <GlassButton
               type="submit"
+              variant="brand"
+              size="md"
+              fullWidth
+              loading={submitting}
               disabled={isBusy}
-              className="liquid-brand-btn flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold disabled:opacity-60"
             >
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>{submitting ? "מוסיף..." : "אשר גישה לחשבון"}</span>
-            </button>
+            </GlassButton>
           </form>
-        </div>
-      </div>
-    </div>
+    </ModalSheet>
   );
 }

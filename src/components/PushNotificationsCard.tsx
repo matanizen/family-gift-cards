@@ -5,7 +5,6 @@ import {
   BellOff,
   BellRing,
   CheckCircle2,
-  Loader2,
   Send,
   Smartphone,
 } from "lucide-react";
@@ -15,6 +14,7 @@ import {
   subscribePushAction,
   unsubscribePushAction,
 } from "@/app/actions/push";
+import { GlassButton } from "@/components/ui";
 
 interface PushNotificationsCardProps {
   isLiveMode: boolean;
@@ -341,50 +341,44 @@ export function PushNotificationsCard({
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {subscription ? (
                 <>
-                  <button
+                  <GlassButton
                     id="send-test-push-button"
-                    type="button"
+                    variant="brand"
+                    size="sm"
+                    loading={busy === "testing"}
                     disabled={busy !== null}
+                    className="px-4"
+                    icon={<Send className="h-3.5 w-3.5" />}
                     onClick={handleSendTestPush}
-                    className="liquid-brand-btn inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-50"
                   >
-                    {busy === "testing" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Send className="h-3.5 w-3.5" />
-                    )}
                     <span>שלח התראת בדיקה</span>
-                  </button>
-                  <button
+                  </GlassButton>
+                  <GlassButton
                     id="disable-push-button"
-                    type="button"
+                    variant="glass"
+                    size="sm"
+                    loading={busy === "unsubscribing"}
                     disabled={busy !== null}
+                    className="hover:border-danger hover:text-danger"
+                    icon={<BellOff className="h-3.5 w-3.5" />}
                     onClick={handleDisablePush}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-hairline bg-card/90 px-3.5 text-xs font-semibold text-ink-secondary transition-colors hover:border-danger hover:text-danger disabled:opacity-50"
                   >
-                    {busy === "unsubscribing" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <BellOff className="h-3.5 w-3.5" />
-                    )}
                     <span>כבה</span>
-                  </button>
+                  </GlassButton>
                 </>
               ) : (
-                <button
+                <GlassButton
                   id="enable-push-button"
-                  type="button"
+                  variant="brand"
+                  size="sm"
+                  loading={busy === "subscribing"}
                   disabled={busy !== null}
+                  className="px-4"
+                  icon={<BellRing className="h-3.5 w-3.5" />}
                   onClick={handleEnablePush}
-                  className="liquid-brand-btn inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-50"
                 >
-                  {busy === "subscribing" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <BellRing className="h-3.5 w-3.5" />
-                  )}
                   <span>הפעל התראות במכשיר זה</span>
-                </button>
+                </GlassButton>
               )}
             </div>
           )}

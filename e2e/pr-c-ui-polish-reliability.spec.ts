@@ -123,12 +123,12 @@ test.describe("PR C — Live UI/UX Polish & Reliability", () => {
       expect(addModalSrc).toContain(`dirtyFieldsRef.current.add("${field}")`);
     }
 
-    // M7: AttachmentViewerModal gates scroll lock on isValid and uses safeIndex
+    // M7: AttachmentViewerModal gates scroll lock on isValid via useModalLayer and uses safeIndex
     const viewerSrc = fs.readFileSync(
       path.join(process.cwd(), "src/components/AttachmentViewerModal.tsx"),
       "utf-8"
     );
-    expect(viewerSrc).toContain("useBodyScrollLock(isValid)");
+    expect(viewerSrc).toContain("useModalLayer({ open: isValid, onClose })");
     expect(viewerSrc).toContain("safeIndex + 1");
     expect(viewerSrc).toContain("handleShareBlobFile");
 
