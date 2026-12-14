@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { PageShellSkeleton } from "@/components/ui";
 import { getAuthorizedFamilyMember } from "@/lib/auth";
 
 export const metadata = {
@@ -22,14 +23,8 @@ async function UnauthorizedRedirect(): Promise<null> {
 
 export default function UnauthorizedPage() {
   return (
-    <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
-      <Suspense
-        fallback={
-          <div className="liquid-glass h-64 w-full max-w-md animate-pulse rounded-[32px]" />
-        }
-      >
-        <UnauthorizedRedirect />
-      </Suspense>
-    </main>
+    <Suspense fallback={<PageShellSkeleton heightClass="h-64" />}>
+      <UnauthorizedRedirect />
+    </Suspense>
   );
 }

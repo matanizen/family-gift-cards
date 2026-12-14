@@ -2,6 +2,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { AlertTriangle, Clock, ShieldAlert } from "lucide-react";
 import { JoinInviteClient } from "@/components/JoinInviteClient";
+import {
+  glassButtonClassName,
+  PageShell,
+  PageShellSkeleton,
+} from "@/components/ui";
 import { previewHouseholdInvite } from "@/lib/invites";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -22,35 +27,38 @@ function InvalidInviteCard({
   isSignedIn?: boolean;
 }) {
   return (
-    <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
-      <section className="liquid-glass w-full max-w-md rounded-[32px] p-6 text-center sm:p-8">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-warning-soft text-warning">
-          <Icon className="h-7 w-7" />
-        </div>
-        <h1 className="mt-5 text-xl font-bold tracking-tight text-ink">
-          {title}
-        </h1>
-        <p className="mt-2.5 text-sm leading-relaxed text-ink-secondary">
-          {description}
-        </p>
-        <div className="mt-6 flex flex-col gap-2.5">
-          <Link
-            href={isSignedIn ? "/onboarding" : "/login?next=/onboarding"}
-            className="liquid-brand-btn flex h-11 w-full items-center justify-center rounded-full text-sm font-semibold"
-          >
-            {isSignedIn
-              ? "פתח כספת חדשה או הדבק קישור אחר"
-              : "התחבר ופתח כספת משלך"}
-          </Link>
-          <Link
-            href="/"
-            className="flex h-10 w-full items-center justify-center rounded-full text-xs font-semibold text-ink-secondary hover:bg-subtle hover:text-ink"
-          >
-            {isSignedIn ? "חזרה לדף הבית" : "דף ההתחברות"}
-          </Link>
-        </div>
-      </section>
-    </main>
+    <PageShell cardClassName="text-center">
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-warning-soft text-warning">
+        <Icon className="h-7 w-7" />
+      </div>
+      <h1 className="mt-5 text-xl font-bold tracking-tight text-ink">
+        {title}
+      </h1>
+      <p className="mt-2.5 text-sm leading-relaxed text-ink-secondary">
+        {description}
+      </p>
+      <div className="mt-6 flex flex-col gap-2.5">
+        <Link
+          href={isSignedIn ? "/onboarding" : "/login?next=/onboarding"}
+          className={glassButtonClassName({ variant: "brand", fullWidth: true })}
+        >
+          {isSignedIn
+            ? "פתח כספת חדשה או הדבק קישור אחר"
+            : "התחבר ופתח כספת משלך"}
+        </Link>
+        <Link
+          href="/"
+          className={glassButtonClassName({
+            variant: "ghost",
+            size: "sm",
+            fullWidth: true,
+            className: "h-10",
+          })}
+        >
+          {isSignedIn ? "חזרה לדף הבית" : "דף ההתחברות"}
+        </Link>
+      </div>
+    </PageShell>
   );
 }
 
@@ -156,13 +164,7 @@ export default function JoinInvitePage({
   params: Promise<{ token: string }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
-          <div className="liquid-glass h-80 w-full max-w-md animate-pulse rounded-[32px]" />
-        </main>
-      }
-    >
+    <Suspense fallback={<PageShellSkeleton heightClass="h-80" />}>
       <JoinInviteLoader params={params} />
     </Suspense>
   );

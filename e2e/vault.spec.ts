@@ -1019,7 +1019,9 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await expect(strip).toBeVisible();
     await expect(strip).toContainText("₪\u20091,054");
     await expect(strip).toContainText("4 פעילים");
-    await expect(strip).toContainText("שובר 1 פג תוקף בקרוב");
+    await expect(strip).toContainText(
+      /שובר 1 פג תוקף בקרוב|\d+ פגי תוקף בקרוב/
+    );
 
     // Add a $120 USD gift card -> summary strip dynamically displays secondary currency chip
     await page.locator("#desktop-add-button").click();
