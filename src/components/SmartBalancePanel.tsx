@@ -18,6 +18,7 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
+import { GlassButton } from "@/components/ui";
 import {
   parseBalanceTextLocally,
   type BalanceSyncSuggestion,
@@ -506,19 +507,18 @@ export function SmartBalancePanel({
                       className="h-10 w-full rounded-full border border-hairline bg-card/90 px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none sm:text-sm"
                     />
                   </div>
-                  <button
+                  <GlassButton
                     id="deduct-balance-submit"
                     type="submit"
-                    disabled={isSubmittingDeduct || isBusy}
-                    className="liquid-brand-btn inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-60"
+                    variant="brand"
+                    size="sm"
+                    loading={isSubmittingDeduct}
+                    disabled={isBusy}
+                    className="h-10 shrink-0 px-4"
+                    icon={<Minus className="h-3.5 w-3.5" />}
                   >
-                    {isSubmittingDeduct ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Minus className="h-3.5 w-3.5" />
-                    )}
                     עדכן יתרה
-                  </button>
+                  </GlassButton>
                 </div>
                 {deductError && (
                   <p
@@ -551,19 +551,18 @@ export function SmartBalancePanel({
                     placeholder={`יתרה נוכחית (${symbol})`}
                     className="h-10 min-w-0 flex-1 rounded-full border border-hairline bg-card/90 px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none sm:text-sm"
                   />
-                  <button
+                  <GlassButton
                     id="set-balance-submit"
                     type="submit"
-                    disabled={isSubmittingSet || isBusy}
-                    className="liquid-brand-btn inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-60"
+                    variant="brand"
+                    size="sm"
+                    loading={isSubmittingSet}
+                    disabled={isBusy}
+                    className="h-10 shrink-0 px-4"
+                    icon={<Check className="h-3.5 w-3.5" />}
                   >
-                    {isSubmittingSet ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Check className="h-3.5 w-3.5" />
-                    )}
                     שמור יתרה
-                  </button>
+                  </GlassButton>
                 </div>
                 <input
                   id="set-balance-note"

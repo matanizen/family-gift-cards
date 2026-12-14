@@ -19,7 +19,7 @@ import {
   hasCodeSeparators,
   stripCodeSeparators,
 } from "@/lib/checkout-codes";
-import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { useModalLayer } from "@/hooks/useModalLayer";
 import { formatMoney, type BalanceVaultItem } from "@/types/vault";
 
 interface CashierCodeModalProps {
@@ -66,23 +66,8 @@ export function CashierCodeModal({
   const effectiveFormat: CheckoutCodeFormat =
     format === "barcode" && activeSupportsBarcode ? "barcode" : "qr";
 
-  useBodyScrollLock(true);
-
-  // Escape closes ONLY CashierCodeModal (preventing parent ItemDetailSheet from closing)
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
-  }, [onClose]);
+  // Unified LIFO modal layer: locks scroll and ensures Escape closes ONLY CashierCodeModal
+  useModalLayer({ open: true, onClose });
 
   // Keep screen awake while standing in the checkout line (best-effort)
   useEffect(() => {

@@ -30,7 +30,7 @@ import {
 import { findPotentialDuplicate } from "@/lib/duplicate-check";
 import { prepareImageForScan } from "@/lib/image-resize";
 import type { ScannedVaultItem } from "@/lib/scan-schema";
-import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { useModalLayer } from "@/hooks/useModalLayer";
 import {
   CURRENCY_SYMBOLS,
   DEFAULT_TAG_SUGGESTIONS,
@@ -238,20 +238,7 @@ export function AddItemModal({
     setTags((prev) => prev.filter((t) => t !== tagToRemove));
   };
 
-  useBodyScrollLock(true);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !saving) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose, saving]);
+  useModalLayer({ open: true, onClose, canClose: !saving });
 
   useEffect(() => {
     const urls = blobUrlsRef.current;

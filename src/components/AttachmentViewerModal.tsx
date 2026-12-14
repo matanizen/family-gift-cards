@@ -13,7 +13,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { useModalLayer } from "@/hooks/useModalLayer";
 import { isSafeAttachmentUrl } from "@/types/vault";
 
 export interface ViewableAttachment {
@@ -55,7 +55,7 @@ export function AttachmentViewerModal({
   const isPdf = current?.mimeType === "application/pdf";
   const isBlobUrl = Boolean(current?.url.startsWith("blob:"));
 
-  useBodyScrollLock(isValid);
+  useModalLayer({ open: isValid, onClose });
 
   const goTo = (nextIndex: number) => {
     setIndex(nextIndex);
@@ -94,12 +94,7 @@ export function AttachmentViewerModal({
     if (!isValid) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        // Prevent the underlying ItemDetailSheet from also closing on Escape
-        e.stopImmediatePropagation();
-        e.preventDefault();
-        onClose();
-      } else if (hasMultiple && e.key === "ArrowLeft") {
+      if (hasMultiple && e.key === "ArrowLeft") {
         setIndex((prev) => (prev + 1) % attachments.length);
         setZoom(1);
       } else if (hasMultiple && e.key === "ArrowRight") {
@@ -112,12 +107,11 @@ export function AttachmentViewerModal({
       }
     };
 
-    // Capture phase ensures Escape is intercepted before ItemDetailSheet's listener
-    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keydown", onKeyDown);
     return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keydown", onKeyDown);
     };
-  }, [isValid, onClose, hasMultiple, attachments.length, isImage]);
+  }, [isValid, hasMultiple, attachments.length, isImage]);
 
   if (!isValid || !current) return null;
 

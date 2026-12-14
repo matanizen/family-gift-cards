@@ -45,7 +45,7 @@ import {
   generateVaultItemIcs,
 } from "@/lib/ics-calendar";
 import { prepareImageForScan } from "@/lib/image-resize";
-import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { useModalLayer } from "@/hooks/useModalLayer";
 import {
   VAULT_TYPE_REGISTRY,
   formatHebrewDate,
@@ -297,21 +297,12 @@ export function ItemDetailSheet({
     return list;
   }, [item.attachments, signedUrls]);
 
-  useBodyScrollLock(true);
-
-  // Support Escape key dismissal (respecting nested overlays & busy actions)
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isBusy && viewerIndex === null && !cashierOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose, isBusy, viewerIndex, cashierOpen]);
+  // Unified LIFO modal layer: locks scroll and respects nested overlays & busy actions
+  useModalLayer({
+    open: true,
+    onClose,
+    canClose: !isBusy && viewerIndex === null && !cashierOpen,
+  });
 
   // Fetch fresh Signed URLs (and decrypt `.enc` blobs in E2EE mode) lazily on open.
   // Deliberately does NOT depend on `signedUrls` and tracks attempted attachment IDs

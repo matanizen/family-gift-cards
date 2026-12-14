@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  AlertTriangle,
   Check,
   Copy,
   KeyRound,
@@ -11,7 +10,6 @@ import {
   Share2,
   Smartphone,
   Trash2,
-  X,
 } from "lucide-react";
 import {
   createIntakeTokenAction,
@@ -19,7 +17,7 @@ import {
   revokeIntakeTokenAction,
   type IntakeTokenSummary,
 } from "@/app/actions/intake";
-import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
+import { AlertBanner, GlassButton, ModalSheet } from "@/components/ui";
 import { formatHebrewDateTime } from "@/types/vault";
 
 interface IosShortcutModalProps {
@@ -52,18 +50,6 @@ export function IosShortcutModal({
     window.location.origin.startsWith("https://")
       ? `${window.location.origin}/api/intake`
       : `${DEFAULT_APP_URL}/api/intake`;
-
-  useBodyScrollLock(true);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose]);
 
   useEffect(() => {
     if (!isLiveMode) return;
@@ -149,183 +135,139 @@ export function IosShortcutModal({
   };
 
   return (
-    <div
-      id="ios-shortcut-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="ios-shortcut-modal-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-      onClick={onClose}
+    <ModalSheet
+      open
+      onClose={onClose}
+      dialogId="ios-shortcut-modal"
+      titleId="ios-shortcut-modal-title"
+      closeButtonId="close-ios-shortcut-modal"
+      title="שיתוף ישיר לאייפון (WhatsApp / SMS)"
+      subtitle="שלח שובר, תמונה או PDF בלחיצה אחת מתפריט השיתוף"
+      icon={<Smartphone className="h-5 w-5" />}
+      maxWidth="lg"
+      bodyClassName="space-y-4"
     >
-      <div
-        className="liquid-sheet animate-sheet-up pb-safe flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex justify-center pt-2.5 sm:hidden">
-          <div className="h-1 w-10 rounded-full bg-ink-muted/30" />
-        </div>
-
-        {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline/80 px-5 py-4">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-              <Smartphone className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h2
-                id="ios-shortcut-modal-title"
-                className="truncate text-base font-bold tracking-tight text-ink"
-              >
-                שיתוף ישיר לאייפון (WhatsApp / SMS)
-              </h2>
-              <p className="truncate text-xs text-ink-muted">
-                שלח שובר, תמונה או PDF בלחיצה אחת מתפריט השיתוף
-              </p>
-            </div>
-          </div>
-
+      {/* Endpoint URL Card */}
+      <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-3.5 backdrop-blur-sm">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-ink-secondary">
+            כתובת ה-API לקיצור הדרך
+          </span>
           <button
-            id="close-ios-shortcut-modal"
+            id="copy-intake-url-button"
             type="button"
-            onClick={onClose}
-            aria-label="סגור"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary transition-colors hover:bg-hairline hover:text-ink"
+            onClick={() => handleCopy("url", endpointUrl)}
+            className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Scrollable Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5">
-          {/* Endpoint URL Card */}
-          <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-3.5 backdrop-blur-sm">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-ink-secondary">
-                כתובת ה-API לקיצור הדרך
-              </span>
-              <button
-                id="copy-intake-url-button"
-                type="button"
-                onClick={() => handleCopy("url", endpointUrl)}
-                className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
-              >
-                {copiedKey === "url" ? (
-                  <>
-                    <Check className="h-3 w-3" />
-                    הועתק
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3 w-3" />
-                    העתק כתובת
-                  </>
-                )}
-              </button>
-            </div>
-            <div
-              dir="ltr"
-              className="mt-2 select-all break-all rounded-2xl border border-hairline bg-card/90 px-3 py-2 font-mono text-xs text-ink"
-            >
-              {endpointUrl}
-            </div>
-          </div>
-
-          {/* Personal Intake Token Manager */}
-          <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
-            <div className="flex items-center gap-2 text-xs font-bold text-ink">
-              <KeyRound className="h-4 w-4 text-brand" />
-              <span>טוקן אישי מאובטח</span>
-            </div>
-
-            {!isLiveMode ? (
-              <p className="mt-2 text-xs leading-relaxed text-ink-secondary">
-                יצירת טוקנים אישיים פעילה במצב ענן מחובר עם Supabase. לאחר
-                התחברות, תוכל להנפיק כאן טוקן אישי ולבטל אותו בכל רגע.
-              </p>
+            {copiedKey === "url" ? (
+              <>
+                <Check className="h-3 w-3" />
+                הועתק
+              </>
             ) : (
               <>
-                {migrationRequired && (
-                  <div className="mt-3 flex items-start gap-2 rounded-2xl border border-warning/30 bg-warning-soft p-3 text-xs text-warning">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>
-                      יש להריץ את קובץ המיגרציה{" "}
-                      <code dir="ltr" className="font-mono font-bold">
-                        004_intake_tokens.sql
-                      </code>{" "}
-                      ב-Supabase SQL Editor כדי להפעיל טוקנים אישיים.
-                    </span>
-                  </div>
-                )}
+                <Copy className="h-3 w-3" />
+                העתק כתובת
+              </>
+            )}
+          </button>
+        </div>
+        <div
+          dir="ltr"
+          className="mt-2 select-all break-all rounded-2xl border border-hairline bg-card/90 px-3 py-2 font-mono text-xs text-ink"
+        >
+          {endpointUrl}
+        </div>
+      </div>
 
-                {error && (
-                  <div
-                    role="alert"
-                    className="mt-3 rounded-2xl border border-danger/25 bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
-                  >
-                    {error}
-                  </div>
-                )}
+      {/* Personal Intake Token Manager */}
+      <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
+        <div className="flex items-center gap-2 text-xs font-bold text-ink">
+          <KeyRound className="h-4 w-4 text-brand" />
+          <span>טוקן אישי מאובטח</span>
+        </div>
 
-                {revealedSecret && (
-                  <div className="mt-3 rounded-2xl border border-success/30 bg-success-soft p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-success">
-                        הטוקן החדש שלך (מוצג פעם אחת בלבד!):
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy("token", revealedSecret)}
-                        className="inline-flex items-center gap-1 rounded-full bg-success px-3 py-1 text-[11px] font-semibold text-white"
-                      >
-                        {copiedKey === "token" ? (
-                          <>
-                            <Check className="h-3 w-3" />
-                            הועתק
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3 w-3" />
-                            העתק טוקן
-                          </>
-                        )}
-                      </button>
-                    </div>
-                    <div
-                      dir="ltr"
-                      className="mt-2 select-all break-all rounded-xl bg-card/90 px-3 py-2 font-mono text-xs font-semibold text-ink"
-                    >
-                      {revealedSecret}
-                    </div>
-                  </div>
-                )}
+        {!isLiveMode ? (
+          <p className="mt-2 text-xs leading-relaxed text-ink-secondary">
+            יצירת טוקנים אישיים פעילה במצב ענן מחובר עם Supabase. לאחר התחברות,
+            תוכל להנפיק כאן טוקן אישי ולבטל אותו בכל רגע.
+          </p>
+        ) : (
+          <>
+            {migrationRequired && (
+              <AlertBanner variant="warning" className="mt-3 p-3">
+                יש להריץ את קובץ המיגרציה{" "}
+                <code dir="ltr" className="font-mono font-bold">
+                  004_intake_tokens.sql
+                </code>{" "}
+                ב-Supabase SQL Editor כדי להפעיל טוקנים אישיים.
+              </AlertBanner>
+            )}
 
-                <form
-                  onSubmit={handleCreateToken}
-                  className="mt-3 flex items-center gap-2"
-                >
-                  <input
-                    id="intake-token-label-input"
-                    type="text"
-                    value={labelInput}
-                    onChange={(e) => setLabelInput(e.target.value)}
-                    placeholder="שם המכשיר (למשל: אייפון של מתן)"
-                    maxLength={60}
-                    className="h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card/90 px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none sm:text-xs"
-                  />
+            {error && (
+              <AlertBanner variant="error" showIcon={false} className="mt-3">
+                {error}
+              </AlertBanner>
+            )}
+
+            {revealedSecret && (
+              <div className="mt-3 rounded-2xl border border-success/30 bg-success-soft p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-success">
+                    הטוקן החדש שלך (מוצג פעם אחת בלבד!):
+                  </span>
                   <button
-                    id="create-intake-token-button"
-                    type="submit"
-                    disabled={creating}
-                    className="liquid-brand-btn inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-60"
+                    type="button"
+                    onClick={() => handleCopy("token", revealedSecret)}
+                    className="inline-flex items-center gap-1 rounded-full bg-success px-3 py-1 text-[11px] font-semibold text-white"
                   >
-                    {creating ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {copiedKey === "token" ? (
+                      <>
+                        <Check className="h-3 w-3" />
+                        הועתק
+                      </>
                     ) : (
-                      <Plus className="h-3.5 w-3.5" />
+                      <>
+                        <Copy className="h-3 w-3" />
+                        העתק טוקן
+                      </>
                     )}
-                    <span>הנפק טוקן</span>
                   </button>
-                </form>
+                </div>
+                <div
+                  dir="ltr"
+                  className="mt-2 select-all break-all rounded-xl bg-card/90 px-3 py-2 font-mono text-xs font-semibold text-ink"
+                >
+                  {revealedSecret}
+                </div>
+              </div>
+            )}
+
+            <form
+              onSubmit={handleCreateToken}
+              className="mt-3 flex items-center gap-2"
+            >
+              <input
+                id="intake-token-label-input"
+                type="text"
+                value={labelInput}
+                onChange={(e) => setLabelInput(e.target.value)}
+                placeholder="שם המכשיר (למשל: אייפון של מתן)"
+                maxLength={60}
+                className="h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card/90 px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none sm:text-xs"
+              />
+              <GlassButton
+                id="create-intake-token-button"
+                type="submit"
+                variant="brand"
+                size="sm"
+                loading={creating}
+                className="shrink-0 px-4"
+                icon={<Plus className="h-3.5 w-3.5" />}
+              >
+                <span>הנפק טוקן</span>
+              </GlassButton>
+            </form>
 
                 {loading ? (
                   <div className="mt-3 flex items-center gap-2 text-xs text-ink-muted">
@@ -450,8 +392,6 @@ export function IosShortcutModal({
               </li>
             </ol>
           </div>
-        </div>
-      </div>
-    </div>
+    </ModalSheet>
   );
 }

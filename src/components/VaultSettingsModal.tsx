@@ -28,7 +28,6 @@ import {
   Sparkles,
   Sun,
   Trash2,
-  X,
 } from "lucide-react";
 import {
   deleteHouseholdAction,
@@ -37,6 +36,7 @@ import {
   renameHouseholdAction,
   switchHouseholdAction,
 } from "@/app/actions/household";
+import { ModalSheet } from "@/components/ui";
 import type { FamilyMember, HouseholdSummary } from "@/lib/auth";
 import { clearHouseholdVaultKey } from "@/lib/crypto/e2ee-keystore";
 import { buildRecommendAppWhatsAppUrl } from "@/lib/invite-utils";
@@ -46,7 +46,6 @@ import {
   reloadToAppPath,
 } from "@/lib/offline-cache";
 import { useThemePreference, type ThemePreference } from "@/lib/theme";
-import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { downloadVaultBackup } from "@/lib/vault-export";
 import type { VaultItem } from "@/types/vault";
 
@@ -123,8 +122,6 @@ export function VaultSettingsModal({
   const canNativeShare =
     typeof navigator !== "undefined" && typeof navigator.share === "function";
 
-  useBodyScrollLock(true);
-
   useEffect(() => {
     if (!isLiveMode || !currentMember) return;
     let cancelled = false;
@@ -146,16 +143,6 @@ export function VaultSettingsModal({
       cancelled = true;
     };
   }, [isLiveMode, currentMember]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isBusy) onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose, isBusy]);
 
   const handleCopyRecommendLink = async () => {
     try {
@@ -309,59 +296,24 @@ export function VaultSettingsModal({
   };
 
   return (
-    <div
-      id="vault-settings-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="vault-settings-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-      onClick={() => {
-        if (!isBusy) onClose();
-      }}
+    <ModalSheet
+      open
+      onClose={onClose}
+      dialogId="vault-settings-modal"
+      titleId="vault-settings-title"
+      closeButtonId="close-settings-modal"
+      title="הגדרות וגיבוי"
+      subtitle={
+        isLiveMode && currentMember
+          ? currentMember.householdName
+          : "מצב תצוגה, ייצוא נתונים וקיצורי דרך"
+      }
+      icon={<Settings className="h-5 w-5" />}
+      maxWidth="md"
+      sheetClassName="max-h-[90dvh]"
+      bodyClassName="space-y-4"
+      canClose={!isBusy}
     >
-      <div
-        className="liquid-sheet animate-sheet-up pb-safe flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex justify-center pt-2.5 sm:hidden">
-          <div className="h-1 w-10 rounded-full bg-ink-muted/30" />
-        </div>
-
-        {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline/80 px-5 py-4">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-              <Settings className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h2
-                id="vault-settings-title"
-                className="truncate text-base font-bold tracking-tight text-ink"
-              >
-                הגדרות וגיבוי
-              </h2>
-              <p className="truncate text-xs text-ink-muted">
-                {isLiveMode && currentMember
-                  ? currentMember.householdName
-                  : "מצב תצוגה, ייצוא נתונים וקיצורי דרך"}
-              </p>
-            </div>
-          </div>
-
-          <button
-            id="close-settings-modal"
-            type="button"
-            disabled={isBusy}
-            onClick={onClose}
-            aria-label="סגור"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary transition-colors hover:bg-hairline hover:text-ink disabled:opacity-50"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Scrollable Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5">
           {/* Household Switcher & Management (Live Mode) */}
           {isLiveMode && currentMember && (
             <section className="space-y-3 rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
@@ -896,8 +848,6 @@ export function VaultSettingsModal({
               תנאי שימוש
             </Link>
           </footer>
-        </div>
-      </div>
-    </div>
+    </ModalSheet>
   );
 }
