@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { OnboardingClient } from "@/components/OnboardingClient";
+import { PageShellSkeleton } from "@/components/ui";
 import { getAuthorizedFamilyMember } from "@/lib/auth";
 
 export const metadata = {
@@ -59,13 +60,7 @@ export default function OnboardingPage({
   searchParams: Promise<{ mode?: string | string[] }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
-          <div className="liquid-glass h-96 w-full max-w-md animate-pulse rounded-[32px]" />
-        </main>
-      }
-    >
+    <Suspense fallback={<PageShellSkeleton heightClass="h-96" />}>
       <OnboardingLoader searchParams={searchParams} />
     </Suspense>
   );

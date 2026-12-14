@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, FileText } from "lucide-react";
+import { glassButtonClassName, GlassPill, PageShell } from "@/components/ui";
 
 export const metadata = {
   title: "תנאי שימוש",
@@ -8,21 +9,24 @@ export const metadata = {
 
 export default function TermsOfServicePage() {
   return (
-    <main className="pt-safe pb-safe min-h-dvh px-4 py-8 sm:py-12">
-      <article className="liquid-glass mx-auto max-w-2xl rounded-[32px] p-6 sm:p-8">
-        <div className="mb-6 flex items-center justify-between gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 rounded-full bg-subtle/85 px-3.5 py-1.5 text-xs font-semibold text-ink-secondary transition-colors hover:bg-hairline hover:text-ink"
-          >
-            <ArrowRight className="h-3.5 w-3.5" />
-            <span>חזרה לכספת</span>
-          </Link>
-          <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-[11px] font-semibold text-brand">
-            <FileText className="h-3.5 w-3.5" />
-            עודכן: דצמבר 2026
-          </span>
-        </div>
+    <PageShell size="lg" as="article" centered={false}>
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <Link
+          href="/"
+          className={glassButtonClassName({
+            variant: "secondary",
+            size: "xs",
+            className: "h-auto px-3.5 py-1.5",
+          })}
+        >
+          <ArrowRight className="h-3.5 w-3.5" />
+          <span>חזרה לכספת</span>
+        </Link>
+        <GlassPill variant="brand" size="xs" className="px-3 py-1">
+          <FileText className="h-3.5 w-3.5" />
+          עודכן: דצמבר 2026
+        </GlassPill>
+      </div>
 
         <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
           תנאי שימוש — הכספת המשפחתית
@@ -95,7 +99,6 @@ export default function TermsOfServicePage() {
             דף ההתחברות
           </Link>
         </footer>
-      </article>
-    </main>
+    </PageShell>
   );
 }

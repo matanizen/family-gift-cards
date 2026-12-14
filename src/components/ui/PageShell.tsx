@@ -1,0 +1,56 @@
+import type { ReactNode } from "react";
+
+export interface PageShellProps {
+  children: ReactNode;
+  size?: "md" | "lg";
+  as?: "section" | "article";
+  centered?: boolean;
+  cardClassName?: string;
+  mainClassName?: string;
+}
+
+export function PageShell({
+  children,
+  size = "md",
+  as = "section",
+  centered = size === "md",
+  cardClassName = "",
+  mainClassName = "",
+}: PageShellProps) {
+  const Tag = as;
+  const maxWidthClass = size === "lg" ? "max-w-2xl" : "max-w-md";
+  const layoutClass = centered
+    ? "flex items-center justify-center py-10"
+    : "py-8 sm:py-12";
+
+  return (
+    <main
+      className={`pt-safe pb-safe min-h-dvh px-4 ${layoutClass} ${mainClassName}`.trim()}
+    >
+      <Tag
+        className={`liquid-glass w-full ${maxWidthClass} ${
+          centered ? "" : "mx-auto"
+        } rounded-[32px] p-6 sm:p-8 ${cardClassName}`.trim()}
+      >
+        {children}
+      </Tag>
+    </main>
+  );
+}
+
+export function PageShellSkeleton({
+  heightClass = "h-80",
+  size = "md",
+}: {
+  heightClass?: string;
+  size?: "md" | "lg";
+}) {
+  const maxWidthClass = size === "lg" ? "max-w-2xl" : "max-w-md";
+  return (
+    <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
+      <div
+        className={`liquid-glass ${heightClass} w-full ${maxWidthClass} animate-pulse rounded-[32px]`}
+      />
+    </main>
+  );
+}

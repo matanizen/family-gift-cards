@@ -4,9 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  AlertCircle,
   CheckCircle2,
-  Loader2,
   Lock,
   Shield,
   ShieldCheck,
@@ -15,6 +13,15 @@ import {
 import { acceptHouseholdInviteAction } from "@/app/actions/household";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { SignOutButton } from "@/components/SignOutButton";
+import {
+  AlertBanner,
+  FormField,
+  GlassButton,
+  glassButtonClassName,
+  GlassInput,
+  GlassPill,
+  PageShell,
+} from "@/components/ui";
 import type { HouseholdEncryptionMode } from "@/lib/auth";
 import {
   extractVaultKeyFromWindowHash,
@@ -38,9 +45,6 @@ interface JoinInviteClientProps {
   defaultDisplayName: string;
   isLiveMode: boolean;
 }
-
-const INPUT_CLASS =
-  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/80 px-3.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none sm:text-sm";
 
 function formatShortHebrewDate(iso: string): string {
   try {
@@ -137,147 +141,138 @@ export function JoinInviteClient({
   };
 
   return (
-    <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
-      <section className="liquid-glass w-full max-w-md rounded-[32px] p-6 sm:p-8">
-        <div className="flex flex-col items-center text-center">
-          <Image
-            src="/icons/icon-192.png"
-            alt="הכספת המשפחתית"
-            width={68}
-            height={68}
-            priority
-            className="rounded-3xl shadow-lg ring-1 ring-white/50"
-          />
+    <PageShell>
+      <div className="flex flex-col items-center text-center">
+        <Image
+          src="/icons/icon-192.png"
+          alt="הכספת המשפחתית"
+          width={68}
+          height={68}
+          priority
+          className="rounded-3xl shadow-lg ring-1 ring-white/50"
+        />
 
-          <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
-            <Users className="h-3.5 w-3.5" />
-            <span>הזמנה לכספת משפחתית</span>
-          </div>
+        <GlassPill variant="brand" size="sm" className="mt-4">
+          <Users className="h-3.5 w-3.5" />
+          <span>הזמנה לכספת משפחתית</span>
+        </GlassPill>
 
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink">
-            {householdName}
-          </h1>
+        <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink">
+          {householdName}
+        </h1>
 
-          <p className="mt-2 max-w-xs text-sm leading-relaxed text-ink-secondary">
-            הוזמנת להצטרף לכספת כ
-            <strong className="font-semibold text-ink">
-              {role === "admin" ? "מנהל/ת משפחה" : "חבר/ת משפחה"}
-            </strong>{" "}
-            ולנהל יחד שוברי מתנה, זיכויים ומסמכים חשובים.
-          </p>
+        <p className="mt-2 max-w-xs text-sm leading-relaxed text-ink-secondary">
+          הוזמנת להצטרף לכספת כ
+          <strong className="font-semibold text-ink">
+            {role === "admin" ? "מנהל/ת משפחה" : "חבר/ת משפחה"}
+          </strong>{" "}
+          ולנהל יחד שוברי מתנה, זיכויים ומסמכים חשובים.
+        </p>
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-[11px] text-ink-muted">
-            {role === "admin" && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-subtle/85 px-2.5 py-0.5 font-semibold text-ink-secondary">
-                <Shield className="h-3 w-3 text-brand" />
-                הרשאת מנהל
-              </span>
-            )}
-            {encryptionMode === "e2ee" && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-0.5 font-semibold text-brand">
-                <Lock className="h-3 w-3" />
-                {hasEmbeddedKey
-                  ? "מוצפן מקצה לקצה • מפתח פתיחה מצורף"
-                  : "מוצפן מקצה לקצה"}
-              </span>
-            )}
-            <span>בתוקף עד {formatShortHebrewDate(expiresAt)}</span>
-          </div>
+        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-[11px] text-ink-muted">
+          {role === "admin" && (
+            <GlassPill variant="subtle" size="xs">
+              <Shield className="h-3 w-3 text-brand" />
+              הרשאת מנהל
+            </GlassPill>
+          )}
+          {encryptionMode === "e2ee" && (
+            <GlassPill variant="brand" size="xs">
+              <Lock className="h-3 w-3" />
+              {hasEmbeddedKey
+                ? "מוצפן מקצה לקצה • מפתח פתיחה מצורף"
+                : "מוצפן מקצה לקצה"}
+            </GlassPill>
+          )}
+          <span>בתוקף עד {formatShortHebrewDate(expiresAt)}</span>
         </div>
+      </div>
 
-        {!isLiveMode ? (
-          <div className="mt-6 space-y-3">
-            <div className="flex items-start gap-2 rounded-2xl bg-brand-soft/60 p-3.5 text-xs text-brand">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>מצב דמו מקומי — קישורי הזמנה פועלים בסביבת Supabase חיה.</span>
+      {!isLiveMode ? (
+        <div className="mt-6 space-y-3">
+          <AlertBanner variant="info" className="p-3.5">
+            מצב דמו מקומי — קישורי הזמנה פועלים בסביבת Supabase חיה.
+          </AlertBanner>
+          <Link
+            href="/"
+            className={glassButtonClassName({ variant: "brand", fullWidth: true })}
+          >
+            חזרה לדמו
+          </Link>
+        </div>
+      ) : !isSignedIn ? (
+        <div className="mt-6 space-y-4">
+          <p className="text-center text-xs text-ink-secondary">
+            התחבר עם חשבון Google שלך כדי להשלים את ההצטרפות בלחיצה אחת:
+          </p>
+          <GoogleSignInButton
+            nextPath={`/join/${token}`}
+            label="התחבר עם Google כדי להצטרף"
+          />
+        </div>
+      ) : (
+        <form onSubmit={handleJoin} className="mt-6 space-y-4">
+          {userEmail && (
+            <div className="rounded-2xl border border-hairline/80 bg-card/70 px-3.5 py-2.5 text-center text-xs text-ink-secondary">
+              <span>מתחבר כחשבון: </span>
+              <span dir="ltr" className="font-mono font-semibold text-ink">
+                {userEmail}
+              </span>
             </div>
-            <Link
-              href="/"
-              className="liquid-brand-btn flex h-11 w-full items-center justify-center rounded-full text-sm font-semibold"
-            >
-              חזרה לדמו
-            </Link>
-          </div>
-        ) : !isSignedIn ? (
-          <div className="mt-6 space-y-4">
-            <p className="text-center text-xs text-ink-secondary">
-              התחבר עם חשבון Google שלך כדי להשלים את ההצטרפות בלחיצה אחת:
-            </p>
-            <GoogleSignInButton
-              nextPath={`/join/${token}`}
-              label="התחבר עם Google כדי להצטרף"
+          )}
+
+          <FormField
+            label="השם שלך בכספת"
+            htmlFor="join-display-name"
+            required
+          >
+            <GlassInput
+              id="join-display-name"
+              type="text"
+              required
+              maxLength={60}
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder="למשל: דנה"
+            />
+          </FormField>
+
+          {error && (
+            <AlertBanner variant="error" showIcon={false}>
+              {error}
+            </AlertBanner>
+          )}
+
+          <GlassButton
+            id="join-accept-button"
+            type="submit"
+            variant="brand"
+            size="lg"
+            fullWidth
+            loading={joining}
+            icon={<CheckCircle2 className="h-4 w-4" />}
+          >
+            <span>
+              {joining ? "מצטרף לכספת..." : `הצטרף אל "${householdName}"`}
+            </span>
+          </GlassButton>
+
+          <div className="flex items-center justify-center pt-1">
+            <SignOutButton
+              label="החלף חשבון Google"
+              redirectTo={`/join/${token}`}
+              className="text-xs"
             />
           </div>
-        ) : (
-          <form onSubmit={handleJoin} className="mt-6 space-y-4">
-            {userEmail && (
-              <div className="rounded-2xl border border-hairline/80 bg-card/70 px-3.5 py-2.5 text-center text-xs text-ink-secondary">
-                <span>מתחבר כחשבון: </span>
-                <span dir="ltr" className="font-mono font-semibold text-ink">
-                  {userEmail}
-                </span>
-              </div>
-            )}
+        </form>
+      )}
 
-            <div>
-              <label
-                htmlFor="join-display-name"
-                className="mb-1.5 block text-xs font-semibold text-ink-secondary"
-              >
-                השם שלך בכספת *
-              </label>
-              <input
-                id="join-display-name"
-                type="text"
-                required
-                maxLength={60}
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="למשל: דנה"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            {error && (
-              <p
-                role="alert"
-                className="rounded-2xl bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
-              >
-                {error}
-              </p>
-            )}
-
-            <button
-              id="join-accept-button"
-              type="submit"
-              disabled={joining}
-              className="liquid-brand-btn flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold disabled:opacity-60"
-            >
-              {joining ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <CheckCircle2 className="h-4 w-4" />
-              )}
-              <span>
-                {joining ? "מצטרף לכספת..." : `הצטרף אל "${householdName}"`}
-              </span>
-            </button>
-
-            <div className="flex items-center justify-center pt-1">
-              <SignOutButton
-                label="החלף חשבון Google"
-                redirectTo={`/join/${token}`}
-                className="text-xs"
-              />
-            </div>
-          </form>
-        )}
-
-        <div className="mt-6 flex items-center justify-center gap-1.5 text-[11px] text-ink-muted">
-          <ShieldCheck className="h-3.5 w-3.5 text-brand" />
-          <span>כספת פרטית ומבודדת — רק בני המשפחה המאושרים רואים את הפריטים</span>
-        </div>
-      </section>
-    </main>
+      <div className="mt-6 flex items-center justify-center gap-1.5 text-[11px] text-ink-muted">
+        <ShieldCheck className="h-3.5 w-3.5 text-brand" />
+        <span>
+          כספת פרטית ומבודדת — רק בני המשפחה המאושרים רואים את הפריטים
+        </span>
+      </div>
+    </PageShell>
   );
 }
