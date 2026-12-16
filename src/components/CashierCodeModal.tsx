@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Check,
   Copy,
   KeyRound,
+  Maximize2,
+  Minimize2,
   QrCode,
   ScanBarcode,
   Sun,
@@ -16,6 +18,7 @@ import {
 } from "@/components/CheckoutCodeSvg";
 import {
   canEncodeCode128,
+  formatCodeForDictation,
   hasCodeSeparators,
   stripCodeSeparators,
 } from "@/lib/checkout-codes";
@@ -39,8 +42,9 @@ interface ScreenWakeLockSentinel {
 /**
  * Full-screen high-contrast bright-white "Show to Cashier" checkout modal.
  * Keeps the screen awake via the Screen Wake Lock API (where supported), renders
- * crisp vector Code 128 & QR codes with full quiet zones, lets the user strip
- * dashes on the fly if a POS scanner expects raw digits, and shows PIN/CVV right
+ * crisp vector Code 128 & QR codes with full quiet zones, offers 1-tap full-screen
+ * landscape stretching for borderline 2D scanners, groups long numeric codes into
+ * 4-digit chunks for paper-only 1D laser cashier fallback, and shows PIN/CVV right
  * underneath for fast checkout.
  */
 export function CashierCodeModal({
@@ -57,17 +61,27 @@ export function CashierCodeModal({
     initialFormat === "barcode" && supportsBarcode ? "barcode" : "qr"
   );
   const [stripSeparators, setStripSeparators] = useState(false);
+  const [isLandscape, setIsLandscape] = useState(false);
 
   const hasSeparators = hasCodeSeparators(code);
   const strippedCode = hasSeparators ? stripCodeSeparators(code) : code;
   const activeCode =
     stripSeparators && strippedCode.length > 0 ? strippedCode : code;
+  const groupedCode = formatCodeForDictation(activeCode);
   const activeSupportsBarcode = canEncodeCode128(activeCode);
   const effectiveFormat: CheckoutCodeFormat =
     format === "barcode" && activeSupportsBarcode ? "barcode" : "qr";
 
-  // Unified LIFO modal layer: locks scroll and ensures Escape closes ONLY CashierCodeModal
-  useModalLayer({ open: true, onClose });
+  const handleDismiss = useCallback(() => {
+    if (isLandscape) {
+      setIsLandscape(false);
+      return;
+    }
+    onClose();
+  }, [isLandscape, onClose]);
+
+  // Unified LIFO modal layer: locks scroll and ensures Escape exits landscape first, then modal
+  useModalLayer({ open: true, onClose: handleDismiss });
 
   // Keep screen awake while standing in the checkout line (best-effort)
   useEffect(() => {
@@ -220,9 +234,26 @@ export function CashierCodeModal({
             >
               {activeCode}
             </div>
+
+            {groupedCode !== activeCode && (
+              <div
+                id="cashier-grouped-code"
+                className="mt-2.5 flex flex-col items-center gap-0.5 rounded-xl bg-neutral-100 px-3 py-2 text-center"
+              >
+                <span className="text-[10px] font-semibold text-neutral-500">
+                  תצוגה מחולקת להקלדה מהירה בקופה
+                </span>
+                <span
+                  dir="ltr"
+                  className="font-mono text-lg font-extrabold tracking-[0.14em] text-black tabular-nums"
+                >
+                  {groupedCode}
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* Controls Row: Copy Code + Optional Strip Separators Toggle */}
+          {/* Controls Row: Copy Code + Landscape Full-Screen + Optional Strip Separators */}
           <div className="flex flex-wrap items-center justify-center gap-2">
             <button
               id="cashier-copy-code"
@@ -245,6 +276,16 @@ export function CashierCodeModal({
                   העתק קוד
                 </>
               )}
+            </button>
+
+            <button
+              id="cashier-landscape-toggle"
+              type="button"
+              onClick={() => setIsLandscape(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-4 py-2 text-xs font-semibold text-neutral-800 transition-colors hover:bg-neutral-100"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              <span>מסך רחב</span>
             </button>
 
             {hasSeparators && strippedCode.length > 0 && (
@@ -283,15 +324,66 @@ export function CashierCodeModal({
             </div>
           )}
 
-          {/* Subtle Brightness Tip */}
-          <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-neutral-500">
+          {/* Subtle Brightness & Laser Fallback Tip */}
+          <p className="flex items-center justify-center gap-1.5 text-center text-[11px] leading-relaxed text-neutral-500">
             <Sun className="h-3.5 w-3.5 shrink-0 text-amber-500" />
             <span>
-              טיפ: מומלץ להעלות בהירות מסך לסריקה מהירה בקופה · המסך נשאר ער
+              העלה בהירות מסך לסריקה מהירה · סורק לייזר ישן לא קורא מסך? לחץ
+              &quot;מסך רחב&quot; להקראה והקלדה נוחה
             </span>
           </p>
         </div>
       </div>
+
+      {/* Full-Screen Pure-White Rotated Landscape Barcode / Large-Print Overlay */}
+      {isLandscape && (
+        <div
+          id="cashier-landscape-overlay"
+          className="fixed inset-0 z-[75] flex flex-col items-center justify-center bg-white p-4 text-[#111111]"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            id="close-cashier-landscape"
+            type="button"
+            onClick={() => setIsLandscape(false)}
+            aria-label="צא ממסך רחב"
+            className="fixed top-4 right-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-neutral-900 px-3.5 py-2 text-xs font-bold text-white shadow-md hover:bg-neutral-800"
+          >
+            <Minimize2 className="h-3.5 w-3.5" />
+            <span>חזרה</span>
+          </button>
+
+          <div className="flex w-[min(84dvh,560px)] rotate-90 flex-col items-center justify-center gap-4 bg-white px-4 py-3 sm:w-[min(90vw,680px)] sm:rotate-0">
+            <div className="text-center text-xs font-bold text-neutral-500">
+              {item.merchantOrIssuer} · {item.title}
+            </div>
+            <div className="w-full bg-white px-2">
+              <CheckoutCodeSvg
+                value={activeCode}
+                format={effectiveFormat}
+                barcodeHeight={148}
+                qrSize={260}
+              />
+            </div>
+            <div
+              dir="ltr"
+              className="select-all text-center font-mono text-2xl font-extrabold tracking-[0.14em] text-black tabular-nums sm:text-3xl"
+            >
+              {groupedCode}
+            </div>
+            {pinCode && (
+              <div className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-neutral-100 px-4 py-1.5 text-sm font-bold text-black">
+                <span className="text-xs font-semibold text-neutral-600">
+                  PIN:
+                </span>
+                <span dir="ltr" className="font-mono tracking-widest">
+                  {pinCode}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

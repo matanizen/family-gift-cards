@@ -28,9 +28,11 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  UserX,
 } from "lucide-react";
 import {
   deleteHouseholdAction,
+  deleteMyAccountAction,
   getHouseholdUsageSummaryAction,
   leaveHouseholdAction,
   renameHouseholdAction,
@@ -103,6 +105,9 @@ export function VaultSettingsModal({
   const [showDeleteBox, setShowDeleteBox] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletingVault, setDeletingVault] = useState(false);
+  const [showDeleteAccountBox, setShowDeleteAccountBox] = useState(false);
+  const [deleteAccountEmail, setDeleteAccountEmail] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [householdError, setHouseholdError] = useState<string | null>(null);
   const [copiedAppLink, setCopiedAppLink] = useState(false);
   const [usage, setUsage] = useState<{
@@ -113,7 +118,11 @@ export function VaultSettingsModal({
   } | null>(null);
 
   const isBusy =
-    switchingId !== null || renaming || leaving || deletingVault;
+    switchingId !== null ||
+    renaming ||
+    leaving ||
+    deletingVault ||
+    deletingAccount;
   const isAdmin = currentMember?.role === "admin";
   const appOrigin =
     typeof window !== "undefined"
@@ -292,6 +301,38 @@ export function VaultSettingsModal({
       setHouseholdError("מחיקת הכספת נכשלה. נסה שוב.");
     } finally {
       setDeletingVault(false);
+    }
+  };
+
+  const handleDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isBusy) return;
+    setHouseholdError(null);
+    setDeletingAccount(true);
+    try {
+      const res = await deleteMyAccountAction({
+        confirmEmail: deleteAccountEmail,
+      });
+      if (res.error) {
+        setHouseholdError(res.error);
+        return;
+      }
+      if (currentMember) {
+        await Promise.allSettled([
+          ...households.map((h) =>
+            clearHouseholdVaultKey(h.id, currentMember.email)
+          ),
+          clearOfflineVaultCache(),
+          clearOfflinePagesCache(),
+        ]);
+      }
+      onNotify("החשבון שלך נמחק לצמיתות");
+      onClose();
+      reloadToAppPath("/login");
+    } catch {
+      setHouseholdError("מחיקת החשבון נכשלה. נסה שוב.");
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -825,6 +866,78 @@ export function VaultSettingsModal({
                     </div>
                   </form>
                 ))}
+
+              {/* Self-Service Permanent User Account Deletion (All Live Users) */}
+              {!showDeleteAccountBox ? (
+                <button
+                  id="settings-delete-account-button"
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => {
+                    setShowDeleteAccountBox(true);
+                    setConfirmLeave(false);
+                    setShowDeleteBox(false);
+                    setDeleteAccountEmail("");
+                    setHouseholdError(null);
+                  }}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-danger/25 bg-card/70 px-3.5 py-2 text-xs font-semibold text-danger/90 transition-colors hover:bg-danger hover:text-white disabled:opacity-50"
+                >
+                  <UserX className="h-3.5 w-3.5" />
+                  <span>מחק את החשבון האישי שלי לצמיתות</span>
+                </button>
+              ) : (
+                <form
+                  id="settings-delete-account-form"
+                  onSubmit={handleDeleteAccount}
+                  className="space-y-2.5 rounded-2xl border border-danger/40 bg-card/95 p-3 text-xs"
+                >
+                  <p className="font-semibold text-danger">
+                    מחיקת החשבון תמחק לצמיתות את פרטי ההתחברות שלך, את כל
+                    החברויות שלך בכספות, ואת הכספות האישיות שבהן אתה החבר היחיד.
+                  </p>
+                  <p className="text-[11px] text-ink-secondary">
+                    לאישור, הקלד בדיוק את כתובת האימייל שלך:{" "}
+                    <strong dir="ltr" className="font-mono text-ink">
+                      {currentMember.email}
+                    </strong>
+                  </p>
+                  <input
+                    id="settings-delete-account-email-input"
+                    type="email"
+                    dir="ltr"
+                    required
+                    value={deleteAccountEmail}
+                    onChange={(e) => setDeleteAccountEmail(e.target.value)}
+                    placeholder={currentMember.email}
+                    className={INPUT_CLASS}
+                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={deletingAccount}
+                      onClick={() => setShowDeleteAccountBox(false)}
+                      className="flex-1 rounded-full border border-hairline bg-card py-1.5 text-xs font-semibold text-ink-secondary"
+                    >
+                      ביטול
+                    </button>
+                    <button
+                      id="settings-delete-account-submit"
+                      type="submit"
+                      disabled={
+                        deletingAccount ||
+                        deleteAccountEmail.trim().toLowerCase() !==
+                          currentMember.email.trim().toLowerCase()
+                      }
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-danger py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {deletingAccount && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      <span>מחק חשבון לצמיתות</span>
+                    </button>
+                  </div>
+                </form>
+              )}
             </section>
           )}
 

@@ -60,6 +60,17 @@ export function stripCodeSeparators(value: string): string {
   return value.replace(/[-\s/]+/g, "");
 }
 
+/**
+ * Formats unbroken numeric voucher/card codes (8+ digits) into clean 4-digit
+ * chunks (e.g. "6392 0184 5520 1190") so a cashier with a paper-only 1D laser
+ * scanner can read and type the number manually without losing their place.
+ */
+export function formatCodeForDictation(value: string): string {
+  const trimmed = value.trim();
+  if (!/^\d{8,}$/.test(trimmed)) return trimmed;
+  return trimmed.replace(/(\d{4})(?=\d)/g, "$1 ");
+}
+
 export function canEncodeCode128(value: string): boolean {
   const trimmed = value.trim();
   return trimmed.length > 0 && trimmed.length <= 80 && PRINTABLE_ASCII_RE.test(trimmed);

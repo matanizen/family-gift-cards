@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Heebo } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 
 /**
@@ -20,7 +22,11 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_APP_URL || "https://family-gift-cards.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "הכספת המשפחתית",
     template: "%s | הכספת המשפחתית",
@@ -28,6 +34,20 @@ export const metadata: Metadata = {
   description:
     "מרכז משפחתי מאובטח לשוברי מתנה, זיכויים ומסמכים חשובים במקום אחד.",
   applicationName: "הכספת המשפחתית",
+  openGraph: {
+    type: "website",
+    locale: "he_IL",
+    siteName: "הכספת המשפחתית",
+    title: "הכספת המשפחתית — שוברי מתנה, זיכויים ומסמכים במקום אחד",
+    description:
+      "כספת פרטית, מוצפנת ומשותפת למשפחה — סריקה חכמה, ברקודים לקופה גם בלי אינטרנט ותזכורות תפוגה.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "הכספת המשפחתית",
+    description:
+      "מרכז משפחתי מאובטח לשוברי מתנה, זיכויים ומסמכים חשובים במקום אחד.",
+  },
   // Apple-specific PWA metadata so iOS Safari launches in full-screen standalone mode
   appleWebApp: {
     capable: true,
@@ -60,6 +80,8 @@ export const viewport: Viewport = {
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("family-vault-theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
 
+const IS_VERCEL_DEPLOYMENT = process.env.VERCEL === "1";
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -73,6 +95,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full bg-canvas text-ink selection:bg-brand-soft selection:text-brand">
         {children}
+        {IS_VERCEL_DEPLOYMENT && (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        )}
       </body>
     </html>
   );

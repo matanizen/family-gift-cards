@@ -301,7 +301,7 @@ export async function clearOfflinePagesCache(): Promise<void> {
  * household context so in-memory vault state resets cleanly and the Service
  * Worker caches fresh HTML for the new household.
  */
-export function reloadToAppPath(pathname: "/" | "/onboarding"): void {
+export function reloadToAppPath(pathname: "/" | "/onboarding" | "/login"): void {
   if (typeof window === "undefined") return;
   const targetUrl = new URL(pathname, window.location.origin).toString();
   window.location.href = targetUrl;
