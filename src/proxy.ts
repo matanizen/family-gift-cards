@@ -90,8 +90,9 @@ export const config = {
   matcher: [
     /*
      * Run on application pages only — exclude static assets, PWA icons,
-     * favicon, and manifest.webmanifest so iOS Home Screen metadata loads cleanly.
+     * SEO/OpenGraph routes, favicon, and manifest.webmanifest so iOS Home Screen
+     * metadata and WhatsApp link previews load cleanly.
      */
-    "/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|apple-touch-icon.png|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|robots.txt|sitemap.xml|opengraph-image|apple-touch-icon.png|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

@@ -33,11 +33,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Audit production dependencies for high/critical vulnerabilities
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Generate Next.js route types & run TypeScript check
         run: npx next typegen && npx tsc --noEmit
 
       - name: Lint with ESLint
         run: npm run lint
+
+      - name: Run Unit Tests
+        run: npm run test:unit
 
       - name: Build production bundle (Demo Mode)
         run: npm run build
