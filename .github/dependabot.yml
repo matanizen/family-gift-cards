@@ -11,6 +11,15 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # @types/node must match our Node 22 runtime in CI and Vercel
+      - dependency-name: "@types/node"
+        update-types:
+          - "version-update:semver-major"
+      # eslint-config-next@16.5 constrains TypeScript to <6.1.0
+      - dependency-name: "typescript"
+        update-types:
+          - "version-update:semver-major"
 
   - package-ecosystem: "github-actions"
     directory: "/"
