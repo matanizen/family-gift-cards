@@ -27,7 +27,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "4.3.5",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
