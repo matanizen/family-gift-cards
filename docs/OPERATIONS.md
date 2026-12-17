@@ -4,10 +4,10 @@ This runbook documents operational safeguards for running **הכספת המשפ�
 
 ---
 
-## 1. Critical Secret Escrow (`VAULT_ENCRYPTION_KEY`)
+## 1. Critical Secret Escrow (`VAULT_MASTER_KEY`)
 
-- **Tier 1 Server Envelope Encryption** wraps every household's per-vault AES-256-GCM DEK using `VAULT_ENCRYPTION_KEY` (stored in Vercel Production Environment Variables).
-- **Mandatory Backup Rule:** Store an offline copy of `VAULT_ENCRYPTION_KEY` in a dedicated password manager (e.g., 1Password / iCloud Keychain / Bitwarden). If `VAULT_ENCRYPTION_KEY` is ever deleted from Vercel without a copy, Tier 1 encrypted rows in Postgres cannot be decrypted.
+- **Tier 1 Server Envelope Encryption** wraps every household's per-vault AES-256-GCM DEK using `VAULT_MASTER_KEY` (stored in Vercel Production Environment Variables).
+- **Mandatory Backup Rule:** Store an offline copy of `VAULT_MASTER_KEY` in a dedicated password manager (e.g., 1Password / iCloud Keychain / Bitwarden). If `VAULT_MASTER_KEY` is ever deleted from Vercel without a copy, Tier 1 encrypted rows in Postgres cannot be decrypted.
 - **Tier 2 Zero-Knowledge E2EE** vaults are protected solely by each family's client-side passphrase + Recovery Key (the server never sees them).
 
 ---
@@ -21,7 +21,7 @@ This runbook documents operational safeguards for running **הכספת המשפ�
 - **Restore Procedure:**
   1. Pause production traffic or switch to maintenance notice if needed.
   2. Restore Postgres database from the target Supabase snapshot/PITR timestamp.
-  3. Verify `VAULT_ENCRYPTION_KEY` in Vercel matches the key active at snapshot time.
+  3. Verify `VAULT_MASTER_KEY` in Vercel matches the key active at snapshot time.
   4. Verify Google OAuth login, vault decryption, and attachment signed URLs on a test household.
 
 ---
