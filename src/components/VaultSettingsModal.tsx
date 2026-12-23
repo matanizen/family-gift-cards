@@ -38,6 +38,7 @@ import {
   renameHouseholdAction,
   switchHouseholdAction,
 } from "@/app/actions/household";
+import { McpBridgeCard } from "@/components/McpBridgeCard";
 import { ModalSheet } from "@/components/ui";
 import type { FamilyMember, HouseholdSummary } from "@/lib/auth";
 import { clearHouseholdVaultKey } from "@/lib/crypto/e2ee-keystore";
@@ -650,6 +651,16 @@ export function VaultSettingsModal({
               הגדר
             </span>
           </button>
+
+          {/* Read-Only MCP Bridge Tokens for AI Assistants (Live Mode) */}
+          {isLiveMode && currentMember && (
+            <McpBridgeCard
+              householdId={currentMember.householdId}
+              encryptionMode={currentMember.encryptionMode}
+              appOrigin={appOrigin}
+              onNotify={onNotify}
+            />
+          )}
 
           {/* Household Usage & Quotas (Live Mode) */}
           {isLiveMode && usage && (

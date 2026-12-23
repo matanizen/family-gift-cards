@@ -280,6 +280,11 @@ export async function leaveHouseholdAction(
       .delete()
       .eq("household_id", householdId)
       .eq("member_email", auth.member.email),
+    supabase
+      .from("family_mcp_tokens")
+      .delete()
+      .eq("household_id", householdId)
+      .eq("member_email", auth.member.email),
   ]);
 
   const { error: deleteErr } = await supabase
@@ -547,6 +552,12 @@ export async function deleteMyAccountAction(input: {
 
     await adminClient
       .from("family_intake_tokens")
+      .delete()
+      .ilike("member_email", normalizedEmail)
+      .in("household_id", sharedHouseholdsToLeave);
+
+    await adminClient
+      .from("family_mcp_tokens")
       .delete()
       .ilike("member_email", normalizedEmail)
       .in("household_id", sharedHouseholdsToLeave);
