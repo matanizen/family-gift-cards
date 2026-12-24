@@ -418,10 +418,118 @@ input[type="date"]::-webkit-date-and-time-value {
   -webkit-backdrop-filter: saturate(190%) blur(26px);
 }
 
-@keyframes sheet-up {
+/* ============================================================================
+ * Modal motion (Base UI Drawer/Dialog shells + toast)
+ * House curve cubic-bezier(0.22,1,0.36,1); exits 200-280ms, interruptible
+ * (CSS transitions reverse mid-flight), backdrop fades with swipe progress.
+ * Durations mirror src/lib/modal-motion.ts — keep in sync.
+ * ============================================================================ */
+
+.modal-backdrop {
+  background-color: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  /* Fades as the sheet is dragged toward dismissal. */
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal-backdrop--strong {
+  background-color: rgb(0 0 0 / 0.8);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+.modal-backdrop--lightbox {
+  background-color: rgb(0 0 0 / 0.92);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+.modal-backdrop[data-starting-style],
+.modal-backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.modal-backdrop[data-swiping] {
+  transition-duration: 0ms;
+}
+
+/* During the exit the backdrop/popup keep intercepting pointer events:
+   a tap on a trigger behind the closing sheet must not reopen into the
+   still-mounted closing instance (the parent has not unmounted it yet).
+   Base UI sets inline pointer-events:none once closing starts, hence
+   !important. */
+.modal-backdrop[data-ending-style],
+.sheet-popup[data-ending-style],
+.dialog-popup[data-ending-style] {
+  pointer-events: auto !important;
+}
+
+/* Faster flicks finish faster; --drawer-swipe-strength is 1 for non-swipe
+   closes and < 1 scaled by release velocity for swipe dismissals. */
+.modal-backdrop[data-ending-style] {
+  transition-duration: calc(var(--drawer-swipe-strength, 1) * 260ms);
+}
+
+/* Bottom sheet popup: transform is driven by Base UI swipe/snap variables.
+   Dragging up past the top detent is rubber-band damped by Base UI itself
+   (sqrt damping on the non-dismiss axis). */
+.sheet-popup {
+  transform: translateY(
+    calc(
+      var(--drawer-snap-point-offset, 0px) +
+        var(--drawer-swipe-movement-y, 0px)
+    )
+  );
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.sheet-popup[data-starting-style],
+.sheet-popup[data-ending-style] {
+  transform: translateY(calc(100% + 2px));
+}
+
+.sheet-popup[data-ending-style] {
+  transition-duration:
+    calc(var(--drawer-swipe-strength, 1) * 280ms),
+    calc(var(--drawer-swipe-strength, 1) * 240ms);
+}
+
+.sheet-popup[data-swiping] {
+  transition-duration: 0ms;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Centered desktop sheet: short rise + fade instead of a full slide. */
+@media (min-width: 640px) {
+  .sheet-popup[data-starting-style],
+  .sheet-popup[data-ending-style] {
+    transform: translateY(24px) scale(0.985);
+    opacity: 0;
+  }
+}
+
+/* Dialog popup (cashier/lightbox): opacity only — no transform over the
+   checkout code, and fixed overlays inside keep viewport positioning. */
+.dialog-popup {
+  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dialog-popup[data-starting-style],
+.dialog-popup[data-ending-style] {
+  opacity: 0;
+}
+
+/* Toast enter/exit. `--toast-shift` is set by the host (top vs bottom). */
+@keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(20px) scale(0.985);
+    transform: translateY(var(--toast-shift, -8px)) scale(0.98);
   }
   to {
     opacity: 1;
@@ -429,8 +537,74 @@ input[type="date"]::-webkit-date-and-time-value {
   }
 }
 
-.animate-sheet-up {
-  animation: sheet-up 240ms cubic-bezier(0.22, 1, 0.36, 1);
+@keyframes toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(var(--toast-shift, -8px)) scale(0.98);
+  }
+}
+
+.toast-motion {
+  animation: toast-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toast-motion[data-exiting] {
+  animation: toast-out 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Opacity-only: no translation on enter/exit. The sheet still follows
+     the finger while dragging (user-driven), then fades. */
+  .sheet-popup {
+    transition: opacity 200ms ease;
+  }
+
+  .sheet-popup[data-starting-style],
+  .sheet-popup[data-ending-style] {
+    transform: translateY(
+      calc(
+        var(--drawer-snap-point-offset, 0px) +
+          var(--drawer-swipe-movement-y, 0px)
+      )
+    );
+    opacity: 0;
+  }
+
+  .modal-backdrop,
+  .dialog-popup {
+    transition-duration: 200ms;
+    transition-timing-function: ease;
+  }
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes toast-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  .toast-motion {
+    animation-duration: 200ms;
+  }
+
+  .toast-motion[data-exiting] {
+    animation-duration: 200ms;
+  }
 }
 
 /* ============================================================================

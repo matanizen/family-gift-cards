@@ -355,6 +355,7 @@ export function VaultSettingsModal({
       sheetClassName="max-h-[90dvh]"
       bodyClassName="space-y-4"
       canClose={!isBusy}
+      snapPoints={[0.55, 1]}
     >
           {/* Household Switcher & Management (Live Mode) */}
           {isLiveMode && currentMember && (

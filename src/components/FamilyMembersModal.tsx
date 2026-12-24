@@ -289,6 +289,7 @@ export function FamilyMembersModal({
       sheetClassName="max-h-[90dvh]"
       bodyClassName="space-y-5"
       canClose={!isBusy}
+      snapPoints={[0.55, 1]}
     >
           {/* 1-Tap WhatsApp / Link Family Invites */}
           <section className="space-y-3 rounded-[22px] border border-brand/20 bg-brand-soft/35 p-4 backdrop-blur-sm">

@@ -253,6 +253,7 @@ export function ExpiryRemindersModal({
       maxWidth="lg"
       sheetClassName="max-h-[90dvh]"
       bodyClassName="space-y-5"
+      snapPoints={[0.55, 1]}
     >
       {/* Native App Push Notifications Card (iPhone Home Screen PWA & Desktop) */}
       <PushNotificationsCard

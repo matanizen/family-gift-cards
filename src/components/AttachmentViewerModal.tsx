@@ -13,7 +13,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { useModalLayer } from "@/hooks/useModalLayer";
+import { Dialog, DialogShell } from "@/components/ui/ModalShell";
 import { isSafeAttachmentUrl } from "@/types/vault";
 
 export interface ViewableAttachment {
@@ -55,7 +55,6 @@ export function AttachmentViewerModal({
   const isPdf = current?.mimeType === "application/pdf";
   const isBlobUrl = Boolean(current?.url.startsWith("blob:"));
 
-  useModalLayer({ open: isValid, onClose });
 
   const goTo = (nextIndex: number) => {
     setIndex(nextIndex);
@@ -116,14 +115,19 @@ export function AttachmentViewerModal({
   if (!isValid || !current) return null;
 
   return (
-    <div
-      id="attachment-lightbox"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`צפייה בקובץ ${current.fileName}`}
-      className="fixed inset-0 z-[55] flex flex-col bg-black/92 text-white backdrop-blur-xs"
-      onClick={onClose}
+    <DialogShell
+      onClose={onClose}
+      zIndexClass="z-[55]"
+      dialogId="attachment-lightbox"
+      backdropClassName="modal-backdrop--lightbox"
+      viewportClassName="items-stretch justify-center"
+      popupClassName="flex h-full w-full flex-col text-white"
     >
+      {({ requestClose }) => (
+        <>
+      <Dialog.Title className="sr-only">
+        {`צפייה בקובץ ${current.fileName}`}
+      </Dialog.Title>
       {/* Top Toolbar */}
       <header
         className="header-safe-top flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-black/40 px-4 pb-3"
@@ -214,7 +218,7 @@ export function AttachmentViewerModal({
           <button
             id="lightbox-close"
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="סגור תצוגה"
             className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white transition-colors hover:bg-white/25"
           >
@@ -381,6 +385,8 @@ export function AttachmentViewerModal({
           })}
         </footer>
       )}
-    </div>
+        </>
+      )}
+    </DialogShell>
   );
 }

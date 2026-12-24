@@ -23,7 +23,7 @@ import { ItemAttachmentsSection } from "@/components/detail/ItemAttachmentsSecti
 import { ItemCheckoutPassCard } from "@/components/detail/ItemCheckoutPassCard";
 import { ItemMetadataCard } from "@/components/detail/ItemMetadataCard";
 import { SmartBalancePanel } from "@/components/SmartBalancePanel";
-import { useModalLayer } from "@/hooks/useModalLayer";
+import { Drawer, SheetShell } from "@/components/ui/ModalShell";
 import { canEncodeCode128 } from "@/lib/checkout-codes";
 import {
   decryptAttachmentBytes,
@@ -280,12 +280,6 @@ export function ItemDetailSheet({
     return list;
   }, [item.attachments, signedUrls]);
 
-  // Unified LIFO modal layer: locks scroll and respects nested overlays & busy actions
-  useModalLayer({
-    open: true,
-    onClose,
-    canClose: !isBusy && viewerIndex === null && !cashierOpen,
-  });
 
   // Fetch fresh Signed URLs (and decrypt `.enc` blobs in E2EE mode) lazily on open.
   // Deliberately does NOT depend on `signedUrls` and tracks attempted attachment IDs
@@ -492,21 +486,16 @@ export function ItemDetailSheet({
 
   return (
     <>
-      <div
-        className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-black/45 backdrop-blur-sm sm:items-center sm:p-4"
-        onClick={() => {
-          if (!isBusy) onClose();
-        }}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="detail-sheet-title"
+      <SheetShell
+        onClose={onClose}
+        canClose={!isBusy && viewerIndex === null && !cashierOpen}
+        snapPoints={[0.55, 1]}
+        popupClassName="liquid-sheet flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[30px] sm:rounded-[30px]"
       >
-        <div
-          className="liquid-sheet animate-sheet-up flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[30px] sm:rounded-[30px]"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Pinned Header with Edit & Close buttons */}
-          <div className="shrink-0">
+        {({ requestClose }) => (
+          <>
+          {/* Pinned Header with Edit & Close buttons (drag zone) */}
+          <div className="shrink-0 touch-none select-none">
             <div className="flex justify-center pt-2 sm:hidden">
               <div className="h-1 w-9 rounded-full bg-ink-muted/30" />
             </div>
@@ -528,12 +517,12 @@ export function ItemDetailSheet({
                   <p className="truncate text-[11.5px] font-medium text-ink-muted">
                     {item.merchantOrIssuer} · {typeConfig.labelSingular}
                   </p>
-                  <h2
+                  <Drawer.Title
                     id="detail-sheet-title"
                     className="mt-0.5 break-words text-[17px] font-bold leading-snug tracking-tight text-ink"
                   >
                     {item.title}
-                  </h2>
+                  </Drawer.Title>
                 </div>
               </div>
 
@@ -554,7 +543,7 @@ export function ItemDetailSheet({
                   id="close-detail-sheet"
                   type="button"
                   disabled={isBusy}
-                  onClick={onClose}
+                  onClick={requestClose}
                   aria-label="סגור"
                   className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary transition-colors hover:bg-hairline hover:text-ink disabled:opacity-50"
                 >
@@ -602,7 +591,7 @@ export function ItemDetailSheet({
               daysLeft={daysLeft}
               redeemUrl={redeemUrl}
               onSelectTag={onSelectTag}
-              onClose={onClose}
+              onClose={requestClose}
               onNotify={onNotify}
             />
 
@@ -702,8 +691,9 @@ export function ItemDetailSheet({
               </div>
             )}
           </div>
-        </div>
-      </div>
+          </>
+        )}
+      </SheetShell>
 
       {/* Full-Screen Zoomable Photo & PDF Lightbox */}
       {viewerIndex !== null && viewableAttachments.length > 0 && (

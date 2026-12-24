@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 test.describe("UI Refactor PR 2 — Unified ModalSheet & LIFO Modal Layer", () => {
-  test("all feature modals delegate scroll lock and Escape handling to ModalSheet or useModalLayer", () => {
+  test("all feature modals delegate scroll lock, focus trap and Escape handling to ModalSheet or the Base UI shells", () => {
     const componentsDir = path.join(process.cwd(), "src/components");
     const files = fs
       .readdirSync(componentsDir)
@@ -13,7 +13,7 @@ test.describe("UI Refactor PR 2 — Unified ModalSheet & LIFO Modal Layer", () =
       const src = fs.readFileSync(path.join(componentsDir, file), "utf-8");
       expect(
         src,
-        `${file} should use ModalSheet or useModalLayer instead of direct useBodyScrollLock`
+        `${file} should use ModalSheet/SheetShell/DialogShell instead of direct useBodyScrollLock`
       ).not.toContain("useBodyScrollLock");
     }
 
@@ -28,17 +28,23 @@ test.describe("UI Refactor PR 2 — Unified ModalSheet & LIFO Modal Layer", () =
       expect(src).toContain("<ModalSheet");
     }
 
-    for (const customOverlay of [
-      "CashierCodeModal.tsx",
-      "AttachmentViewerModal.tsx",
-      "AddItemModal.tsx",
-      "ItemDetailSheet.tsx",
-    ]) {
+    for (const sheetOverlay of ["AddItemModal.tsx", "ItemDetailSheet.tsx"]) {
       const src = fs.readFileSync(
-        path.join(componentsDir, customOverlay),
+        path.join(componentsDir, sheetOverlay),
         "utf-8"
       );
-      expect(src).toContain("useModalLayer(");
+      expect(src).toContain("<SheetShell");
+    }
+
+    for (const dialogOverlay of [
+      "CashierCodeModal.tsx",
+      "AttachmentViewerModal.tsx",
+    ]) {
+      const src = fs.readFileSync(
+        path.join(componentsDir, dialogOverlay),
+        "utf-8"
+      );
+      expect(src).toContain("<DialogShell");
     }
   });
 
@@ -55,7 +61,7 @@ test.describe("UI Refactor PR 2 — Unified ModalSheet & LIFO Modal Layer", () =
     const settingsModal = page.locator("#vault-settings-modal");
     await expect(settingsModal).toBeVisible();
     expect(
-      await page.evaluate(() => document.body.style.overflow)
+      await page.evaluate(() => document.documentElement.style.overflow)
     ).toBe("hidden");
     expect(
       await page.evaluate(
@@ -66,7 +72,7 @@ test.describe("UI Refactor PR 2 — Unified ModalSheet & LIFO Modal Layer", () =
     // Escape closes Settings modal and restores body scroll
     await page.keyboard.press("Escape");
     await expect(settingsModal).toBeHidden();
-    expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("");
 
     // Open iOS Shortcut modal via mobile header menu -> Escape dismisses cleanly
     await page.locator("#mobile-header-menu-button").click();
@@ -74,23 +80,23 @@ test.describe("UI Refactor PR 2 — Unified ModalSheet & LIFO Modal Layer", () =
     const shortcutModal = page.locator("#ios-shortcut-modal");
     await expect(shortcutModal).toBeVisible();
     expect(
-      await page.evaluate(() => document.body.style.overflow)
+      await page.evaluate(() => document.documentElement.style.overflow)
     ).toBe("hidden");
 
     await page.keyboard.press("Escape");
     await expect(shortcutModal).toBeHidden();
-    expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("");
 
     // Open Expiry Reminders modal via hero expiring banner -> Escape dismisses cleanly
     await page.locator("#expiring-soon-banner").click();
     const expiryModal = page.locator("#expiry-reminders-modal");
     await expect(expiryModal).toBeVisible();
     expect(
-      await page.evaluate(() => document.body.style.overflow)
+      await page.evaluate(() => document.documentElement.style.overflow)
     ).toBe("hidden");
 
     await page.keyboard.press("Escape");
     await expect(expiryModal).toBeHidden();
-    expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("");
   });
 });

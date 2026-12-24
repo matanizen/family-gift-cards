@@ -137,7 +137,8 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await page.locator("#input-amount").fill("150");
     await page.locator("#input-receipt-number").fill("CST-7788");
     await page.locator("#submit-add-item").click();
-
+    // Wait out the sheet exit animation before querying card text
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByText("זיכוי בדיקה").click();
     await expect(page.getByRole("dialog")).toContainText("CST-7788");
     await page.locator("#close-detail-sheet").click();
@@ -400,6 +401,8 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     );
 
     await page.locator("#submit-add-item").click();
+    // Wait out the sheet exit animation before querying card text
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByText("שובר סרוק עם קישור").click();
     await expect(page.locator("#check-balance-online-button")).toHaveAttribute(
       "data-url",
@@ -494,6 +497,8 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await expect(page.locator("#input-doc-expiry")).toHaveValue("2027-04-15");
 
     await page.locator("#submit-add-item").click();
+    // Wait out the sheet exit animation before querying card text
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByText("פוליסת ביטוח נסיעות משפחתית").click();
     await expect(page.getByRole("dialog")).toContainText("PC-554433");
     await expect(page.getByRole("dialog")).toContainText("travel-policy.pdf");
@@ -638,6 +643,8 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
       .getByRole("button", { name: "#חוגים" })
       .click();
     await expect(page.locator("#clear-tag-filter")).toBeVisible();
+    // Wait out the sheet exit animation before querying card text
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText("אישור רישום לצהרון עירוני")).toBeVisible();
     await expect(page.getByText("ביטוח דירה ותכולה")).toHaveCount(0);
   });
@@ -723,6 +730,8 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await page.locator("#input-code").fill("LIFE-1000-2000");
     await page.locator("#input-pin").fill("7744");
     await page.locator("#submit-add-item").click();
+    // Wait out the sheet exit animation before querying card text
+    await expect(page.getByRole("dialog")).toHaveCount(0);
 
     await page.getByText("בדיקת מכונת מצבים").click();
 
@@ -758,22 +767,22 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await page.locator("#open-cashier-mode-button").click();
     await expect(page.locator("#cashier-code-modal")).toBeVisible();
     expect(
-      await page.evaluate(() => document.body.style.overflow)
+      await page.evaluate(() => document.documentElement.style.overflow)
     ).toBe("hidden");
 
-    // Closing inner CashierCodeModal must NOT unlock body scroll while ItemDetailSheet is still open
+    // Closing inner CashierCodeModal must NOT unlock page scroll while ItemDetailSheet is still open
     await page.keyboard.press("Escape");
     await expect(page.locator("#cashier-code-modal")).toHaveCount(0);
     await expect(page.locator("#detail-sheet-title")).toBeVisible();
     expect(
-      await page.evaluate(() => document.body.style.overflow)
+      await page.evaluate(() => document.documentElement.style.overflow)
     ).toBe("hidden");
 
-    // Closing outer ItemDetailSheet must fully restore body scroll
+    // Closing outer ItemDetailSheet must fully restore page scroll
     await page.locator("#close-detail-sheet").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(
-      await page.evaluate(() => document.body.style.overflow)
+      await page.evaluate(() => document.documentElement.style.overflow)
     ).not.toBe("hidden");
   });
 
@@ -849,6 +858,8 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     // Clear invalid URL and save -> open Cashier Mode on non-ASCII code -> auto-falls back to QR!
     await page.locator("#input-redeem-url").fill("");
     await page.locator("#submit-add-item").click();
+    // Wait out the sheet exit animation before querying card text
+    await expect(page.getByRole("dialog")).toHaveCount(0);
 
     await page.getByText("כותרת ידנית שלי").click();
     await expect(page.locator("#sheet-code-format-barcode")).toBeDisabled();
@@ -893,6 +904,8 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await page.locator("#input-code").fill("OFF-9988-7766");
     await page.locator("#input-pin").fill("4321");
     await page.locator("#submit-add-item").click();
+    // Wait out the sheet exit animation before querying card text
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText("שובר אופליין קניון")).toBeVisible();
 
     // 2. Wait deterministically for SW app-shell + checkout modal chunk preloads + IndexedDB snapshot
@@ -1157,9 +1170,10 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await page.locator("#quick-barcode-demo-fox-2").click();
     const cashierModal = page.locator("#cashier-code-modal");
     await expect(cashierModal).toBeVisible();
-    const cashierSurfaceBg = await cashierModal
-      .locator("> div")
-      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    // The popup itself is the pure-white surface (Base UI Dialog shell)
+    const cashierSurfaceBg = await cashierModal.evaluate(
+      (el) => getComputedStyle(el).backgroundColor
+    );
     expect(cashierSurfaceBg).toBe("rgb(255, 255, 255)");
     await page.locator("#close-cashier-modal").click();
 

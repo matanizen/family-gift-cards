@@ -37,6 +37,7 @@ import { VaultFilterBar } from "@/components/vault/VaultFilterBar";
 import { VaultHeader } from "@/components/vault/VaultHeader";
 import { VaultHeroCard } from "@/components/vault/VaultHeroCard";
 import { useE2eeSession } from "@/hooks/useE2eeSession";
+import { useExitPresence } from "@/hooks/useExitPresence";
 import { useOfflineVault } from "@/hooks/useOfflineVault";
 import {
   useVaultFilters,
@@ -327,6 +328,9 @@ export function VaultWorkspace({
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Keep the toast mounted through its exit animation (interruptible).
+  const { rendered: renderedToast, exiting: toastExiting } =
+    useExitPresence(toastMessage);
 
   const toastTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -1860,12 +1864,13 @@ export function VaultWorkspace({
       )}
 
       {/* Top Toast Notification (z-[80] floats above CashierCodeModal z-[70]) */}
-      {toastMessage && (
+      {renderedToast && (
         <div
           role="status"
-          className="fixed top-4 left-1/2 z-[80] max-w-[92vw] -translate-x-1/2 rounded-full border border-white/15 bg-[#0c1726]/90 px-4 py-2 text-center text-xs font-medium text-white shadow-xl backdrop-blur-md"
+          data-exiting={toastExiting || undefined}
+          className="toast-motion fixed top-4 left-1/2 z-[80] max-w-[92vw] -translate-x-1/2 rounded-full border border-white/15 bg-[#0c1726]/90 px-4 py-2 text-center text-xs font-medium text-white shadow-xl backdrop-blur-md"
         >
-          {toastMessage}
+          {renderedToast}
         </div>
       )}
     </div>
