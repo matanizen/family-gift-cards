@@ -86,7 +86,11 @@ describe("Invite share privacy & single-use E2EE enforcement (Issue #53)", () =>
 
     const decoded = decodeURIComponent(waUrl);
     assert.ok(waUrl.startsWith("https://wa.me/?text="));
-    assert.ok(decoded.includes("https://family-gift-cards.vercel.app/join/Token1234567890"));
+    const inviteUrlMatch = decoded.match(/https:\/\/family-gift-cards\.vercel\.app\/join\/[^\s]+/);
+    assert.ok(inviteUrlMatch);
+    const parsedInviteUrl = new URL(inviteUrlMatch[0]);
+    assert.equal(parsedInviteUrl.hostname, "family-gift-cards.vercel.app");
+    assert.equal(parsedInviteUrl.pathname, "/join/Token1234567890");
     assert.equal(decoded.includes("#vk="), false);
     assert.equal(decoded.includes(rawHvk), false);
     assert.equal(waUrl.includes(rawHvk), false);
