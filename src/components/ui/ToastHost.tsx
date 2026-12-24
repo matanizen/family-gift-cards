@@ -88,7 +88,7 @@ function ToastCard({
             }
           : undefined
       }
-      className={`liquid-dock pointer-events-auto flex min-h-11 w-full max-w-md touch-pan-y items-center gap-2 rounded-full ps-4 pe-1.5 py-1 text-sm font-semibold text-ink shadow-xl ${
+      className={`liquid-dock pointer-events-none flex min-h-11 w-full max-w-md touch-pan-y items-center gap-2 rounded-full ps-4 pe-1.5 py-1 text-sm font-semibold text-ink shadow-xl ${
         toast.leaving ? "animate-toast-out" : "animate-toast-in"
       }`}
     >
@@ -102,7 +102,7 @@ function ToastCard({
         <button
           type="button"
           onClick={() => onUndo(toast.id)}
-          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-brand-soft px-3.5 text-sm font-bold text-brand-text transition-colors hover:bg-brand/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="pointer-events-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-brand-soft px-3.5 text-sm font-bold text-brand-text transition-colors hover:bg-brand/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         >
           <RotateCcw aria-hidden className="h-4 w-4" />
           <span>בטל</span>
@@ -113,7 +113,7 @@ function ToastCard({
           type="button"
           onClick={() => onDismiss(toast.id)}
           aria-label={isUndo ? "סגירה ומחיקה סופית" : "סגירת הודעה"}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="pointer-events-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         >
           <X aria-hidden className="h-4 w-4" />
         </button>
