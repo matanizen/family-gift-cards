@@ -545,7 +545,7 @@ export function ItemDetailSheet({
                   title={isOffline ? "עריכה זמינה רק עם חיבור לאינטרנט" : undefined}
                   onClick={() => onEdit(item)}
                   aria-label="ערוך פריט"
-                  className="inline-flex h-8.5 items-center gap-1 rounded-full bg-brand-soft px-3 text-xs font-semibold text-brand transition-all hover:bg-brand hover:text-white active:scale-95 disabled:opacity-50"
+                  className="inline-flex h-8.5 items-center gap-1 rounded-full bg-brand-soft px-3 text-xs font-semibold text-brand-text transition-all hover:bg-brand-solid hover:text-white active:scale-95 disabled:opacity-50"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                   <span>ערוך</span>
@@ -643,7 +643,7 @@ export function ItemDetailSheet({
                     type="button"
                     disabled={isDeleting || isOffline}
                     onClick={handleConfirmDelete}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-danger px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-danger-solid px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
                   >
                     {isDeleting && (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -668,7 +668,7 @@ export function ItemDetailSheet({
                     className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold transition-all active:scale-[0.99] disabled:opacity-60 sm:text-sm ${
                       isUsed
                         ? "bg-subtle text-ink hover:bg-hairline"
-                        : "bg-success-soft text-success hover:bg-success hover:text-white"
+                        : "bg-success-soft text-success hover:bg-success-solid hover:text-white"
                     }`}
                   >
                     {isToggling ? (
@@ -694,7 +694,7 @@ export function ItemDetailSheet({
                     isOffline ? "מחיקה זמינה רק עם חיבור לאינטרנט" : undefined
                   }
                   onClick={() => setConfirmDelete(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-4 py-2.5 text-xs font-semibold text-danger transition-all hover:bg-danger hover:text-white active:scale-[0.98] disabled:opacity-60 sm:text-sm"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-4 py-2.5 text-xs font-semibold text-danger transition-all hover:bg-danger-solid hover:text-white active:scale-[0.98] disabled:opacity-60 sm:text-sm"
                 >
                   <Trash2 className="h-4 w-4" />
                   מחק
