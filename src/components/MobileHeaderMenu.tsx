@@ -86,7 +86,7 @@ export function MobileHeaderMenu({
         aria-controls="mobile-header-dropdown"
         aria-label={open ? "סגור תפריט" : "תפריט אפשרויות"}
         onClick={() => setOpen((prev) => !prev)}
-        className={`liquid-orb flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all duration-200 ${
+        className={`control-orb flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all duration-200 ${
           open
             ? "ring-2 ring-brand/45 text-brand-text"
             : "text-ink-secondary hover:text-brand-text"
@@ -105,15 +105,15 @@ export function MobileHeaderMenu({
           <div
             aria-hidden="true"
             onClick={() => setOpen(false)}
-            className="fixed inset-0 z-40 bg-black/10 backdrop-blur-[1px]"
+            className="fixed inset-0 z-40 bg-black/10"
           />
 
-          {/* Floating Apple iOS 26 Liquid Glass Dropdown Popover (anchored left in RTL) */}
+          {/* Floating solid dropdown popover (anchored left in RTL; solid so glass never nests inside the glass header) */}
           <div
             id="mobile-header-dropdown"
             role="menu"
             aria-label="תפריט הכספת"
-            className="liquid-popover animate-popover-in absolute left-0 top-[calc(100%+0.6rem)] z-50 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-[26px] p-2"
+            className="popover-surface animate-popover-in absolute left-0 top-[calc(100%+0.6rem)] z-50 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-[26px] p-2"
           >
             {/* Account & Active Household Summary Header */}
             {isLiveMode && currentMember ? (
@@ -121,7 +121,7 @@ export function MobileHeaderMenu({
                 type="button"
                 role="menuitem"
                 onClick={() => runAndClose(onOpenSettings)}
-                className="flex w-full items-center justify-between gap-2.5 rounded-[20px] bg-subtle/65 px-3.5 py-2.5 text-right transition-colors hover:bg-subtle"
+                className="flex w-full items-center justify-between gap-2.5 rounded-[20px] bg-control px-3.5 py-2.5 text-right transition-colors hover:bg-control/70"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
@@ -148,7 +148,7 @@ export function MobileHeaderMenu({
                 <ChevronLeft className="h-4 w-4 shrink-0 text-ink-muted" />
               </button>
             ) : (
-              <div className="flex items-center gap-2 rounded-[20px] bg-subtle/65 px-3.5 py-2.5 text-xs font-semibold text-brand-text">
+              <div className="flex items-center gap-2 rounded-[20px] bg-control px-3.5 py-2.5 text-xs font-semibold text-brand-text">
                 <ShieldCheck className="h-4 w-4 shrink-0" />
                 <span>תצוגת דמו מקומית</span>
               </div>
