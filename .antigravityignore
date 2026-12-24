@@ -1,0 +1,27 @@
+# .antigravityignore — keep heavy/generated/secret files out of the agent's
+# context and indexer (same syntax as .gitignore). Source stays readable;
+# this only stops bulk ingestion that burns tokens for zero signal.
+
+# Dependencies & build output
+node_modules/
+.next/
+out/
+build/
+.vercel/
+
+# Lockfile — huge, machine-generated; package.json is the source of truth
+package-lock.json
+
+# Test artifacts & caches
+coverage/
+test-results/
+playwright-report/
+playwright/.cache/
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets — never in agent context (.env.example documents names only)
+.env*
+!.env.example
+*.pem
+*.key
