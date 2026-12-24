@@ -77,7 +77,7 @@ function ModalLoadingBackdrop() {
   return (
     <div
       aria-busy="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35"
     >
       <div className="h-9 w-9 animate-spin rounded-full border-3 border-white/30 border-t-white" />
     </div>
@@ -1504,7 +1504,7 @@ export function VaultWorkspace({
     if (e2eeCheckingKeystore) {
       return (
         <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
-          <div className="liquid-glass flex w-full max-w-sm flex-col items-center gap-3 rounded-[32px] p-8 text-center">
+          <div className="surface-card flex w-full max-w-sm flex-col items-center gap-3 rounded-[32px] p-8 text-center">
             <div className="h-9 w-9 animate-spin rounded-full border-3 border-brand/25 border-t-brand" />
             <p className="text-xs font-medium text-ink-secondary">
               בודק מפתח הצפנה מאובטח במכשיר...
@@ -1583,7 +1583,7 @@ export function VaultWorkspace({
             <div
               id="offline-mode-banner"
               role="status"
-              className="liquid-glass mb-3.5 flex items-center justify-between gap-3 rounded-[20px] border-warning/35 bg-warning-soft/90 px-3.5 py-2.5 text-xs text-warning"
+              className="mb-3.5 flex items-center justify-between gap-3 rounded-[20px] border border-warning/35 bg-card-solid px-3.5 py-2.5 text-xs text-warning shadow-sm"
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <WifiOff className="h-4 w-4 shrink-0" />
@@ -1863,7 +1863,7 @@ export function VaultWorkspace({
       {toastMessage && (
         <div
           role="status"
-          className="fixed top-4 left-1/2 z-[80] max-w-[92vw] -translate-x-1/2 rounded-full border border-white/15 bg-[#0c1726]/90 px-4 py-2 text-center text-xs font-medium text-white shadow-xl backdrop-blur-md"
+          className="fixed top-4 left-1/2 z-[80] max-w-[92vw] -translate-x-1/2 rounded-full border border-white/15 bg-[#0c1726] px-4 py-2 text-center text-xs font-medium text-white shadow-xl"
         >
           {toastMessage}
         </div>
