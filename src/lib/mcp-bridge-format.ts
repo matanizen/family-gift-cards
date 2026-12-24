@@ -11,7 +11,6 @@ import {
 } from "@/types/vault";
 
 export const MCP_BRIDGE_EXPIRING_SOON_DAYS = 30;
-const MAX_NOTES_LENGTH = 500;
 const MAX_SUMMARY_ALERT_ITEMS = 10;
 
 export interface McpRedactedAttachment {
@@ -19,6 +18,12 @@ export interface McpRedactedAttachment {
   mimeType: string;
   fileSizeBytes: number;
 }
+
+/**
+ * Redacted balance-history entry — omits free-text `note` so pasted codes/PINs
+ * or untrusted prompt-injection text never flow to an external LLM.
+ */
+export type McpRedactedBalanceHistoryEntry = Omit<BalanceHistoryEntry, "note">;
 
 export interface McpRedactedVaultItem {
   id: string;
@@ -31,7 +36,7 @@ export interface McpRedactedVaultItem {
   isExpired: boolean;
   isExpiringSoon: boolean;
   tags: string[];
-  notes: string | null;
+  hasNotes: boolean;
   createdByName: string;
   createdAt: string;
   updatedAt: string | null;
@@ -43,7 +48,8 @@ export interface McpRedactedVaultItem {
   currency?: CurrencyCode;
   hasCardCode?: boolean;
   hasPinCode?: boolean;
-  redeemUrl?: string | null;
+  hasRedeemUrl?: boolean;
+  redeemDomain?: string | null;
   branch?: string | null;
   lastBalanceCheckAt?: string | null;
   // Document fields (present for document)
@@ -53,7 +59,7 @@ export interface McpRedactedVaultItem {
   referenceHint?: string | null;
   // Detail-only fields (populated on GET /api/mcp-bridge/items/:id)
   attachments?: McpRedactedAttachment[];
-  balanceHistory?: BalanceHistoryEntry[];
+  balanceHistory?: McpRedactedBalanceHistoryEntry[];
 }
 
 export interface McpVaultSummaryPayload {
@@ -62,6 +68,8 @@ export interface McpVaultSummaryPayload {
     name: string;
     encryptionMode: "standard" | "e2ee";
   };
+  totalInVault: number;
+  truncated: boolean;
   counts: {
     total: number;
     active: number;
@@ -70,6 +78,7 @@ export interface McpVaultSummaryPayload {
     activeStoreCredits: number;
     documents: number;
     used: number;
+    expiredStatus: number;
     archived: number;
     expiredActive: number;
     expiringSoon30Days: number;
@@ -89,7 +98,7 @@ export const mcpSearchQuerySchema = z.object({
     .optional()
     .default("all"),
   status: z
-    .enum(["active", "used", "archived", "all"])
+    .enum(["active", "used", "expired", "archived", "all"])
     .optional()
     .default("active"),
   category: z.string().trim().max(80).optional().default(""),
@@ -143,18 +152,25 @@ function maskReferenceTail(raw: string | undefined): string | null {
   return `••••${trimmed.slice(-4)}`;
 }
 
-function truncateNotes(notes: string | undefined): string | null {
-  if (!notes) return null;
-  const trimmed = notes.trim();
-  if (!trimmed) return null;
-  if (trimmed.length <= MAX_NOTES_LENGTH) return trimmed;
-  return `${trimmed.slice(0, MAX_NOTES_LENGTH)}…`;
+/**
+ * Extracts only the hostname from a safe HTTP(S) redeem URL, stripping all path
+ * segments, query parameters (`?code=...`), and fragments so URL-embedded
+ * voucher tokens can never leak to an LLM.
+ */
+function extractRedeemDomain(rawUrl: string | undefined): string | null {
+  if (!isSafeHttpUrl(rawUrl)) return null;
+  try {
+    return new URL(rawUrl!.trim()).hostname || null;
+  } catch {
+    return null;
+  }
 }
 
 /**
  * Strictly redacts a VaultItem for external MCP / LLM consumption.
  * NEVER exposes `cardCode`, `pinCode`, `receiptNumber`, full `referenceNumber`,
- * private Storage paths, signed URLs, or raw E2EE ciphertexts.
+ * `redeemUrl` paths/queries, free-text `notes`, `balanceHistory[].note`,
+ * private Storage paths, signed URLs, or E2EE metadata/ciphertexts.
  */
 export function redactVaultItemForMcp(
   item: VaultItem,
@@ -162,6 +178,34 @@ export function redactVaultItemForMcp(
   options: { includeDetail?: boolean } = {}
 ): McpRedactedVaultItem {
   const isE2ee = Boolean(item.isE2ee);
+
+  // Zero-knowledge E2EE items return strictly opaque placeholders — no filenames,
+  // expiry dates, notes, or member attribution leak through the bridge.
+  if (isE2ee) {
+    const opaque: McpRedactedVaultItem = {
+      id: item.id,
+      itemType: item.itemType,
+      title: "פריט מוצפן מקצה לקצה (E2EE)",
+      merchantOrIssuer: "מוצפן",
+      status: item.status,
+      expiresAt: null,
+      daysUntilExpiry: null,
+      isExpired: false,
+      isExpiringSoon: false,
+      tags: [],
+      hasNotes: false,
+      createdByName: "מוצפן",
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt ?? null,
+      attachmentCount: 0,
+      isE2ee: true,
+    };
+    if (options.includeDetail) {
+      opaque.attachments = [];
+    }
+    return opaque;
+  }
+
   const daysUntilExpiry = computeDaysUntilExpiry(item.expiresAt, asOfDate);
   const isExpired =
     item.status === "active" && daysUntilExpiry !== null && daysUntilExpiry < 0;
@@ -174,20 +218,20 @@ export function redactVaultItemForMcp(
   const base: McpRedactedVaultItem = {
     id: item.id,
     itemType: item.itemType,
-    title: isE2ee ? "פריט מוצפן מקצה לקצה (E2EE)" : item.title,
-    merchantOrIssuer: isE2ee ? "מוצפן" : item.merchantOrIssuer,
+    title: item.title,
+    merchantOrIssuer: item.merchantOrIssuer,
     status: item.status,
     expiresAt: item.expiresAt,
     daysUntilExpiry,
     isExpired,
     isExpiringSoon,
-    tags: isE2ee ? [] : item.tags,
-    notes: isE2ee ? null : truncateNotes(item.notes),
+    tags: item.tags,
+    hasNotes: Boolean(item.notes?.trim()),
     createdByName: item.createdByName,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt ?? null,
     attachmentCount: item.attachments.length,
-    isE2ee,
+    isE2ee: false,
   };
 
   if (options.includeDetail) {
@@ -198,11 +242,11 @@ export function redactVaultItemForMcp(
     }));
   }
 
-  if (isE2ee) {
-    return base;
-  }
-
   if (isBalanceItem(item)) {
+    const redeemDomain =
+      item.itemType === "gift_card"
+        ? extractRedeemDomain(item.metadata.redeemUrl)
+        : null;
     base.originalAmount = item.metadata.originalAmount;
     base.remainingBalance = item.metadata.remainingBalance;
     base.currency = item.metadata.currency;
@@ -211,17 +255,25 @@ export function redactVaultItemForMcp(
       item.itemType === "gift_card"
         ? Boolean(item.metadata.pinCode?.trim())
         : false;
-    base.redeemUrl =
-      item.itemType === "gift_card" && isSafeHttpUrl(item.metadata.redeemUrl)
-        ? item.metadata.redeemUrl!.trim()
-        : null;
+    base.hasRedeemUrl = Boolean(redeemDomain);
+    base.redeemDomain = redeemDomain;
     base.branch =
       item.itemType === "store_credit"
         ? (item.metadata.branch?.trim() || null)
         : null;
     base.lastBalanceCheckAt = item.metadata.lastBalanceCheckAt ?? null;
     if (options.includeDetail && item.metadata.balanceHistory) {
-      base.balanceHistory = item.metadata.balanceHistory;
+      base.balanceHistory = item.metadata.balanceHistory.map(
+        ({ id, timestamp, type, previousBalance, newBalance, delta, actorName }) => ({
+          id,
+          timestamp,
+          type,
+          previousBalance,
+          newBalance,
+          delta,
+          ...(actorName ? { actorName } : {}),
+        })
+      );
     }
     return base;
   }
@@ -240,7 +292,8 @@ export function buildMcpVaultSummary(
   items: VaultItem[],
   householdName: string,
   encryptionMode: "standard" | "e2ee",
-  asOfDate: string
+  asOfDate: string,
+  totalInVault: number = items.length
 ): McpVaultSummaryPayload {
   const balancesByCurrency: Partial<Record<CurrencyCode, number>> = {};
   const categorySet = new Set<string>();
@@ -251,6 +304,7 @@ export function buildMcpVaultSummary(
   let activeStoreCredits = 0;
   let documents = 0;
   let used = 0;
+  let expiredStatus = 0;
   let archived = 0;
   let e2eeProtected = 0;
 
@@ -264,6 +318,7 @@ export function buildMcpVaultSummary(
 
     if (item.status === "active") active += 1;
     else if (item.status === "used") used += 1;
+    else if (item.status === "expired") expiredStatus += 1;
     else if (item.status === "archived") archived += 1;
 
     if (!item.isE2ee) {
@@ -292,7 +347,7 @@ export function buildMcpVaultSummary(
       }
     }
 
-    if (item.status === "active") {
+    if (item.status === "active" && !item.isE2ee) {
       const days = computeDaysUntilExpiry(item.expiresAt, asOfDate);
       if (days !== null) {
         if (days < 0) {
@@ -318,6 +373,8 @@ export function buildMcpVaultSummary(
       name: householdName,
       encryptionMode,
     },
+    totalInVault: Math.max(totalInVault, items.length),
+    truncated: totalInVault > items.length,
     counts: {
       total: items.length,
       active,
@@ -326,6 +383,7 @@ export function buildMcpVaultSummary(
       activeStoreCredits,
       documents,
       used,
+      expiredStatus,
       archived,
       expiredActive: expiredActiveRaw.length,
       expiringSoon30Days: expiringSoonRaw.length,
@@ -367,18 +425,20 @@ export function searchMcpVaultItems(
     }
 
     if (catLower) {
-      if (isBalanceItem(item)) return false;
+      if (item.isE2ee || isBalanceItem(item)) return false;
       if (item.metadata.documentCategory.toLowerCase() !== catLower) {
         return false;
       }
     }
 
     if (tagLower) {
+      if (item.isE2ee) return false;
       const hasTag = item.tags.some((t) => t.toLowerCase() === tagLower);
       if (!hasTag) return false;
     }
 
     if (query.expiringWithinDays !== undefined) {
+      if (item.isE2ee) return false;
       const days = computeDaysUntilExpiry(item.expiresAt, asOfDate);
       if (days === null || days < 0 || days > query.expiringWithinDays) {
         return false;
@@ -390,7 +450,6 @@ export function searchMcpVaultItems(
       const haystacks: string[] = [
         item.title,
         item.merchantOrIssuer,
-        item.notes ?? "",
         ...item.tags,
       ];
       if (isBalanceItem(item)) {

@@ -43,7 +43,11 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const allItems = await loadHouseholdItemsForMcp(auth.ctx);
+    const {
+      items: allItems,
+      totalInVault,
+      truncated,
+    } = await loadHouseholdItemsForMcp(auth.ctx);
     const asOfDate = getIsraelTodayIso();
     const { totalMatches, items } = searchMcpVaultItems(
       allItems,
@@ -56,6 +60,8 @@ export async function GET(request: NextRequest) {
       asOfDate,
       householdName: auth.ctx.householdName,
       encryptionMode: auth.ctx.encryptionMode,
+      totalInVault,
+      truncated,
       totalMatches,
       returnedCount: items.length,
       items,

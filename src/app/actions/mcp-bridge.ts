@@ -13,11 +13,13 @@ export interface McpReadTokenSummary {
   id: string;
   label: string;
   tokenPrefix: string;
+  expiresAt: string | null;
   lastUsedAt: string | null;
   createdAt: string;
 }
 
 const MAX_MCP_TOKENS_PER_MEMBER = 5;
+const TOKEN_TTL_DAYS = 90;
 const uuidSchema = z.string().uuid();
 
 function hashMcpToken(rawToken: string): string {
@@ -28,11 +30,7 @@ function isMissingMcpTableError(
   err: { code?: string; message?: string } | null
 ) {
   if (!err) return false;
-  return (
-    err.code === "42P01" ||
-    err.code === "PGRST205" ||
-    err.message?.includes("family_mcp_tokens") === true
-  );
+  return err.code === "42P01" || err.code === "PGRST205";
 }
 
 export async function listMcpReadTokensAction(): Promise<{
@@ -48,7 +46,7 @@ export async function listMcpReadTokensAction(): Promise<{
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("family_mcp_tokens")
-    .select("id, label, token_prefix, last_used_at, created_at")
+    .select("id, label, token_prefix, expires_at, last_used_at, created_at")
     .eq("household_id", auth.member.householdId)
     .eq("member_email", auth.member.email)
     .order("created_at", { ascending: false });
@@ -65,6 +63,7 @@ export async function listMcpReadTokensAction(): Promise<{
     id: row.id as string,
     label: row.label as string,
     tokenPrefix: row.token_prefix as string,
+    expiresAt: (row.expires_at as string | null) ?? null,
     lastUsedAt: (row.last_used_at as string | null) ?? null,
     createdAt: row.created_at as string,
   }));
@@ -121,6 +120,9 @@ export async function createMcpReadTokenAction(
   const rawSecret = `fvr_${randomBytes(32).toString("base64url")}`;
   const tokenHash = hashMcpToken(rawSecret);
   const tokenPrefix = `${rawSecret.slice(0, 11)}…`;
+  const expiresAt = new Date(
+    Date.now() + TOKEN_TTL_DAYS * 86_400_000
+  ).toISOString();
 
   const { data, error } = await supabase
     .from("family_mcp_tokens")
@@ -130,8 +132,9 @@ export async function createMcpReadTokenAction(
       label,
       token_hash: tokenHash,
       token_prefix: tokenPrefix,
+      expires_at: expiresAt,
     })
-    .select("id, label, token_prefix, last_used_at, created_at")
+    .select("id, label, token_prefix, expires_at, last_used_at, created_at")
     .single();
 
   if (error || !data) {
@@ -145,6 +148,7 @@ export async function createMcpReadTokenAction(
       id: data.id as string,
       label: data.label as string,
       tokenPrefix: data.token_prefix as string,
+      expiresAt: (data.expires_at as string | null) ?? expiresAt,
       lastUsedAt: (data.last_used_at as string | null) ?? null,
       createdAt: data.created_at as string,
     },

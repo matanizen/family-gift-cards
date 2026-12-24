@@ -11,8 +11,18 @@ import {
 import type { VaultItem } from "@/types/vault";
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX_REQUESTS = 60;
-const bridgeRateBuckets = new Map<string, number[]>();
+const TOKEN_RATE_LIMIT_MAX = 60;
+const IP_RATE_LIMIT_MAX = 120;
+const MCP_BRIDGE_ITEM_LIMIT = 1000;
+
+/**
+ * Per-serverless-instance sliding-window burst limiters (token hash + client IP).
+ * Note: In serverless deployments each warm instance maintains its own bucket;
+ * global cross-instance rate limiting is enforced at the edge via Vercel Firewall
+ * (see docs/OPERATIONS.md).
+ */
+const tokenRateBuckets = new Map<string, number[]>();
+const ipRateBuckets = new Map<string, number[]>();
 
 const NO_STORE_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store, private",
@@ -58,6 +68,12 @@ export interface McpBridgeAuthContext {
   dek: Buffer | null;
 }
 
+export interface LoadedMcpHouseholdItems {
+  items: VaultItem[];
+  totalInVault: number;
+  truncated: boolean;
+}
+
 export function mcpBridgeJson(body: unknown, status = 200): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
@@ -66,100 +82,137 @@ export function mcpBridgeError(message: string, status: number): NextResponse {
   return mcpBridgeJson({ ok: false, error: message }, status);
 }
 
-function isRateLimited(tokenHash: string): boolean {
-  const now = Date.now();
-  if (bridgeRateBuckets.size > 200) {
-    for (const [key, stamps] of bridgeRateBuckets.entries()) {
-      const fresh = stamps.filter((ts) => now - ts < RATE_LIMIT_WINDOW_MS);
-      if (fresh.length === 0) bridgeRateBuckets.delete(key);
-      else bridgeRateBuckets.set(key, fresh);
+function checkSlidingWindow(
+  buckets: Map<string, number[]>,
+  key: string,
+  maxRequests: number,
+  nowMs: number
+): boolean {
+  if (buckets.size > 300) {
+    for (const [entryKey, stamps] of buckets.entries()) {
+      const fresh = stamps.filter((ts) => nowMs - ts < RATE_LIMIT_WINDOW_MS);
+      if (fresh.length === 0) buckets.delete(entryKey);
+      else buckets.set(entryKey, fresh);
     }
   }
-  const recent = (bridgeRateBuckets.get(tokenHash) ?? []).filter(
-    (ts) => now - ts < RATE_LIMIT_WINDOW_MS
+  const recent = (buckets.get(key) ?? []).filter(
+    (ts) => nowMs - ts < RATE_LIMIT_WINDOW_MS
   );
-  if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
-    bridgeRateBuckets.set(tokenHash, recent);
+  if (recent.length >= maxRequests) {
+    buckets.set(key, recent);
     return true;
   }
-  recent.push(now);
-  bridgeRateBuckets.set(tokenHash, recent);
+  recent.push(nowMs);
+  buckets.set(key, recent);
   return false;
 }
 
-function extractRawReadToken(request: NextRequest): string | null {
-  const authHeader = request.headers.get("authorization")?.trim() ?? "";
+export function resetMcpBridgeRateLimitsForTest(): void {
+  tokenRateBuckets.clear();
+  ipRateBuckets.clear();
+}
+
+function extractClientIp(headers: Headers): string | null {
+  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  if (forwarded) return forwarded;
+  const realIp = headers.get("x-real-ip")?.trim();
+  return realIp || null;
+}
+
+function extractRawReadToken(headers: Headers): string | null {
+  const authHeader = headers.get("authorization")?.trim() ?? "";
   if (authHeader.toLowerCase().startsWith("bearer ")) {
     const token = authHeader.slice(7).trim();
     if (token.length >= 16 && token.length <= 200) return token;
   }
-  const customHeader = request.headers.get("x-vault-read-token")?.trim() ?? "";
+  const customHeader = headers.get("x-vault-read-token")?.trim() ?? "";
   if (customHeader.length >= 16 && customHeader.length <= 200) {
     return customHeader;
   }
   return null;
 }
 
+export interface AuthenticateMcpBridgeDeps {
+  supabase: SupabaseClient;
+  resolveDek?: typeof resolveHouseholdDek;
+  scheduleBackground?: (task: () => Promise<void>) => void;
+  nowMs?: number;
+}
+
 /**
- * Authenticates a read-only MCP Bridge request using a SHA-256 hashed token
- * from `public.family_mcp_tokens`, verifies active household membership,
- * enforces per-token burst rate limiting, and resolves the Tier-1 household DEK.
+ * Core authentication & authorization routine (injectable for integration tests).
+ * Enforces IP & token burst limits before DB lookup, verifies SHA-256 token hash
+ * and `expires_at`, confirms active `family_members` membership, and unwraps the
+ * household's Tier-1 DEK.
  */
-export async function authenticateMcpBridgeRequest(
-  request: NextRequest
+export async function authenticateMcpBridgeWithClient(
+  headers: Headers,
+  deps: AuthenticateMcpBridgeDeps
 ): Promise<
   | { ok: true; ctx: McpBridgeAuthContext }
-  | { ok: false; response: NextResponse }
+  | { ok: false; status: number; error: string }
 > {
-  const rawToken = extractRawReadToken(request);
-  if (!rawToken) {
+  const nowMs = deps.nowMs ?? Date.now();
+
+  const clientIp = extractClientIp(headers);
+  if (
+    clientIp &&
+    checkSlidingWindow(ipRateBuckets, clientIp, IP_RATE_LIMIT_MAX, nowMs)
+  ) {
     return {
       ok: false,
-      response: mcpBridgeError(
-        "Missing read-only Bearer token (Authorization: Bearer <token>).",
-        401
-      ),
+      status: 429,
+      error: "IP rate limit exceeded. Please retry in a minute.",
     };
   }
 
-  const publicConfig = getSupabaseConfig();
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!publicConfig.url || !serviceRoleKey) {
+  const rawToken = extractRawReadToken(headers);
+  if (!rawToken) {
     return {
       ok: false,
-      response: mcpBridgeError(
-        "Family Vault MCP Bridge is not configured (missing SUPABASE_SERVICE_ROLE_KEY).",
-        503
-      ),
+      status: 401,
+      error: "Missing read-only Bearer token (Authorization: Bearer <token>).",
     };
   }
 
   const tokenHash = createHash("sha256").update(rawToken).digest("hex");
-  if (isRateLimited(tokenHash)) {
+  if (
+    checkSlidingWindow(tokenRateBuckets, tokenHash, TOKEN_RATE_LIMIT_MAX, nowMs)
+  ) {
     return {
       ok: false,
-      response: mcpBridgeError(
-        "Rate limit exceeded (max 60 read requests per minute per token).",
-        429
-      ),
+      status: 429,
+      error:
+        "Rate limit exceeded (max 60 read requests per minute per token per instance).",
     };
   }
 
-  const supabase = createClient(publicConfig.url, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
+  const { supabase } = deps;
 
   const { data: tokenRow, error: tokenErr } = await supabase
     .from("family_mcp_tokens")
-    .select("id, household_id, member_email")
+    .select("id, household_id, member_email, expires_at")
     .eq("token_hash", tokenHash)
     .maybeSingle();
 
   if (tokenErr || !tokenRow || !tokenRow.household_id) {
     return {
       ok: false,
-      response: mcpBridgeError("Invalid or revoked MCP read token.", 401),
+      status: 401,
+      error: "Invalid or revoked MCP read token.",
     };
+  }
+
+  if (tokenRow.expires_at) {
+    const expiresMs = Date.parse(tokenRow.expires_at as string);
+    if (Number.isFinite(expiresMs) && expiresMs <= nowMs) {
+      return {
+        ok: false,
+        status: 401,
+        error:
+          "MCP read token has expired. Generate a new token in Family Vault Settings.",
+      };
+    }
   }
 
   const tokenId = tokenRow.id as string;
@@ -188,10 +241,8 @@ export async function authenticateMcpBridgeRequest(
   ) {
     return {
       ok: false,
-      response: mcpBridgeError(
-        "Token owner is no longer an active member of this household.",
-        403
-      ),
+      status: 403,
+      error: "Token owner is no longer an active member of this household.",
     };
   }
 
@@ -202,8 +253,9 @@ export async function authenticateMcpBridgeRequest(
 
   let dek: Buffer | null = null;
   if (encryptionMode === "standard") {
+    const dekResolver = deps.resolveDek ?? resolveHouseholdDek;
     try {
-      dek = await resolveHouseholdDek({
+      dek = await dekResolver({
         householdId,
         wrappedDek: (householdRes.data.wrapped_dek as string | null) ?? null,
         supabase,
@@ -213,23 +265,24 @@ export async function authenticateMcpBridgeRequest(
       console.error("[mcp-bridge] Failed resolving household DEK:", err);
       return {
         ok: false,
-        response: mcpBridgeError(
-          "Failed to decrypt household vault key on server.",
-          500
-        ),
+        status: 500,
+        error: "Failed to decrypt household vault key on server.",
       };
     }
   }
 
-  // Non-blocking last_used_at audit touch
-  after(async () => {
-    try {
-      await supabase
-        .from("family_mcp_tokens")
-        .update({ last_used_at: new Date().toISOString() })
-        .eq("id", tokenId);
-    } catch {
-      // Best-effort audit timestamp
+  // Non-blocking last_used_at audit touch (explicitly checks Supabase error)
+  const schedule = deps.scheduleBackground ?? ((fn) => after(fn));
+  schedule(async () => {
+    const { error: touchErr } = await supabase
+      .from("family_mcp_tokens")
+      .update({ last_used_at: new Date(nowMs).toISOString() })
+      .eq("id", tokenId);
+    if (touchErr) {
+      console.warn(
+        "[mcp-bridge] Failed updating last_used_at:",
+        touchErr.message
+      );
     }
   });
 
@@ -247,18 +300,67 @@ export async function authenticateMcpBridgeRequest(
 }
 
 /**
- * Loads and transparently decrypts all Tier-1 vault items strictly within the
- * authenticated household.
+ * Next.js Route Handler entrypoint for authenticating a read-only MCP Bridge request.
+ */
+export async function authenticateMcpBridgeRequest(
+  request: NextRequest
+): Promise<
+  | { ok: true; ctx: McpBridgeAuthContext }
+  | { ok: false; response: NextResponse }
+> {
+  // Fast pre-check before instantiating Supabase client (avoids 503 masking 401 in Demo mode)
+  if (!extractRawReadToken(request.headers)) {
+    return {
+      ok: false,
+      response: mcpBridgeError(
+        "Missing read-only Bearer token (Authorization: Bearer <token>).",
+        401
+      ),
+    };
+  }
+
+  const publicConfig = getSupabaseConfig();
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!publicConfig.url || !serviceRoleKey) {
+    return {
+      ok: false,
+      response: mcpBridgeError(
+        "Family Vault MCP Bridge is not configured (missing SUPABASE_SERVICE_ROLE_KEY).",
+        503
+      ),
+    };
+  }
+
+  const supabase = createClient(publicConfig.url, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  const result = await authenticateMcpBridgeWithClient(request.headers, {
+    supabase,
+  });
+  if (!result.ok) {
+    return {
+      ok: false,
+      response: mcpBridgeError(result.error, result.status),
+    };
+  }
+
+  return { ok: true, ctx: result.ctx };
+}
+
+/**
+ * Loads and transparently decrypts Tier-1 vault items strictly within the
+ * authenticated household, returning exact total count & truncation status.
  */
 export async function loadHouseholdItemsForMcp(
   ctx: McpBridgeAuthContext
-): Promise<VaultItem[]> {
-  const { data, error } = await ctx.supabase
+): Promise<LoadedMcpHouseholdItems> {
+  const { data, count, error } = await ctx.supabase
     .from("vault_items")
-    .select(VAULT_ITEM_SELECT)
+    .select(VAULT_ITEM_SELECT, { count: "exact" })
     .eq("household_id", ctx.householdId)
     .order("created_at", { ascending: false })
-    .limit(1000);
+    .limit(MCP_BRIDGE_ITEM_LIMIT);
 
   if (error || !data) {
     console.error("[mcp-bridge] Failed querying vault_items:", error);
@@ -270,7 +372,17 @@ export async function loadHouseholdItemsForMcp(
     householdId: ctx.householdId,
     dek: ctx.dek,
   };
-  return rows.map((row) => mapDbRowToVaultItem(row, undefined, decryptCtx));
+  const items = rows.map((row) =>
+    mapDbRowToVaultItem(row, undefined, decryptCtx)
+  );
+  const totalInVault =
+    typeof count === "number" && count >= items.length ? count : items.length;
+
+  return {
+    items,
+    totalInVault,
+    truncated: totalInVault > items.length,
+  };
 }
 
 /**

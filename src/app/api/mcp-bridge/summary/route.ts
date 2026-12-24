@@ -24,13 +24,14 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   try {
-    const items = await loadHouseholdItemsForMcp(auth.ctx);
+    const { items, totalInVault } = await loadHouseholdItemsForMcp(auth.ctx);
     const asOfDate = getIsraelTodayIso();
     const summary = buildMcpVaultSummary(
       items,
       auth.ctx.householdName,
       auth.ctx.encryptionMode,
-      asOfDate
+      asOfDate,
+      totalInVault
     );
 
     return mcpBridgeJson({ ok: true, ...summary });

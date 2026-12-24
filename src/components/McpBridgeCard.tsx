@@ -34,6 +34,7 @@ export function McpBridgeCard({
   onNotify,
 }: McpBridgeCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [nowMs, setNowMs] = useState(0);
   const [loadedHouseholdId, setLoadedHouseholdId] = useState<string | null>(
     null
   );
@@ -52,7 +53,9 @@ export function McpBridgeCard({
   const handleToggleExpanded = async () => {
     const nextExpanded = !expanded;
     setExpanded(nextExpanded);
-    if (!nextExpanded || loadedHouseholdId === householdId) return;
+    if (!nextExpanded) return;
+    setNowMs(Date.now());
+    if (loadedHouseholdId === householdId) return;
 
     setLoading(true);
     setError(null);
@@ -176,20 +179,17 @@ export function McpBridgeCard({
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
             <div>
               טוקנים אלו מאפשרים <strong className="text-ink">קריאה בלבד</strong>{" "}
-              (סיכום יתרות, חיפוש ופרטי פריט) עבור הכספת הנוכחית. קודי שובר (
-              <span dir="ltr" className="font-mono">
-                cardCode
-              </span>
-              ), קודי PIN וקבצים מצורפים{" "}
-              <strong className="text-ink">מוסתרים תמיד</strong> ולא נשלחים
-              למודל ה-AI.
+              למשך 90 יום (סיכום יתרות, חיפוש ופרטי פריט) עבור הכספת הנוכחית.
+              קודי שובר, קודי PIN, הערות חופשיות, נתיבי קישורי מימוש וקבצים
+              מצורפים <strong className="text-ink">מוסתרים תמיד</strong> ולא
+              נשלחים למודל ה-AI.
             </div>
           </div>
 
           {encryptionMode === "e2ee" && (
             <AlertBanner variant="warning">
               כספת זו פועלת במצב Zero-Knowledge E2EE — פריטים מוצפנים מקצה לקצה
-              אינם מפוענחים בשרת ויוחזרו כמוסתרים דרך ה-MCP Bridge.
+              אינם מפוענחים בשרת ויוחזרו כמוסתרים ללא קבצים, תאריכים או פרטים.
             </AlertBanner>
           )}
 
@@ -299,42 +299,61 @@ export function McpBridgeCard({
             </div>
           ) : tokens.length > 0 ? (
             <div className="space-y-1.5">
-              {tokens.map((tok) => (
-                <div
-                  key={tok.id}
-                  className="flex items-center justify-between gap-2 rounded-2xl border border-hairline/70 bg-card/80 px-3 py-2 text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 font-semibold text-ink">
-                      <KeyRound className="h-3.5 w-3.5 shrink-0 text-brand" />
-                      <span className="truncate">{tok.label}</span>
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[10px] text-ink-muted">
-                      <span dir="ltr" className="font-mono">
-                        {tok.tokenPrefix}
-                      </span>
-                      <span>
-                        {tok.lastUsedAt
-                          ? `שימוש אחרון: ${new Date(tok.lastUsedAt).toLocaleDateString("he-IL")}`
-                          : "טרם נעשה שימוש"}
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={revokingId === tok.id}
-                    onClick={() => handleRevoke(tok.id)}
-                    aria-label={`בטל טוקן ${tok.label}`}
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+              {tokens.map((tok) => {
+                const isExpired =
+                  nowMs > 0 &&
+                  tok.expiresAt !== null &&
+                  Date.parse(tok.expiresAt) <= nowMs;
+                return (
+                  <div
+                    key={tok.id}
+                    className="flex items-center justify-between gap-2 rounded-2xl border border-hairline/70 bg-card/80 px-3 py-2 text-xs"
                   >
-                    {revokingId === tok.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                </div>
-              ))}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 font-semibold text-ink">
+                        <KeyRound className="h-3.5 w-3.5 shrink-0 text-brand" />
+                        <span className="truncate">{tok.label}</span>
+                        {isExpired && (
+                          <span className="shrink-0 rounded-full bg-danger-soft px-2 py-0.5 text-[10px] font-bold text-danger">
+                            פג תוקף
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[10px] text-ink-muted">
+                        <span dir="ltr" className="font-mono">
+                          {tok.tokenPrefix}
+                        </span>
+                        <span>
+                          {tok.lastUsedAt
+                            ? `שימוש אחרון: ${new Date(tok.lastUsedAt).toLocaleDateString("he-IL")}`
+                            : "טרם נעשה שימוש"}
+                        </span>
+                        {tok.expiresAt && !isExpired && (
+                          <span>
+                            בתוקף עד{" "}
+                            {new Date(tok.expiresAt).toLocaleDateString(
+                              "he-IL"
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={revokingId === tok.id}
+                      onClick={() => handleRevoke(tok.id)}
+                      aria-label={`בטל טוקן ${tok.label}`}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                    >
+                      {revokingId === tok.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           ) : (
             !migrationRequired && (
