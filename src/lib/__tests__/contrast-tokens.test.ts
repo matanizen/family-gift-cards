@@ -155,7 +155,7 @@ describe("dark-mode text tokens do not regress", () => {
 
 describe("hero and primary-button gradients", () => {
   it("white hero label passes over the lightest hero point (radial over lightest stop)", () => {
-    const hero = css.slice(css.indexOf(".liquid-hero"));
+    const hero = css.slice(css.indexOf(".hero-surface"));
     const radial = hero.match(
       /radial-gradient\(85% 95% at 18% 8%, rgba\((\d+), (\d+), (\d+), ([0-9.]+)\)/,
     );
