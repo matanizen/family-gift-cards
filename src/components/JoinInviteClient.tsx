@@ -75,15 +75,23 @@ export function JoinInviteClient({
   const [hasEmbeddedKey, setHasEmbeddedKey] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Capture `#vk=<key>` fragment locally (never sent to server!) so E2EE
-  // spouses auto-unlock after Google OAuth without typing the passphrase.
-  // Keep `#vk=` in the URL until join completes so iPhone users opening the
-  // invite inside WhatsApp's in-app browser can tap "Open in Safari" cleanly.
+  // If a legacy `#vk=<key>` fragment is present, stash it briefly in
+  // tab-scoped `sessionStorage` and strip the fragment from the URL and
+  // browser history IMMEDIATELY so it does not linger in the address bar.
   useEffect(() => {
     if (!householdId) return;
     const fragmentKey = extractVaultKeyFromWindowHash();
     if (fragmentKey) {
       stashPendingInviteVaultKey(householdId, fragmentKey);
+      try {
+        window.history.replaceState(
+          null,
+          "",
+          window.location.pathname + window.location.search
+        );
+      } catch {
+        // Ignore history restrictions
+      }
     }
     const keyAvailable =
       Boolean(fragmentKey) || hasPendingInviteVaultKey(householdId);

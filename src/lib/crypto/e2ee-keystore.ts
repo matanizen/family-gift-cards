@@ -167,10 +167,42 @@ export function clearPendingInviteVaultKey(): void {
   }
 }
 
+const PENDING_FRAGMENT_TTL_MS = 10 * 60 * 1000;
+
+interface PendingFragmentRecord {
+  householdId?: string;
+  rawKeyB64Url?: string;
+  expiresAt?: number;
+}
+
+function readValidPendingFragment(
+  householdId: string
+): PendingFragmentRecord | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_FRAGMENT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PendingFragmentRecord;
+    if (
+      typeof parsed.expiresAt === "number" &&
+      Date.now() > parsed.expiresAt
+    ) {
+      window.sessionStorage.removeItem(PENDING_FRAGMENT_KEY);
+      return null;
+    }
+    if (parsed.householdId === householdId && parsed.rawKeyB64Url) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Temporarily stashes a `#vk=<base64url>` fragment from an E2EE spouse invite
- * link in tab-scoped `sessionStorage` so it survives the Google OAuth redirect,
- * then clears it immediately once imported into IndexedDB.
+ * Temporarily stashes a legacy `#vk=<base64url>` fragment in tab-scoped
+ * `sessionStorage` with a short 10-minute TTL so it survives the Google OAuth
+ * redirect, then clears it immediately once imported into IndexedDB.
  */
 export function stashPendingInviteVaultKey(
   householdId: string,
@@ -180,7 +212,11 @@ export function stashPendingInviteVaultKey(
   try {
     window.sessionStorage.setItem(
       PENDING_FRAGMENT_KEY,
-      JSON.stringify({ householdId, rawKeyB64Url })
+      JSON.stringify({
+        householdId,
+        rawKeyB64Url,
+        expiresAt: Date.now() + PENDING_FRAGMENT_TTL_MS,
+      })
     );
   } catch {
     // Ignore storage quota errors
@@ -188,39 +224,16 @@ export function stashPendingInviteVaultKey(
 }
 
 export function hasPendingInviteVaultKey(householdId: string): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    const raw = window.sessionStorage.getItem(PENDING_FRAGMENT_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as {
-      householdId?: string;
-      rawKeyB64Url?: string;
-    };
-    return parsed.householdId === householdId && Boolean(parsed.rawKeyB64Url);
-  } catch {
-    return false;
-  }
+  return Boolean(readValidPendingFragment(householdId));
 }
 
 export function consumePendingInviteVaultKey(
   householdId: string
 ): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem(PENDING_FRAGMENT_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as {
-      householdId?: string;
-      rawKeyB64Url?: string;
-    };
-    if (parsed.householdId === householdId && parsed.rawKeyB64Url) {
-      window.sessionStorage.removeItem(PENDING_FRAGMENT_KEY);
-      return parsed.rawKeyB64Url;
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  const valid = readValidPendingFragment(householdId);
+  if (!valid?.rawKeyB64Url) return null;
+  clearPendingInviteVaultKey();
+  return valid.rawKeyB64Url;
 }
 
 export function extractVaultKeyFromWindowHash(): string | null {

@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Heebo } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import { VercelTelemetry } from "@/components/VercelTelemetry";
 import "./globals.css";
 
 /**
@@ -95,12 +94,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full bg-canvas text-ink selection:bg-brand-soft selection:text-brand">
         {children}
-        {IS_VERCEL_DEPLOYMENT && (
-          <>
-            <Analytics />
-            <SpeedInsights />
-          </>
-        )}
+        {IS_VERCEL_DEPLOYMENT && <VercelTelemetry />}
       </body>
     </html>
   );

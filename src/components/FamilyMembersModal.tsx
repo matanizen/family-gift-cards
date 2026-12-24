@@ -31,9 +31,10 @@ import {
   ModalSheet,
 } from "@/components/ui";
 import type { FamilyMember, HouseholdE2eeMetadata } from "@/lib/auth";
-import { unlockVaultWithPassphrase } from "@/lib/crypto/e2ee-client";
 import {
   buildWhatsAppInviteUrl,
+  resolveInviteMaxUses,
+  stripUrlFragment,
   type HouseholdInviteSummary,
 } from "@/lib/invite-utils";
 
@@ -62,7 +63,6 @@ function formatInviteExpiry(iso: string): string {
 export function FamilyMembersModal({
   currentMember,
   members,
-  e2eeMetadata = null,
   onClose,
   onMembersChange,
   onNotify,
@@ -85,18 +85,13 @@ export function FamilyMembersModal({
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
 
-  // Optional `#vk=` E2EE fragment embedding (never sent to server!)
-  const [showEmbedKeyPrompt, setShowEmbedKeyPrompt] = useState(false);
-  const [embedPassphrase, setEmbedPassphrase] = useState("");
-  const [embeddingKey, setEmbeddingKey] = useState(false);
-  const [hasEmbeddedKey, setHasEmbeddedKey] = useState(false);
+  const isE2ee = currentMember.encryptionMode === "e2ee";
 
   const isBusy =
     submitting ||
     removingId !== null ||
     creatingInvite ||
-    revokingInviteId !== null ||
-    embeddingKey;
+    revokingInviteId !== null;
 
   useEffect(() => {
     let cancelled = false;
@@ -123,7 +118,7 @@ export function FamilyMembersModal({
       const res = await createHouseholdInviteAction({
         role: inviteRole,
         expiresInDays: 7,
-        maxUses: 5,
+        maxUses: resolveInviteMaxUses(currentMember.encryptionMode, 5),
         expectedHouseholdId: currentMember.householdId,
       });
       if (res.error || !res.token || !res.invite) {
@@ -136,11 +131,12 @@ export function FamilyMembersModal({
       const fullUrl = `${origin}/join/${res.token}`;
       setLatestInviteUrl(fullUrl);
       setCopiedInvite(false);
-      setHasEmbeddedKey(false);
-      setShowEmbedKeyPrompt(false);
-      setEmbedPassphrase("");
       setInvites((prev) => [res.invite!, ...prev]);
-      onNotify("קישור הזמנה ל-7 ימים נוצר — מוכן לשיתוף בוואטסאפ");
+      onNotify(
+        isE2ee
+          ? "קישור הזמנה חד-פעמי ל-7 ימים נוצר — שתף את סיסמת הכספת בנפרד"
+          : "קישור הזמנה ל-7 ימים נוצר — מוכן לשיתוף בוואטסאפ"
+      );
     } catch {
       setInviteError("שגיאת תקשורת ביצירת קישור ההזמנה. נסה שוב.");
     } finally {
@@ -148,34 +144,10 @@ export function FamilyMembersModal({
     }
   };
 
-  const handleEmbedE2eeKey = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!latestInviteUrl || !e2eeMetadata || embeddingKey) return;
-    setInviteError(null);
-    setEmbeddingKey(true);
-    try {
-      const { rawKeyB64Url } = await unlockVaultWithPassphrase({
-        householdId: currentMember.householdId,
-        passphrase: embedPassphrase,
-        bundle: e2eeMetadata,
-      });
-      const baseWithoutHash = latestInviteUrl.split("#")[0];
-      setLatestInviteUrl(`${baseWithoutHash}#vk=${rawKeyB64Url}`);
-      setHasEmbeddedKey(true);
-      setShowEmbedKeyPrompt(false);
-      setEmbedPassphrase("");
-      onNotify("מפתח הגישה צורף לקישור (נשאר בדפדפן ובוואטסאפ בלבד)");
-    } catch {
-      setInviteError("סיסמת הכספת שגויה. נסה שוב.");
-    } finally {
-      setEmbeddingKey(false);
-    }
-  };
-
   const handleCopyInvite = async () => {
     if (!latestInviteUrl) return;
     try {
-      await navigator.clipboard.writeText(latestInviteUrl);
+      await navigator.clipboard.writeText(stripUrlFragment(latestInviteUrl));
       setCopiedInvite(true);
       onNotify("קישור ההזמנה הועתק ללוח");
       window.setTimeout(() => setCopiedInvite(false), 2500);
@@ -192,7 +164,7 @@ export function FamilyMembersModal({
       await navigator.share({
         title: `הזמנה אל ${currentMember.householdName}`,
         text: `הצטרף לכספת המשפחתית "${currentMember.householdName}"`,
-        url: latestInviteUrl,
+        url: stripUrlFragment(latestInviteUrl),
       });
     } catch {
       // User dismissed share sheet
@@ -299,8 +271,9 @@ export function FamilyMembersModal({
               </div>
             </div>
             <p className="text-[11px] leading-relaxed text-ink-secondary">
-              צור קישור הזמנה זמני ל-7 ימים ושלח לבן/בת הזוג בוואטסאפ. לחיצה
-              אחת מחברת אותם ישירות לכספת שלכם.
+              {isE2ee
+                ? "צור קישור הזמנה חד-פעמי (לשימוש אחד, תקף ל-7 ימים). לשמירה על אפס-ידיעה, הקישור אינו כולל את מפתח ההצפנה — העבר את סיסמת הכספת בנפרד."
+                : "צור קישור הזמנה זמני ל-7 ימים ושלח לבן/בת הזוג בוואטסאפ. לחיצה אחת מחברת אותם ישירות לכספת שלכם."}
             </p>
 
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -332,7 +305,11 @@ export function FamilyMembersModal({
                   <Link2 className="h-3.5 w-3.5" />
                 )}
                 <span>
-                  {creatingInvite ? "מייצר קישור..." : "צור קישור הזמנה ל-7 ימים"}
+                  {creatingInvite
+                    ? "מייצר קישור..."
+                    : isE2ee
+                      ? "צור קישור הזמנה חד-פעמי"
+                      : "צור קישור הזמנה ל-7 ימים"}
                 </span>
               </button>
             </div>
@@ -351,6 +328,7 @@ export function FamilyMembersModal({
                     href={buildWhatsAppInviteUrl({
                       householdName: currentMember.householdName,
                       inviteUrl: latestInviteUrl,
+                      isE2ee,
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -384,58 +362,17 @@ export function FamilyMembersModal({
                   )}
                 </div>
 
-                {currentMember.encryptionMode === "e2ee" &&
-                  e2eeMetadata &&
-                  (hasEmbeddedKey ? (
-                    <div className="flex items-center gap-1.5 rounded-xl bg-brand-soft/60 px-3 py-1.5 text-[11px] font-medium text-brand">
-                      <KeyRound className="h-3.5 w-3.5 shrink-0" />
-                      <span>
-                        מפתח הפתיחה (#vk) צורף לקישור — לעולם לא נשלח לשרת!
-                      </span>
-                    </div>
-                  ) : showEmbedKeyPrompt ? (
-                    <form
-                      onSubmit={handleEmbedE2eeKey}
-                      className="space-y-2 rounded-xl border border-hairline bg-subtle/50 p-2.5"
-                    >
-                      <p className="text-[11px] text-ink-secondary">
-                        הזן את סיסמת הכספת כדי לצרף את מפתח הפתיחה לקישור
-                        הוואטסאפ (בן/בת הזוג יצטרפו ללא הקלדת סיסמה):
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="password"
-                          required
-                          value={embedPassphrase}
-                          onChange={(e) => setEmbedPassphrase(e.target.value)}
-                          placeholder="סיסמת הכספת..."
-                          className={`${INPUT_CLASS} h-9 text-base sm:text-xs`}
-                        />
-                        <button
-                          type="submit"
-                          disabled={embeddingKey || !embedPassphrase}
-                          className="liquid-brand-btn flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold disabled:opacity-50"
-                        >
-                          {embeddingKey && (
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                          )}
-                          <span>צרף</span>
-                        </button>
-                      </div>
-                    </form>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowEmbedKeyPrompt(true);
-                        setInviteError(null);
-                      }}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-brand/40 bg-brand-soft/25 py-1.5 text-[11px] font-semibold text-brand hover:bg-brand-soft/50"
-                    >
-                      <KeyRound className="h-3.5 w-3.5" />
-                      <span>צרף מפתח פתיחה לקישור (הצטרפות ללא סיסמה)</span>
-                    </button>
-                  ))}
+                {isE2ee && (
+                  <div className="flex items-start gap-2 rounded-xl bg-brand-soft/60 px-3 py-2 text-[11px] leading-relaxed text-ink-secondary">
+                    <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" />
+                    <span>
+                      קישור חד-פעמי זה מאשר הצטרפות בלבד ואינו מכיל את מפתח
+                      הכספת. העבר את סיסמת הכספת או מפתח השחזור בעל פה או בערוץ
+                      נפרד כדי שהמפתח לא יעבור דרך שרתי צד שלישי או יישמר
+                      בהיסטוריית הצ׳אט.
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 

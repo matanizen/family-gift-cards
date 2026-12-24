@@ -13,6 +13,7 @@ import { resolveHouseholdDek } from "@/lib/crypto/household-dek";
 import {
   generateRawInviteToken,
   hashInviteToken,
+  resolveInviteMaxUses,
   type HouseholdInviteSummary,
 } from "@/lib/invites";
 import { getHouseholdUsageSnapshot } from "@/lib/quotas";
@@ -666,6 +667,11 @@ export async function createHouseholdInviteAction(input?: {
     return { error: "הגדרות ההזמנה אינן תקינות." };
   }
 
+  const effectiveMaxUses = resolveInviteMaxUses(
+    auth.member.encryptionMode,
+    parsed.data.maxUses
+  );
+
   const rawToken = generateRawInviteToken();
   const tokenHash = hashInviteToken(rawToken);
   const expiresAt = new Date(
@@ -681,7 +687,7 @@ export async function createHouseholdInviteAction(input?: {
       role: parsed.data.role,
       created_by_email: auth.member.email,
       expires_at: expiresAt,
-      max_uses: parsed.data.maxUses,
+      max_uses: effectiveMaxUses,
     })
     .select(
       "id, role, expires_at, max_uses, use_count, created_at, created_by_email"

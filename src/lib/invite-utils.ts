@@ -83,11 +83,55 @@ export function extractInviteDestination(
   return { token, hash: hashPart };
 }
 
+/**
+ * Returns true if a URL or string carries an embedded vault key fragment (`#vk=`).
+ */
+export function hasVaultKeyFragment(rawUrl: string): boolean {
+  return /(?:^|#|&|\?)vk=/i.test(rawUrl);
+}
+
+/**
+ * Strips any `#...` URL fragment (such as `#vk=...`) so raw client-side secrets
+ * can never be transmitted in third-party share URLs (`wa.me`, native share, etc.).
+ */
+export function stripUrlFragment(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  const hashIdx = trimmed.indexOf("#");
+  return hashIdx >= 0 ? trimmed.slice(0, hashIdx) : trimmed;
+}
+
+/**
+ * Enforces single-use (`1`) invites for zero-knowledge E2EE households regardless
+ * of requested maxUses, while clamping standard households to `1..10`.
+ */
+export function resolveInviteMaxUses(
+  encryptionMode: "standard" | "e2ee",
+  requestedMaxUses = 5
+): number {
+  if (encryptionMode === "e2ee") {
+    return 1;
+  }
+  const normalized = Number.isFinite(requestedMaxUses)
+    ? Math.floor(requestedMaxUses)
+    : 5;
+  return Math.min(10, Math.max(1, normalized));
+}
+
 export function buildWhatsAppInviteUrl(params: {
   householdName: string;
   inviteUrl: string;
+  isE2ee?: boolean;
 }): string {
-  const text = `היי! הוזמנת להצטרף לכספת המשפחתית "${params.householdName}" — כל שוברי המתנה, הזיכויים והמסמכים שלנו במקום אחד מאובטח.\n\nלהצטרפות מהירה:\n${params.inviteUrl}`;
+  // Never permit raw vault keys or any `#...` fragment in third-party share URLs.
+  const safeInviteUrl = stripUrlFragment(params.inviteUrl);
+  if (hasVaultKeyFragment(safeInviteUrl)) {
+    throw new Error("Vault keys must never be sent via third-party share URLs.");
+  }
+
+  const e2eeNote = params.isE2ee
+    ? "\n\n(הכספת מוצפנת מקצה לקצה — את סיסמת הפתיחה אעביר לך בנפרד.)"
+    : "";
+  const text = `היי! הוזמנת להצטרף לכספת המשפחתית "${params.householdName}" — כל שוברי המתנה, הזיכויים והמסמכים שלנו במקום אחד מאובטח.\n\nלהצטרפות מהירה:\n${safeInviteUrl}${e2eeNote}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
@@ -96,7 +140,7 @@ export function buildWhatsAppInviteUrl(params: {
  * create their OWN isolated family vault (never links to the sender's vault).
  */
 export function buildRecommendAppWhatsAppUrl(appOrigin: string): string {
-  const cleanOrigin = appOrigin.replace(/\/+$/, "");
+  const cleanOrigin = stripUrlFragment(appOrigin).replace(/\/+$/, "");
   const text = `ממליץ בחום על "הכספת המשפחתית" — אפליקציה מעולה לניהול כל שוברי המתנה, הזיכויים והמסמכים של המשפחה במקום אחד מאובטח ומוצפן (כולל תזכורות תפוגה וברקודים לקופה).\n\nלפתיחת כספת משפחתית פרטית משלכם בחינם:\n${cleanOrigin}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }

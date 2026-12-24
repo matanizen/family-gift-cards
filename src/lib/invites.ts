@@ -5,6 +5,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 export {
   buildWhatsAppInviteUrl,
   extractInviteDestination,
+  resolveInviteMaxUses,
   sanitizeInternalRedirectPath,
   type HouseholdInviteSummary,
 } from "@/lib/invite-utils";
