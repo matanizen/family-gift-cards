@@ -13,7 +13,7 @@ export type GlassButtonSize = "xs" | "sm" | "md" | "lg";
 
 const VARIANT_CLASSES: Record<GlassButtonVariant, string> = {
   brand: "liquid-brand-btn font-semibold",
-  glass: "liquid-pill font-semibold text-ink hover:text-brand-text",
+  glass: "control-pill font-semibold text-ink hover:text-brand-text",
   secondary:
     "bg-subtle/85 font-semibold text-ink-secondary hover:bg-hairline hover:text-ink",
   danger:
