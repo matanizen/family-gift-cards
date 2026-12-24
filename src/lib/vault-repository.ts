@@ -5,6 +5,13 @@ import {
 } from "@/lib/crypto/envelope";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
+  DEFAULT_VAULT_PAGE_SIZE,
+  buildVaultPageResult,
+  clampVaultPageLimit,
+  type VaultAggregatesSnapshot,
+  type VaultItemsPageResult,
+} from "@/lib/vault-pagination";
+import {
   normalizeDocumentCategory,
   normalizeTags,
   type BalanceHistoryActionType,
@@ -213,22 +220,7 @@ export function mapDbRowToVaultItem(
   return { ...base, itemType: "document", metadata: docMeta };
 }
 
-/**
- * Loads all vault items for the active household (explicitly filtered by
- * `household_id` in addition to PostgreSQL RLS) and transparently decrypts
- * Option 1 envelope-encrypted secrets. Option 2 E2EE items are returned with
- * their opaque `e2eePayload` to be decrypted strictly inside the browser.
- */
-export async function listVaultItems(
-  householdId: string,
-  dek: Buffer | null
-): Promise<VaultItem[]> {
-  const supabase = await createSupabaseServerClient();
-
-  const { data, error } = await supabase
-    .from("vault_items")
-    .select(
-      `
+const VAULT_ITEM_SELECT_WITH_ATTACHMENTS = `
       id,
       household_id,
       item_type,
@@ -256,19 +248,124 @@ export async function listVaultItems(
         enc_iv,
         enc_sealed_key
       )
-    `
-    )
+    `;
+
+/**
+ * Loads a paginated slice of vault items for the active household with exact
+ * total row count (`count: "exact"`), eliminating PostgREST's silent 1,000-row
+ * truncation cliff while transparently decrypting Option 1 envelope secrets.
+ */
+export async function listVaultItemsPage(
+  householdId: string,
+  dek: Buffer | null,
+  options?: { offset?: number; limit?: number }
+): Promise<VaultItemsPageResult> {
+  const supabase = await createSupabaseServerClient();
+  const offset = Math.max(0, Math.floor(options?.offset ?? 0));
+  const limit = clampVaultPageLimit(options?.limit, DEFAULT_VAULT_PAGE_SIZE);
+
+  const { data, count, error } = await supabase
+    .from("vault_items")
+    .select(VAULT_ITEM_SELECT_WITH_ATTACHMENTS, { count: "exact" })
     .eq("household_id", householdId)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(offset, offset + limit - 1);
 
   if (error || !data) {
-    console.error("[vault-repository] Failed to load vault_items:", error);
+    console.error("[vault-repository] Failed to load vault_items page:", error);
     throw new Error("לא הצלחנו לטעון את פריטי הכספת ממסד הנתונים.");
   }
 
   const rows = data as unknown as VaultItemDbRow[];
   const decryptCtx: VaultDecryptContext = { householdId, dek };
-  return rows.map((row) => mapDbRowToVaultItem(row, undefined, decryptCtx));
+  const items = rows.map((row) => mapDbRowToVaultItem(row, undefined, decryptCtx));
+
+  return buildVaultPageResult(items, count, offset, limit);
+}
+
+/**
+ * Fetches a single vault item scoped strictly to `householdId` (used for
+ * targeted Realtime `INSERT`/`UPDATE` sync without reloading the full vault).
+ */
+export async function getVaultItemById(
+  householdId: string,
+  itemId: string,
+  dek: Buffer | null
+): Promise<VaultItem | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("vault_items")
+    .select(VAULT_ITEM_SELECT_WITH_ATTACHMENTS)
+    .eq("household_id", householdId)
+    .eq("id", itemId)
+    .maybeSingle();
+
+  if (error || !data) {
+    return null;
+  }
+
+  const decryptCtx: VaultDecryptContext = { householdId, dek };
+  return mapDbRowToVaultItem(
+    data as unknown as VaultItemDbRow,
+    undefined,
+    decryptCtx
+  );
+}
+
+/**
+ * Loads exact SQL-computed household aggregates across ALL items (even >1,000)
+ * using Migration 013's `get_household_vault_aggregates` RPC, returning `null`
+ * gracefully if Migration 013 has not been applied yet.
+ */
+export async function getHouseholdVaultAggregates(
+  householdId: string
+): Promise<VaultAggregatesSnapshot | null> {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc(
+      "get_household_vault_aggregates",
+      { p_household_id: householdId }
+    );
+    if (error || !data) {
+      return null;
+    }
+    const row = (Array.isArray(data) ? data[0] : data) as {
+      total_count?: number;
+      active_vouchers_count?: number;
+      documents_count?: number;
+      balance_ils?: number | string;
+      balance_usd?: number | string;
+      balance_eur?: number | string;
+      e2ee_count?: number;
+    } | null;
+    if (!row) return null;
+
+    return {
+      totalCount: Number(row.total_count) || 0,
+      activeVouchersCount: Number(row.active_vouchers_count) || 0,
+      documentsCount: Number(row.documents_count) || 0,
+      totalsByCurrency: {
+        ILS: Number(row.balance_ils) || 0,
+        USD: Number(row.balance_usd) || 0,
+        EUR: Number(row.balance_eur) || 0,
+      },
+      e2eeCount: Number(row.e2ee_count) || 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Backward-compatible helper returning the initial page of vault items.
+ */
+export async function listVaultItems(
+  householdId: string,
+  dek: Buffer | null
+): Promise<VaultItem[]> {
+  const page = await listVaultItemsPage(householdId, dek);
+  return page.items;
 }
 
 export async function listFamilyMembers(

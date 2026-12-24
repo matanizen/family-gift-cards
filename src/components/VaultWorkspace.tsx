@@ -10,7 +10,7 @@ import {
 } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { FileText, Gift, Home, WifiOff } from "lucide-react";
+import { AlertTriangle, FileText, Gift, Home, Loader2, WifiOff } from "lucide-react";
 import {
   createVaultItemAction,
   deductBalanceAction,
@@ -21,6 +21,12 @@ import {
   toggleUsedAction,
   updateVaultItemAction,
 } from "@/app/actions/vault";
+import {
+  exportAllVaultItemsAction,
+  fetchSingleVaultItemAction,
+  loadMoreVaultItemsAction,
+  searchFullVaultAction,
+} from "@/app/actions/vault-pagination";
 import {
   createE2eeVaultItemAction,
   updateE2eeVaultItemAction,
@@ -49,7 +55,10 @@ import type {
   HouseholdE2eeMetadata,
   HouseholdSummary,
 } from "@/lib/auth";
-import { encryptVaultItemPayload } from "@/lib/crypto/e2ee-client";
+import {
+  decryptVaultItemPayload,
+  encryptVaultItemPayload,
+} from "@/lib/crypto/e2ee-client";
 import { clearHouseholdVaultKey } from "@/lib/crypto/e2ee-keystore";
 import {
   uploadFilesDirectToSupabase,
@@ -60,6 +69,14 @@ import {
   formatSyncClockTime,
   useOnlineStatus,
 } from "@/lib/offline-cache";
+import {
+  DEFAULT_VAULT_PAGE_SIZE,
+  INITIAL_VISIBLE_WINDOW_SIZE,
+  VISIBLE_WINDOW_INCREMENT,
+  applyRealtimeVaultPatch,
+  mergePaginatedVaultItems,
+  type VaultAggregatesSnapshot,
+} from "@/lib/vault-pagination";
 import type { VaultSortOption } from "@/lib/vault-sort";
 import {
   appendBalanceHistory,
@@ -192,6 +209,8 @@ type VoucherFilter = VaultVoucherFilter;
 
 interface VaultWorkspaceProps {
   initialItems: VaultItem[];
+  initialTotalCount?: number;
+  initialAggregates?: VaultAggregatesSnapshot | null;
   isLiveMode?: boolean;
   currentMember?: FamilyMember | null;
   households?: HouseholdSummary[];
@@ -217,6 +236,8 @@ const getServerTodaySnapshot = () => null;
 
 export function VaultWorkspace({
   initialItems,
+  initialTotalCount,
+  initialAggregates = null,
   isLiveMode = false,
   currentMember = null,
   households = [],
@@ -233,6 +254,20 @@ export function VaultWorkspace({
 
   const [isE2eeUpgradeOpen, setIsE2eeUpgradeOpen] = useState(false);
   const [items, setItems] = useState<VaultItem[]>(initialItems);
+  const [totalCount, setTotalCount] = useState<number>(
+    initialTotalCount ?? initialItems.length
+  );
+  const [serverAggregates, setServerAggregates] =
+    useState<VaultAggregatesSnapshot | null>(initialAggregates);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadingAll, setLoadingAll] = useState(false);
+  const [visibleWindowLimit, setVisibleWindowLimit] = useState(
+    INITIAL_VISIBLE_WINDOW_SIZE
+  );
+  const [serverSearchResults, setServerSearchResults] = useState<
+    VaultItem[] | null
+  >(null);
+  const [searchingServer, setSearchingServer] = useState(false);
   const [prevInitialItems, setPrevInitialItems] =
     useState<VaultItem[]>(initialItems);
   const offlineHydratedRef = useRef(false);
@@ -264,8 +299,13 @@ export function VaultWorkspace({
     setPrevInitialItems(initialItems);
     if (!isE2eeMode && !isOffline) {
       setItems(initialItems);
+      setTotalCount(initialTotalCount ?? initialItems.length);
+      setServerAggregates(initialAggregates);
     }
   }
+
+  const effectiveTotalCount = Math.max(totalCount, items.length);
+  const isTruncated = isLiveMode && items.length < effectiveTotalCount;
 
   const [familyMembers, setFamilyMembers] =
     useState<FamilyMember[]>(initialFamilyMembers);
@@ -348,6 +388,82 @@ export function VaultWorkspace({
   }, []);
 
   const activeHouseholdId = currentMember?.householdId;
+
+  const decryptItemsIfNeeded = useCallback(
+    async (rawItems: VaultItem[]): Promise<VaultItem[]> => {
+      if (!isE2eeMode || !e2eeVaultKey || !activeHouseholdId) {
+        return rawItems;
+      }
+      return Promise.all(
+        rawItems.map(async (item) => {
+          if (!item.isE2ee || !item.e2eePayload || item.e2eeSealedKey) {
+            return item;
+          }
+          try {
+            const decrypted = await decryptVaultItemPayload(
+              item.e2eePayload,
+              e2eeVaultKey,
+              activeHouseholdId
+            );
+            return {
+              ...item,
+              title: decrypted.title,
+              merchantOrIssuer: decrypted.merchantOrIssuer,
+              notes: decrypted.notes,
+              tags: decrypted.tags,
+              metadata: decrypted.metadata,
+              e2eePayload: undefined,
+            } as VaultItem;
+          } catch {
+            return item;
+          }
+        })
+      );
+    },
+    [isE2eeMode, e2eeVaultKey, activeHouseholdId]
+  );
+
+  const handleRealtimeDeleted = useCallback((deletedId: string) => {
+    setItems((prev) => {
+      const patched = applyRealtimeVaultPatch(prev, {
+        eventType: "DELETE",
+        itemId: deletedId,
+      });
+      if (patched.countDelta !== 0) {
+        setTotalCount((c) => Math.max(0, c + patched.countDelta));
+      }
+      return patched.items;
+    });
+  }, []);
+
+  const handleRealtimeUpserted = useCallback(
+    async (itemId: string) => {
+      if (!activeHouseholdId) return;
+      const res = await fetchSingleVaultItemAction({
+        itemId,
+        expectedHouseholdId: activeHouseholdId,
+      });
+      if (res.aggregates) {
+        setServerAggregates(res.aggregates);
+        setTotalCount(res.aggregates.totalCount);
+      }
+      if (!res.item) return;
+      const [readyItem] = await decryptItemsIfNeeded([res.item]);
+      if (!readyItem) return;
+      setItems((prev) => {
+        const patched = applyRealtimeVaultPatch(prev, {
+          eventType: "UPDATE",
+          item: readyItem,
+        });
+        if (patched.countDelta !== 0) {
+          setTotalCount((c) => Math.max(patched.items.length, c + patched.countDelta));
+        }
+        return patched.items;
+      });
+    },
+    [activeHouseholdId, decryptItemsIfNeeded]
+  );
+
   const { isRefreshing, handleManualRefresh } = useVaultRealtime({
     isLiveMode,
     isOnline,
@@ -356,8 +472,125 @@ export function VaultWorkspace({
     isFormOpenRef,
     lastLocalMutationAtRef,
     onRefresh: () => router.refresh(),
+    onItemDeleted: handleRealtimeDeleted,
+    onItemUpserted: handleRealtimeUpserted,
     showToast,
   });
+
+  // Server-side full-vault search when a large standard-mode vault is truncated
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!isTruncated || isE2eeMode || !activeHouseholdId || !isOnline || trimmed.length < 2) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setSearchingServer(true);
+      void searchFullVaultAction({
+        query: trimmed,
+        expectedHouseholdId: activeHouseholdId,
+      })
+        .then((res) => {
+          if (cancelled) return;
+          if (res.items) {
+            setServerSearchResults(res.items);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setSearchingServer(false);
+        });
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [searchQuery, isTruncated, isE2eeMode, activeHouseholdId, isOnline]);
+
+  const handleLoadMoreItems = useCallback(async () => {
+    if (!isLiveMode || !activeHouseholdId || loadingMore || loadingAll) return;
+    if (isOffline) {
+      showToast("טעינת פריטים נוספים זמינה רק עם חיבור לאינטרנט");
+      return;
+    }
+    setLoadingMore(true);
+    try {
+      const res = await loadMoreVaultItemsAction({
+        offset: items.length,
+        limit: DEFAULT_VAULT_PAGE_SIZE,
+        expectedHouseholdId: activeHouseholdId,
+      });
+      if (res.error || !res.items) {
+        showToast(res.error ?? "טעינת פריטים נוספים נכשלה.");
+        return;
+      }
+      const ready = await decryptItemsIfNeeded(res.items);
+      setItems((prev) => mergePaginatedVaultItems(prev, ready));
+      if (typeof res.totalCount === "number") {
+        setTotalCount(res.totalCount);
+      }
+    } catch {
+      showToast("שגיאת תקשורת בטעינת פריטים נוספים.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [
+    isLiveMode,
+    activeHouseholdId,
+    loadingMore,
+    loadingAll,
+    isOffline,
+    items.length,
+    decryptItemsIfNeeded,
+    showToast,
+  ]);
+
+  const handleLoadAllItems = useCallback(async () => {
+    if (!isLiveMode || !activeHouseholdId || loadingAll || loadingMore) return;
+    if (isOffline) {
+      showToast("טעינת כל הפריטים זמינה רק עם חיבור לאינטרנט");
+      return;
+    }
+    setLoadingAll(true);
+    try {
+      const res = await exportAllVaultItemsAction({
+        expectedHouseholdId: activeHouseholdId,
+      });
+      if (res.error || !res.items) {
+        showToast(res.error ?? "טעינת כל הפריטים נכשלה.");
+        return;
+      }
+      const ready = await decryptItemsIfNeeded(res.items);
+      setItems(ready);
+      setTotalCount(ready.length);
+      showToast(`נטענו כל ${ready.length} הפריטים בכספת`);
+    } catch {
+      showToast("שגיאת תקשורת בטעינת כל הפריטים.");
+    } finally {
+      setLoadingAll(false);
+    }
+  }, [
+    isLiveMode,
+    activeHouseholdId,
+    loadingAll,
+    loadingMore,
+    isOffline,
+    decryptItemsIfNeeded,
+    showToast,
+  ]);
+
+  const handleResolveAllItemsForExport = useCallback(async () => {
+    if (!isLiveMode || !activeHouseholdId) return items;
+    if (isOffline) return items;
+    const res = await exportAllVaultItemsAction({
+      expectedHouseholdId: activeHouseholdId,
+    });
+    if (res.error || !res.items) {
+      return null;
+    }
+    return decryptItemsIfNeeded(res.items);
+  }, [isLiveMode, activeHouseholdId, isOffline, items, decryptItemsIfNeeded]);
 
   useEffect(() => {
     return () => {
@@ -370,17 +603,30 @@ export function VaultWorkspace({
     };
   }, []);
 
+  const effectiveSearchItems = useMemo(() => {
+    const trimmed = searchQuery.trim();
+    if (
+      isTruncated &&
+      !isE2eeMode &&
+      trimmed.length >= 2 &&
+      serverSearchResults !== null
+    ) {
+      return mergePaginatedVaultItems(items, serverSearchResults);
+    }
+    return items;
+  }, [items, searchQuery, isTruncated, isE2eeMode, serverSearchResults]);
+
   const selectedItem = useMemo(
-    () => items.find((item) => item.id === selectedItemId) ?? null,
-    [items, selectedItemId]
+    () => effectiveSearchItems.find((item) => item.id === selectedItemId) ?? null,
+    [effectiveSearchItems, selectedItemId]
   );
 
   const cashierItem = useMemo(() => {
     if (!cashierItemId) return null;
-    const found = items.find((item) => item.id === cashierItemId);
+    const found = effectiveSearchItems.find((item) => item.id === cashierItemId);
     if (!found || !isBalanceItem(found) || !found.metadata.cardCode) return null;
     return found;
-  }, [items, cashierItemId]);
+  }, [effectiveSearchItems, cashierItemId]);
 
   const {
     allDocumentCategories,
@@ -391,7 +637,7 @@ export function VaultWorkspace({
     effectiveSortBy,
     visibleItems,
   } = useVaultFilters({
-    items,
+    items: effectiveSearchItems,
     todayIso,
     activeTab,
     voucherFilter,
@@ -399,7 +645,15 @@ export function VaultWorkspace({
     activeTagFilter,
     searchQuery,
     sortBy,
+    serverAggregates,
+    isTruncated,
   });
+
+  const displayedVisibleItems = useMemo(
+    () => visibleItems.slice(0, visibleWindowLimit),
+    [visibleItems, visibleWindowLimit]
+  );
+  const hasMoreVisibleWindow = visibleItems.length > displayedVisibleItems.length;
 
   const handleCopyCode = useCallback(
     async (id: string, value: string) => {
@@ -1602,6 +1856,52 @@ export function VaultWorkspace({
             </div>
           )}
 
+          {isTruncated && (
+            <div
+              id="vault-pagination-banner"
+              role="status"
+              className="liquid-glass mb-3.5 flex flex-col gap-2.5 rounded-[20px] border-brand/25 bg-brand-soft/65 px-3.5 py-2.5 text-xs text-ink sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-brand" />
+                <div className="min-w-0">
+                  <span className="font-semibold">
+                    מוצגים {items.length} מתוך {effectiveTotalCount} פריטים בכספת
+                  </span>
+                  <span className="block text-[11px] text-ink-secondary">
+                    {searchingServer
+                      ? "מחפש בכל פריטי הכספת..."
+                      : isE2eeMode
+                        ? "בכספת מוצפנת מקצה לקצה, טען את שאר הפריטים כדי שחיפוש וסיכומים יכללו את כולם."
+                        : "הסיכומים והגיבוי כוללים את כל הפריטים. ניתן לטעון עמודים נוספים בכל עת."}
+                  </span>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  id="load-more-items-button"
+                  type="button"
+                  disabled={loadingMore || loadingAll || isOffline}
+                  onClick={() => void handleLoadMoreItems()}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3 py-1.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                >
+                  {loadingMore && <Loader2 className="h-3 w-3 animate-spin" />}
+                  <span>{loadingMore ? "טוען..." : "טען עוד פריטים"}</span>
+                </button>
+                <button
+                  id="load-all-items-button"
+                  type="button"
+                  disabled={loadingMore || loadingAll || isOffline}
+                  onClick={() => void handleLoadAllItems()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-card/90 px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-brand hover:text-brand disabled:opacity-50"
+                >
+                  {loadingAll && <Loader2 className="h-3 w-3 animate-spin" />}
+                  <span>{loadingAll ? "טוען הכל..." : "טען הכל"}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Directional RTL Animated Tab Viewport */}
           <div key={activeTab} className={tabContentAnimClass}>
             {/* Apple Wallet Ocean Blue Liquid Glass Hero Card (Home Tab) */}
@@ -1644,21 +1944,55 @@ export function VaultWorkspace({
               }
             >
               {visibleItems.length > 0 ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
-                  {visibleItems.map((item) => (
-                    <VaultItemCard
-                      key={item.id}
-                      item={item}
-                      todayIso={todayIso}
-                      isCopied={copiedId === item.id}
-                      activeTagFilter={activeTagFilter}
-                      onSelect={handleSelectCard}
-                      onCopyCode={handleCopyCode}
-                      onSelectTag={handleToggleTagFilter}
-                      onShowCashierCode={handleShowCashierCard}
-                    />
-                  ))}
-                </div>
+                <>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
+                    {displayedVisibleItems.map((item) => (
+                      <VaultItemCard
+                        key={item.id}
+                        item={item}
+                        todayIso={todayIso}
+                        isCopied={copiedId === item.id}
+                        activeTagFilter={activeTagFilter}
+                        onSelect={handleSelectCard}
+                        onCopyCode={handleCopyCode}
+                        onSelectTag={handleToggleTagFilter}
+                        onShowCashierCode={handleShowCashierCard}
+                      />
+                    ))}
+                  </div>
+                  {(hasMoreVisibleWindow || isTruncated) && (
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                      {hasMoreVisibleWindow && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setVisibleWindowLimit(
+                              (n) => n + VISIBLE_WINDOW_INCREMENT
+                            )
+                          }
+                          className="rounded-full border border-hairline bg-card/90 px-4 py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand"
+                        >
+                          הצג עוד ({visibleItems.length - displayedVisibleItems.length} נוספים)
+                        </button>
+                      )}
+                      {isTruncated && (
+                        <button
+                          type="button"
+                          disabled={loadingMore || loadingAll || isOffline}
+                          onClick={() => void handleLoadMoreItems()}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                        >
+                          {loadingMore && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          )}
+                          <span>
+                            טען עוד מהכספת ({effectiveTotalCount - items.length} נותרו)
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </>
               ) : (
                 <VaultEmptyState
                   totalItemsCount={items.length}
@@ -1801,6 +2135,9 @@ export function VaultWorkspace({
       {isSettingsOpen && (
         <VaultSettingsModal
           items={items}
+          totalVaultCount={effectiveTotalCount}
+          isTruncated={isTruncated}
+          onResolveAllItemsForExport={handleResolveAllItemsForExport}
           isLiveMode={isLiveMode}
           currentMember={currentMember}
           households={households}

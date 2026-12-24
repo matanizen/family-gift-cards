@@ -54,6 +54,9 @@ import type { VaultItem } from "@/types/vault";
 
 interface VaultSettingsModalProps {
   items: VaultItem[];
+  totalVaultCount?: number;
+  isTruncated?: boolean;
+  onResolveAllItemsForExport?: () => Promise<VaultItem[] | null>;
   isLiveMode?: boolean;
   currentMember?: FamilyMember | null;
   households?: HouseholdSummary[];
@@ -84,6 +87,9 @@ function formatMbLabel(bytes: number): string {
 
 export function VaultSettingsModal({
   items,
+  totalVaultCount,
+  isTruncated = false,
+  onResolveAllItemsForExport,
   isLiveMode = false,
   currentMember = null,
   households = [],
@@ -109,6 +115,7 @@ export function VaultSettingsModal({
   const [showDeleteAccountBox, setShowDeleteAccountBox] = useState(false);
   const [deleteAccountEmail, setDeleteAccountEmail] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [householdError, setHouseholdError] = useState<string | null>(null);
   const [copiedAppLink, setCopiedAppLink] = useState(false);
   const [usage, setUsage] = useState<{
@@ -123,7 +130,8 @@ export function VaultSettingsModal({
     renaming ||
     leaving ||
     deletingVault ||
-    deletingAccount;
+    deletingAccount ||
+    exporting;
   const isAdmin = currentMember?.role === "admin";
   const appOrigin =
     typeof window !== "undefined"
@@ -178,16 +186,28 @@ export function VaultSettingsModal({
     }
   };
 
-  const handleExport = (format: "csv" | "json") => {
+  const handleExport = async (format: "csv" | "json") => {
+    if (exporting) return;
+    setExporting(true);
     try {
-      downloadVaultBackup(items, format);
+      const exportItems =
+        isTruncated && onResolveAllItemsForExport
+          ? await onResolveAllItemsForExport()
+          : items;
+      if (!exportItems) {
+        onNotify("טעינת כל הפריטים לייצוא נכשלה. נסה שוב.");
+        return;
+      }
+      downloadVaultBackup(exportItems, format);
       onNotify(
         format === "csv"
-          ? `קובץ אקסל (CSV) הורד (${items.length} פריטים)`
-          : `גיבוי JSON מלא הורד (${items.length} פריטים)`
+          ? `קובץ אקסל (CSV) הורד (${exportItems.length} פריטים)`
+          : `גיבוי JSON מלא הורד (${exportItems.length} פריטים)`
       );
     } catch {
       onNotify("ייצוא הגיבוי נכשל. נסה שוב.");
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -596,7 +616,7 @@ export function VaultSettingsModal({
                 <span>גיבוי וייצוא הכספת</span>
               </div>
               <span className="rounded-full bg-subtle/80 px-2.5 py-0.5 text-[11px] font-medium text-ink-muted tabular-nums">
-                {items.length} פריטים
+                {totalVaultCount ?? items.length} פריטים
               </span>
             </div>
             <p className="mt-1.5 text-[11px] leading-relaxed text-ink-muted">
@@ -608,23 +628,23 @@ export function VaultSettingsModal({
               <button
                 id="export-csv-button"
                 type="button"
-                disabled={items.length === 0}
-                onClick={() => handleExport("csv")}
+                disabled={items.length === 0 || exporting}
+                onClick={() => void handleExport("csv")}
                 className="flex items-center justify-center gap-2 rounded-full border border-hairline bg-card/90 px-4 py-2.5 text-xs font-semibold text-ink transition-all hover:border-brand hover:bg-brand-soft hover:text-brand active:scale-[0.98] disabled:opacity-50"
               >
                 <FileSpreadsheet className="h-4 w-4 shrink-0 text-brand" />
-                <span>ייצוא לאקסל (CSV)</span>
+                <span>{exporting ? "מכין ייצוא..." : "ייצוא לאקסל (CSV)"}</span>
               </button>
 
               <button
                 id="export-json-button"
                 type="button"
-                disabled={items.length === 0}
-                onClick={() => handleExport("json")}
+                disabled={items.length === 0 || exporting}
+                onClick={() => void handleExport("json")}
                 className="flex items-center justify-center gap-2 rounded-full border border-hairline bg-card/90 px-4 py-2.5 text-xs font-semibold text-ink transition-all hover:border-brand hover:bg-brand-soft hover:text-brand active:scale-[0.98] disabled:opacity-50"
               >
                 <FileJson className="h-4 w-4 shrink-0 text-brand" />
-                <span>גיבוי מלא (JSON)</span>
+                <span>{exporting ? "מכין גיבוי..." : "גיבוי מלא (JSON)"}</span>
               </button>
             </div>
           </section>
