@@ -7,6 +7,8 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type Dispatch,
+  type SetStateAction,
 } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -36,8 +38,8 @@ import { VaultEmptyState } from "@/components/vault/VaultEmptyState";
 import { VaultFilterBar } from "@/components/vault/VaultFilterBar";
 import { VaultHeader } from "@/components/vault/VaultHeader";
 import { VaultHeroCard } from "@/components/vault/VaultHeroCard";
+import { ToastHost, type ToastEntry } from "@/components/ui/ToastHost";
 import { useE2eeSession } from "@/hooks/useE2eeSession";
-import { useExitPresence } from "@/hooks/useExitPresence";
 import { useOfflineVault } from "@/hooks/useOfflineVault";
 import {
   useVaultFilters,
@@ -61,6 +63,12 @@ import {
   formatSyncClockTime,
   useOnlineStatus,
 } from "@/lib/offline-cache";
+import {
+  filterPendingDeletions,
+  PendingDeletionQueue,
+  restorePendingDeletion,
+  UNDO_DELETE_WINDOW_MS,
+} from "@/lib/pending-delete";
 import type { VaultSortOption } from "@/lib/vault-sort";
 import {
   appendBalanceHistory,
@@ -233,7 +241,27 @@ export function VaultWorkspace({
       : "demo";
 
   const [isE2eeUpgradeOpen, setIsE2eeUpgradeOpen] = useState(false);
-  const [items, setItems] = useState<VaultItem[]>(initialItems);
+  const [items, setItemsRaw] = useState<VaultItem[]>(initialItems);
+  // Items deleted within the undo window still exist server-side until the
+  // window expires. Every items update (realtime refresh, E2EE decrypt pass,
+  // offline snapshot) goes through this wrapper so a refresh can never
+  // resurrect a pending-deleted item or duplicate it on undo.
+  const pendingDeleteQueueRef = useRef(new PendingDeletionQueue<VaultItem>());
+  const setItems = useCallback<Dispatch<SetStateAction<VaultItem[]>>>(
+    (action) => {
+      setItemsRaw((prev) => {
+        const next =
+          typeof action === "function"
+            ? (action as (prev: VaultItem[]) => VaultItem[])(prev)
+            : action;
+        return filterPendingDeletions(
+          next,
+          pendingDeleteQueueRef.current.ids()
+        );
+      });
+    },
+    []
+  );
   const [prevInitialItems, setPrevInitialItems] =
     useState<VaultItem[]>(initialItems);
   const offlineHydratedRef = useRef(false);
@@ -327,12 +355,26 @@ export function VaultWorkspace({
   const [isShortcutOpen, setIsShortcutOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  // Keep the toast mounted through its exit animation (interruptible).
-  const { rendered: renderedToast, exiting: toastExiting } =
-    useExitPresence(toastMessage);
+  const [toasts, setToasts] = useState<ToastEntry[]>([]);
+  const toastsRef = useRef<ToastEntry[]>([]);
+  useEffect(() => {
+    toastsRef.current = toasts;
+  }, [toasts]);
 
-  const toastTimerRef = useRef<number | null>(null);
+  const toastTimersRef = useRef(
+    new Map<
+      string,
+      {
+        timer: number | null;
+        remainingMs: number;
+        startedAt: number;
+        onExpire: () => void;
+      }
+    >()
+  );
+  const leavingToastIdsRef = useRef(new Set<string>());
+  const toastPauseSourcesRef = useRef(new Map<string, Set<string>>());
+  const itemIdByToastRef = useRef(new Map<string, string>());
   const copyTimerRef = useRef<number | null>(null);
   const isFormOpenRef = useRef<boolean>(false);
 
@@ -340,16 +382,233 @@ export function VaultWorkspace({
     isFormOpenRef.current = isAddOpen || Boolean(editingItem);
   }, [isAddOpen, editingItem]);
 
-  const showToast = useCallback((message: string) => {
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
+  const clearToastTimer = useCallback((toastId: string) => {
+    const entry = toastTimersRef.current.get(toastId);
+    if (entry?.timer !== null && entry?.timer !== undefined) {
+      window.clearTimeout(entry.timer);
     }
-    setToastMessage(message);
-    toastTimerRef.current = window.setTimeout(() => {
-      setToastMessage(null);
-      toastTimerRef.current = null;
-    }, 2600);
+    toastTimersRef.current.delete(toastId);
+    toastPauseSourcesRef.current.delete(toastId);
   }, []);
+
+  const removeToastNow = useCallback(
+    (toastId: string) => {
+      clearToastTimer(toastId);
+      leavingToastIdsRef.current.delete(toastId);
+      itemIdByToastRef.current.delete(toastId);
+      setToasts((prev) => prev.filter((t) => t.id !== toastId));
+    },
+    [clearToastTimer]
+  );
+
+  // Play the exit animation, then remove. Reduced motion removes at once.
+  const dismissToastVisual = useCallback(
+    (toastId: string) => {
+      clearToastTimer(toastId);
+      if (leavingToastIdsRef.current.has(toastId)) return;
+      leavingToastIdsRef.current.add(toastId);
+      setToasts((prev) =>
+        prev.map((t) => (t.id === toastId ? { ...t, leaving: true } : t))
+      );
+      const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
+      window.setTimeout(
+        () => removeToastNow(toastId),
+        reducedMotion ? 0 : 180
+      );
+    },
+    [clearToastTimer, removeToastNow]
+  );
+
+  const scheduleToastTimer = useCallback(
+    (toastId: string, durationMs: number, onExpire: () => void) => {
+      const timer = window.setTimeout(() => {
+        toastTimersRef.current.delete(toastId);
+        onExpire();
+      }, durationMs);
+      toastTimersRef.current.set(toastId, {
+        timer,
+        remainingMs: durationMs,
+        startedAt: Date.now(),
+        onExpire,
+      });
+    },
+    []
+  );
+
+  // Hovering or keyboard-focusing a toast pauses its countdown, so the
+  // undo action cannot expire while the user is reaching for it.
+  const pauseToast = useCallback(
+    (toastId: string, source: "hover" | "focus") => {
+      const sources =
+        toastPauseSourcesRef.current.get(toastId) ?? new Set<string>();
+      sources.add(source);
+      toastPauseSourcesRef.current.set(toastId, sources);
+      const entry = toastTimersRef.current.get(toastId);
+      if (!entry || entry.timer === null) return;
+      window.clearTimeout(entry.timer);
+      entry.timer = null;
+      entry.remainingMs = Math.max(
+        0,
+        entry.remainingMs - (Date.now() - entry.startedAt)
+      );
+    },
+    []
+  );
+
+  const resumeToast = useCallback(
+    (toastId: string, source: "hover" | "focus") => {
+      const sources = toastPauseSourcesRef.current.get(toastId);
+      sources?.delete(source);
+      // Still paused by the other source (e.g. keyboard focus remains
+      // inside after the mouse leaves): keep the countdown frozen.
+      if (sources && sources.size > 0) return;
+      const entry = toastTimersRef.current.get(toastId);
+      if (!entry || entry.timer !== null) return;
+      scheduleToastTimer(toastId, entry.remainingMs, entry.onExpire);
+    },
+    [scheduleToastTimer]
+  );
+
+  // Set below once commitPendingDelete exists; pushToast's stack cap uses it
+  // to finalize the oldest pending deletion instead of dropping its undo.
+  const commitPendingDeleteRef = useRef<((itemId: string) => void) | null>(
+    null
+  );
+
+  const pushToast = useCallback(
+    (toast: ToastEntry, durationMs: number, onExpire: () => void) => {
+      const MAX_STACKED_TOASTS = 4;
+      let current = toastsRef.current.filter((t) => !t.leaving);
+      while (current.length >= MAX_STACKED_TOASTS) {
+        const oldestUndo = current.find((t) => t.kind === "undo-delete");
+        if (oldestUndo) {
+          const itemId = itemIdByToastRef.current.get(oldestUndo.id);
+          if (itemId) commitPendingDeleteRef.current?.(itemId);
+          else removeToastNow(oldestUndo.id);
+        } else {
+          removeToastNow(current[0].id);
+        }
+        current = current.slice(1);
+      }
+      setToasts((prev) => [...prev, toast]);
+      toastsRef.current = [...toastsRef.current, toast];
+      scheduleToastTimer(toast.id, durationMs, onExpire);
+    },
+    [removeToastNow, scheduleToastTimer]
+  );
+
+  const showToast = useCallback(
+    (message: string) => {
+      const toastId = createLocalId("toast");
+      pushToast({ id: toastId, kind: "info", message }, 2600, () =>
+        dismissToastVisual(toastId)
+      );
+    },
+    [dismissToastVisual, pushToast]
+  );
+
+  // Finalize a pending deletion: the server delete happens only here, when
+  // the undo window expires, the toast is dismissed/swiped, the stack cap
+  // forces it, or the page hides. Exactly-once via takeForCommit.
+  const commitPendingDelete = useCallback(
+    (itemId: string) => {
+      const entry = pendingDeleteQueueRef.current.takeForCommit(itemId);
+      if (!entry) return;
+      for (const [toastId, mappedItemId] of itemIdByToastRef.current) {
+        if (mappedItemId === itemId) dismissToastVisual(toastId);
+      }
+      if (!isLiveMode) {
+        revokeDemoBlobUrls(entry.item.attachments);
+        return;
+      }
+      markLocalMutation();
+      void (async () => {
+        try {
+          const res = await deleteVaultItemAction(itemId, entry.householdId);
+          if (res.error) {
+            // Restore exactly, then reconcile with server truth (covers a
+            // partner having deleted/edited the item during the window).
+            setItems((prev) => restorePendingDeletion(prev, entry));
+            showToast(res.error);
+            router.refresh();
+          }
+        } catch {
+          setItems((prev) => restorePendingDeletion(prev, entry));
+          showToast("שגיאת תקשורת במחיקת הפריט. הפריט שוחזר.");
+          router.refresh();
+        }
+      })();
+    },
+    [dismissToastVisual, isLiveMode, markLocalMutation, router, setItems, showToast]
+  );
+
+  useEffect(() => {
+    commitPendingDeleteRef.current = commitPendingDelete;
+  }, [commitPendingDelete]);
+
+  const handleUndoDelete = useCallback(
+    (toastId: string) => {
+      const itemId = itemIdByToastRef.current.get(toastId);
+      dismissToastVisual(toastId);
+      if (!itemId) return;
+      const entry = pendingDeleteQueueRef.current.undo(itemId);
+      if (!entry) return;
+      // The exact parked object goes back — same id, balance, attachments.
+      setItems((prev) => restorePendingDeletion(prev, entry));
+      showToast("המחיקה בוטלה");
+      // Reconcile with server truth in case a partner edited (or deleted)
+      // the item during the undo window.
+      if (isLiveMode) router.refresh();
+    },
+    [dismissToastVisual, isLiveMode, router, setItems, showToast]
+  );
+
+  // Locking the vault wipes local plaintext, so pending deletions are
+  // cancelled (not committed): the parked decrypted item is dropped and the
+  // item reappears from the server after unlock.
+  const cancelPendingDeletes = useCallback(() => {
+    pendingDeleteQueueRef.current.drainAll();
+    for (const toastId of itemIdByToastRef.current.keys()) {
+      dismissToastVisual(toastId);
+    }
+  }, [dismissToastVisual]);
+
+  // Swipe/close/Esc on an undo toast finalizes the deletion immediately;
+  // on an info toast it just dismisses.
+  const handleDismissToast = useCallback(
+    (toastId: string) => {
+      const itemId = itemIdByToastRef.current.get(toastId);
+      if (itemId && pendingDeleteQueueRef.current.has(itemId)) {
+        commitPendingDelete(itemId);
+      } else {
+        dismissToastVisual(toastId);
+      }
+    },
+    [commitPendingDelete, dismissToastVisual]
+  );
+
+  // Best-effort flush when the page goes away (tab close, household switch
+  // reload): pending deletions are finalized rather than silently undone.
+  // If the request is aborted by the unload, the item simply reappears on
+  // next load — the failure direction is never data loss.
+  useEffect(() => {
+    const flushPendingDeletes = () => {
+      for (const entry of pendingDeleteQueueRef.current.drainAll()) {
+        if (!isLiveMode) {
+          revokeDemoBlobUrls(entry.item.attachments);
+        } else {
+          markLocalMutation();
+          void deleteVaultItemAction(entry.item.id, entry.householdId).catch(
+            () => {}
+          );
+        }
+      }
+    };
+    window.addEventListener("pagehide", flushPendingDeletes);
+    return () => window.removeEventListener("pagehide", flushPendingDeletes);
+  }, [isLiveMode, markLocalMutation]);
 
   const activeHouseholdId = currentMember?.householdId;
   const { isRefreshing, handleManualRefresh } = useVaultRealtime({
@@ -365,9 +624,11 @@ export function VaultWorkspace({
 
   useEffect(() => {
     return () => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
+      // Toast/undo timers are deliberately not cleared on unmount: clearing
+      // them would strand a pending deletion (and a StrictMode remount must
+      // not finalize or freeze an undoable deletion). They fire within
+      // seconds; committing after unmount is the desired finalization, and
+      // pagehide flushes earlier when the page itself goes away.
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
@@ -878,6 +1139,9 @@ export function VaultWorkspace({
     }
   };
 
+  // Optimistic delete with an undo window: the item leaves local state now,
+  // but the server delete is deferred to commitPendingDelete (window expiry,
+  // toast dismissal, stack cap, or pagehide). Undo restores the exact item.
   const handleDelete = async (
     id: string
   ): Promise<{ error?: string } | void> => {
@@ -885,40 +1149,30 @@ export function VaultWorkspace({
     const previousItem = previousIndex >= 0 ? items[previousIndex] : null;
     if (!previousItem) return;
 
+    const entry = pendingDeleteQueueRef.current.begin(
+      previousItem,
+      previousIndex,
+      activeHouseholdId
+    );
+    if (!entry) return;
+
     setItems((prev) => prev.filter((item) => item.id !== id));
     setSelectedItemId((prev) => (prev === id ? null : prev));
     setCashierItemId((prev) => (prev === id ? null : prev));
 
-    if (!isLiveMode) {
-      revokeDemoBlobUrls(previousItem.attachments);
-      showToast("הפריט הוסר");
-      return;
-    }
-
-    const restoreDeletedItem = () => {
-      setItems((prev) => {
-        if (prev.some((i) => i.id === previousItem.id)) return prev;
-        const copy = [...prev];
-        copy.splice(Math.min(previousIndex, copy.length), 0, previousItem);
-        return copy;
-      });
-    };
-
-    markLocalMutation();
-    try {
-      const res = await deleteVaultItemAction(id, activeHouseholdId);
-      if (res.error) {
-        restoreDeletedItem();
-        showToast(res.error);
-        return { error: res.error };
-      }
-      showToast("הפריט נמחק מהכספת");
-    } catch {
-      restoreDeletedItem();
-      const errMsg = "שגיאת תקשורת במחיקת הפריט. נסה שוב.";
-      showToast(errMsg);
-      return { error: errMsg };
-    }
+    const toastId = createLocalId("toast-delete");
+    itemIdByToastRef.current.set(toastId, id);
+    pushToast(
+      {
+        id: toastId,
+        kind: "undo-delete",
+        message: previousItem.title
+          ? `״${previousItem.title}״ נמחק`
+          : "הפריט נמחק",
+      },
+      UNDO_DELETE_WINDOW_MS,
+      () => commitPendingDelete(id)
+    );
   };
 
   const registerUploadedFiles = async (
@@ -1835,6 +2089,7 @@ export function VaultWorkspace({
                     ),
                     clearOfflineVaultCache(),
                   ]);
+                  cancelPendingDeletes();
                   setItems([]);
                   setSelectedItemId(null);
                   setCashierItemId(null);
@@ -1863,16 +2118,14 @@ export function VaultWorkspace({
         />
       )}
 
-      {/* Top Toast Notification (z-[80] floats above CashierCodeModal z-[70]) */}
-      {renderedToast && (
-        <div
-          role="status"
-          data-exiting={toastExiting || undefined}
-          className="toast-motion fixed top-4 left-1/2 z-[80] max-w-[92vw] -translate-x-1/2 rounded-full border border-white/15 bg-[#0c1726] px-4 py-2 text-center text-xs font-medium text-white shadow-xl backdrop-blur-md"
-        >
-          {renderedToast}
-        </div>
-      )}
+      {/* Stacked toasts incl. undo-delete (z-[90], above CashierCodeModal) */}
+      <ToastHost
+        toasts={toasts}
+        onUndo={handleUndoDelete}
+        onDismiss={handleDismissToast}
+        onPause={pauseToast}
+        onResume={resumeToast}
+      />
     </div>
   );
 }
