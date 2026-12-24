@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Link2,
@@ -44,7 +43,6 @@ export function OnboardingClient({
   isLiveMode,
   hasExistingVault,
 }: OnboardingClientProps) {
-  const router = useRouter();
   const [mode, setMode] = useState<"create" | "join">("create");
   const [vaultName, setVaultName] = useState("");
   const [displayName, setDisplayName] = useState(defaultDisplayName);
@@ -104,7 +102,13 @@ export function OnboardingClient({
       return;
     }
 
-    router.push(`/join/${dest.token}${dest.hash}`);
+    // Hard document navigation ensures any client-side telemetry scripts mounted
+    // on `/onboarding` are completely unloaded before `/join/<token>` renders.
+    const joinUrl = new URL(
+      `/join/${dest.token}${dest.hash}`,
+      window.location.origin
+    ).toString();
+    window.location.assign(joinUrl);
   };
 
   return (

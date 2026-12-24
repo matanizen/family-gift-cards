@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import {
+  consumePendingInviteVaultKey,
+  hasPendingInviteVaultKey,
+  stashPendingInviteVaultKey,
+} from "@/lib/crypto/e2ee-keystore";
+import {
   buildRecommendAppWhatsAppUrl,
+  buildSanitizedJoinLocation,
   buildWhatsAppInviteUrl,
   hasVaultKeyFragment,
   resolveInviteMaxUses,
@@ -14,7 +22,7 @@ import {
 } from "@/lib/telemetry-filter";
 
 describe("Vercel telemetry redaction (Issue #54)", () => {
-  it("drops /join/<token>, /login, and /auth/* events completely (never leaks invite tokens)", () => {
+  it("drops /join/<token>, /login, /auth/*, and percent-encoded or malformed sensitive routes completely", () => {
     const sensitiveEvents = [
       {
         type: "pageview" as const,
@@ -37,6 +45,28 @@ describe("Vercel telemetry redaction (Issue #54)", () => {
         type: "pageview" as const,
         url: "/JOIN/CaseInsensitiveToken123456",
       },
+      // Percent-encoded and double-encoded bypass attempts
+      {
+        type: "pageview" as const,
+        url: "https://family-gift-cards.vercel.app/%6aoin/EncodedToken123456",
+      },
+      {
+        type: "pageview" as const,
+        url: "https://family-gift-cards.vercel.app/join%2fEncodedSlashToken123",
+      },
+      {
+        type: "pageview" as const,
+        url: "https://family-gift-cards.vercel.app/%256aoin/DoubleEncodedToken123",
+      },
+      {
+        type: "pageview" as const,
+        url: "https://family-gift-cards.vercel.app/login%3fnext=/join/Token123",
+      },
+      // Malformed percent-encoding must fail closed
+      {
+        type: "pageview" as const,
+        url: "https://family-gift-cards.vercel.app/%E0%A4%A/broken",
+      },
     ];
 
     for (const event of sensitiveEvents) {
@@ -48,7 +78,9 @@ describe("Vercel telemetry redaction (Issue #54)", () => {
     }
 
     assert.equal(isSensitiveTelemetryPath("/join/abc123"), true);
-    assert.equal(isSensitiveTelemetryPath("/join"), true);
+    assert.equal(isSensitiveTelemetryPath("/%6aoin/abc123"), true);
+    assert.equal(isSensitiveTelemetryPath("/join%2fabc123"), true);
+    assert.equal(isSensitiveTelemetryPath("/%E0%A4%A"), true);
     assert.equal(isSensitiveTelemetryPath("/login"), true);
     assert.equal(isSensitiveTelemetryPath("/auth/callback"), true);
     assert.equal(isSensitiveTelemetryPath("/"), false);
@@ -73,28 +105,37 @@ describe("Vercel telemetry redaction (Issue #54)", () => {
     assert.equal(sanitizeTelemetryUrl(""), null);
     assert.equal(sanitizeTelemetryUrl(null), null);
   });
+
+  it("onboarding paste-invite flow uses hard document navigation (never router.push) so telemetry scripts unload", () => {
+    const onboardingSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/components/OnboardingClient.tsx"),
+      "utf-8"
+    );
+    assert.equal(onboardingSrc.includes("router.push"), false);
+    assert.ok(onboardingSrc.includes("window.location.assign("));
+  });
 });
 
-describe("Invite share privacy & single-use E2EE enforcement (Issue #53)", () => {
+describe("Invite share privacy, fragment stripping & legacy key expiry (Issue #53)", () => {
   it("strips #vk= and any fragment from WhatsApp invite URLs so raw HVK never transits wa.me", () => {
     const rawHvk = "aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789_-ABCD";
+    const expectedInviteUrl =
+      "https://family-gift-cards.vercel.app/join/Token1234567890";
     const waUrl = buildWhatsAppInviteUrl({
       householdName: "משפחת כהן",
-      inviteUrl: `https://family-gift-cards.vercel.app/join/Token1234567890#vk=${rawHvk}`,
+      inviteUrl: `${expectedInviteUrl}#vk=${rawHvk}`,
       isE2ee: true,
     });
 
-    const decoded = decodeURIComponent(waUrl);
-    assert.ok(waUrl.startsWith("https://wa.me/?text="));
-    const inviteUrlMatch = decoded.match(/https:\/\/family-gift-cards\.vercel\.app\/join\/[^\s]+/);
-    assert.ok(inviteUrlMatch);
-    const parsedInviteUrl = new URL(inviteUrlMatch[0]);
-    assert.equal(parsedInviteUrl.hostname, "family-gift-cards.vercel.app");
-    assert.equal(parsedInviteUrl.pathname, "/join/Token1234567890");
-    assert.equal(decoded.includes("#vk="), false);
-    assert.equal(decoded.includes(rawHvk), false);
+    const parsedWa = new URL(waUrl);
+    assert.equal(parsedWa.origin, "https://wa.me");
+    const textParam = parsedWa.searchParams.get("text") ?? "";
+    const lines = textParam.split("\n");
+    assert.ok(lines.includes(expectedInviteUrl));
+    assert.equal(textParam.includes("#vk="), false);
+    assert.equal(textParam.includes(rawHvk), false);
     assert.equal(waUrl.includes(rawHvk), false);
-    assert.ok(decoded.includes("בנפרד"));
+    assert.ok(textParam.includes("בנפרד"));
   });
 
   it("rejects query-smuggled vk= parameters in WhatsApp invite URLs", () => {
@@ -113,6 +154,75 @@ describe("Invite share privacy & single-use E2EE enforcement (Issue #53)", () =>
       stripUrlFragment("https://app.test/join/abc#vk=123"),
       "https://app.test/join/abc"
     );
+  });
+
+  it("strips any malformed #vk= fragment or ?vk= query param unconditionally on /join", () => {
+    assert.deepEqual(
+      buildSanitizedJoinLocation("/join/Token123", "", "#vk=short_malformed"),
+      { cleanedUrl: "/join/Token123", changed: true }
+    );
+    assert.deepEqual(
+      buildSanitizedJoinLocation("/join/Token123", "?vk=leaked&ref=ok", ""),
+      { cleanedUrl: "/join/Token123?ref=ok", changed: true }
+    );
+    assert.deepEqual(
+      buildSanitizedJoinLocation("/join/Token123", "?VK=LEAKED", "#anything"),
+      { cleanedUrl: "/join/Token123", changed: true }
+    );
+    assert.deepEqual(
+      buildSanitizedJoinLocation("/join/Token123", "?ref=ok", ""),
+      { cleanedUrl: "/join/Token123?ref=ok", changed: false }
+    );
+  });
+
+  it("immediately purges legacy sessionStorage stashed keys missing expiresAt", () => {
+    const store = new Map<string, string>();
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      sessionStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+      },
+    };
+
+    try {
+      const storageKey = "fv_pending_e2ee_vk";
+      // Simulate a pre-PR legacy record written without `expiresAt`
+      store.set(
+        storageKey,
+        JSON.stringify({
+          householdId: "hh-legacy",
+          rawKeyB64Url: "LegacyRawKey012345678901234567890123456789",
+        })
+      );
+
+      assert.equal(hasPendingInviteVaultKey("hh-legacy"), false);
+      assert.equal(store.has(storageKey), false);
+      assert.equal(consumePendingInviteVaultKey("hh-legacy"), null);
+
+      // Freshly stashed keys with a valid expiresAt work once and are cleared on consume
+      stashPendingInviteVaultKey(
+        "hh-fresh",
+        "FreshRawKey0123456789012345678901234567890"
+      );
+      assert.equal(hasPendingInviteVaultKey("hh-fresh"), true);
+      assert.equal(
+        consumePendingInviteVaultKey("hh-fresh"),
+        "FreshRawKey0123456789012345678901234567890"
+      );
+      assert.equal(hasPendingInviteVaultKey("hh-fresh"), false);
+    } finally {
+      if (prevWindow === undefined) {
+        delete (globalThis as { window?: unknown }).window;
+      } else {
+        (globalThis as { window?: unknown }).window = prevWindow;
+      }
+    }
   });
 
   it("strips fragments from recommend-a-friend WhatsApp URLs too", () => {

@@ -28,6 +28,7 @@ import {
   hasPendingInviteVaultKey,
   stashPendingInviteVaultKey,
 } from "@/lib/crypto/e2ee-keystore";
+import { buildSanitizedJoinLocation } from "@/lib/invite-utils";
 import {
   clearOfflinePagesCache,
   reloadToAppPath,
@@ -75,24 +76,30 @@ export function JoinInviteClient({
   const [hasEmbeddedKey, setHasEmbeddedKey] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // If a legacy `#vk=<key>` fragment is present, stash it briefly in
-  // tab-scoped `sessionStorage` and strip the fragment from the URL and
-  // browser history IMMEDIATELY so it does not linger in the address bar.
+  // Immediately strip any hash fragment (even malformed/truncated `#vk=...`)
+  // and any `?vk=...` query parameter from the address bar and history on mount.
+  // If a valid legacy `#vk=<key>` was present, stash it briefly in tab-scoped
+  // `sessionStorage` with a 10-minute TTL before stripping.
   useEffect(() => {
-    if (!householdId) return;
-    const fragmentKey = extractVaultKeyFromWindowHash();
-    if (fragmentKey) {
+    const fragmentKey = householdId ? extractVaultKeyFromWindowHash() : null;
+    if (fragmentKey && householdId) {
       stashPendingInviteVaultKey(householdId, fragmentKey);
-      try {
-        window.history.replaceState(
-          null,
-          "",
-          window.location.pathname + window.location.search
-        );
-      } catch {
-        // Ignore history restrictions
-      }
     }
+
+    try {
+      const { cleanedUrl, changed } = buildSanitizedJoinLocation(
+        window.location.pathname,
+        window.location.search,
+        window.location.hash
+      );
+      if (changed) {
+        window.history.replaceState(null, "", cleanedUrl);
+      }
+    } catch {
+      // Ignore history restrictions
+    }
+
+    if (!householdId) return;
     const keyAvailable =
       Boolean(fragmentKey) || hasPendingInviteVaultKey(householdId);
     if (!keyAvailable) return;

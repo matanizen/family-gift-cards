@@ -8,21 +8,48 @@
 
 const SENSITIVE_PATH_PREFIXES = ["/join", "/login", "/auth"] as const;
 
-function normalizePathname(rawPathname: string): string {
-  const lower = rawPathname.trim().toLowerCase();
+/**
+ * Repeatedly decodes percent-encoded pathnames (e.g. `/%6aoin/...`, `/join%2f...`,
+ * `/%256aoin/...`) up to 5 passes. Returns `null` on malformed encodings so
+ * callers fail closed.
+ */
+function decodeAndNormalizePathname(rawPathname: string): string | null {
+  let current = rawPathname.trim();
+  for (let i = 0; i < 5; i += 1) {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(current);
+    } catch {
+      return null;
+    }
+    if (decoded === current) break;
+    current = decoded;
+  }
+
+  // Strip any decoded query/fragment smuggled inside a percent-encoded path
+  // (e.g. `/login%3fnext=...` -> `/login?next=...` -> `/login`)
+  const cutIdx = current.search(/[?#]/);
+  if (cutIdx >= 0) {
+    current = current.slice(0, cutIdx);
+  }
+
+  const lower = current.trim().toLowerCase().replace(/\/+/g, "/");
   if (!lower || lower === "/") return "/";
   return lower.replace(/\/+$/, "");
 }
 
 /**
  * Returns true if the given pathname belongs to a sensitive auth or invite route
- * that must never emit telemetry events (or load third-party measurement scripts).
+ * (including percent-encoded or malformed variants) that must never emit
+ * telemetry events or load third-party measurement scripts.
  */
 export function isSensitiveTelemetryPath(
   pathname: string | null | undefined
 ): boolean {
   if (!pathname) return false;
-  const normalized = normalizePathname(pathname);
+  const normalized = decodeAndNormalizePathname(pathname);
+  // Fail closed on malformed percent-encodings
+  if (normalized === null) return true;
   return SENSITIVE_PATH_PREFIXES.some(
     (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`)
   );
@@ -30,7 +57,8 @@ export function isSensitiveTelemetryPath(
 
 /**
  * Sanitizes a telemetry URL:
- * - Returns `null` for sensitive routes (`/join/*`, `/login`, `/auth/*`) or unparseable URLs.
+ * - Returns `null` for sensitive routes (`/join/*`, `/login`, `/auth/*`,
+ *   including percent-encoded variants) or unparseable/malformed URLs.
  * - Strips all query parameters (`?...`) and fragments (`#...`) from every other URL.
  */
 export function sanitizeTelemetryUrl(

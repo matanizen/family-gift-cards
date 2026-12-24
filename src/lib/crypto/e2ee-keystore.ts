@@ -183,8 +183,11 @@ function readValidPendingFragment(
     const raw = window.sessionStorage.getItem(PENDING_FRAGMENT_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as PendingFragmentRecord;
+    // Fail closed: legacy records without a finite `expiresAt` or past TTL are
+    // immediately purged so raw vault keys never linger indefinitely.
     if (
-      typeof parsed.expiresAt === "number" &&
+      typeof parsed.expiresAt !== "number" ||
+      !Number.isFinite(parsed.expiresAt) ||
       Date.now() > parsed.expiresAt
     ) {
       window.sessionStorage.removeItem(PENDING_FRAGMENT_KEY);
@@ -195,6 +198,11 @@ function readValidPendingFragment(
     }
     return null;
   } catch {
+    try {
+      window.sessionStorage.removeItem(PENDING_FRAGMENT_KEY);
+    } catch {
+      // Ignore storage errors
+    }
     return null;
   }
 }

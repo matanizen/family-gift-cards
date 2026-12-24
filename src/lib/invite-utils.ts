@@ -101,6 +101,34 @@ export function stripUrlFragment(rawUrl: string): string {
 }
 
 /**
+ * Computes a sanitized `/join/<token>` address-bar path by stripping any `vk`
+ * query parameter and any fragment (especially `#vk=...`, even if malformed or
+ * truncated) so sensitive key material never lingers in `window.location` or history.
+ */
+export function buildSanitizedJoinLocation(
+  pathname: string,
+  search: string,
+  hash: string
+): { cleanedUrl: string; changed: boolean } {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  let searchChanged = false;
+  for (const key of Array.from(params.keys())) {
+    if (key.toLowerCase() === "vk") {
+      params.delete(key);
+      searchChanged = true;
+    }
+  }
+  const nextSearch = params.toString();
+  const formattedSearch = nextSearch ? `?${nextSearch}` : "";
+  const hasHash = Boolean(hash && hash.length > 0);
+  const cleanedUrl = `${pathname}${formattedSearch}`;
+  return {
+    cleanedUrl,
+    changed: searchChanged || hasHash,
+  };
+}
+
+/**
  * Enforces single-use (`1`) invites for zero-knowledge E2EE households regardless
  * of requested maxUses, while clamping standard households to `1..10`.
  */
