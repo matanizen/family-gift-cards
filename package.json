@@ -7,8 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --import ./scripts/ts-alias-loader.mjs --test --test-reporter=dot \"src/lib/__tests__/*.test.ts\"",
     "test:unit": "node --import ./scripts/ts-alias-loader.mjs --test \"src/lib/__tests__/*.test.ts\"",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "verify": "npm run --silent typecheck && npm run --silent lint -- --quiet && npm run --silent test"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
