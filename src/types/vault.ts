@@ -152,7 +152,7 @@ export const VAULT_TYPE_REGISTRY: Record<VaultItemType, VaultTypeConfig> = {
     labelSingular: "שובר מתנה",
     labelPlural: "שוברי מתנה",
     shortDescription: "גיפט קארד, BUYME, תווי קנייה",
-    accentClass: "bg-brand-soft text-brand",
+    accentClass: "bg-brand-soft text-brand-text",
   },
   store_credit: {
     type: "store_credit",

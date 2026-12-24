@@ -67,13 +67,13 @@ export function VaultFilterBar({
               <span className="text-[11px] font-medium text-ink-muted">
                 יתרה פעילה
               </span>
-              <span className="text-[15px] font-bold text-brand tabular-nums">
+              <span className="text-[15px] font-bold text-brand-text tabular-nums">
                 {formatMoney(summary.totalBalanceIls, "ILS")}
               </span>
               {summary.secondaryCurrencies.map((curr) => (
                 <span
                   key={curr}
-                  className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand tabular-nums"
+                  className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-text tabular-nums"
                 >
                   + {formatMoney(summary.totalsByCurrency[curr], curr)}
                 </span>
@@ -87,7 +87,7 @@ export function VaultFilterBar({
               <button
                 type="button"
                 onClick={onOpenExpiry}
-                className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-[11px] font-semibold text-warning transition-colors hover:bg-warning hover:text-white"
+                className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-[11px] font-semibold text-warning transition-colors hover:bg-warning-solid hover:text-white"
               >
                 <AlertTriangle className="h-3 w-3 shrink-0" />
                 <span>
@@ -170,7 +170,7 @@ export function VaultFilterBar({
               id="clear-tag-filter"
               type="button"
               onClick={onClearTagFilter}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white"
             >
               <X className="h-3 w-3" />
               נקה
@@ -189,7 +189,7 @@ export function VaultFilterBar({
                 className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all active:scale-95 ${
                   active
                     ? "liquid-brand-btn text-white font-semibold"
-                    : "control-pill text-ink-secondary hover:border-brand/30 hover:text-brand"
+                    : "control-pill text-ink-secondary hover:border-brand/30 hover:text-brand-text"
                 }`}
               >
                 #{tag}
@@ -217,7 +217,7 @@ export function VaultFilterBar({
             </span>
           )}
           {activeTagFilter && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">
+            <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-text">
               #{activeTagFilter}
               <button
                 type="button"
