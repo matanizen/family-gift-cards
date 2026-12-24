@@ -121,7 +121,7 @@ export function AttachmentViewerModal({
       role="dialog"
       aria-modal="true"
       aria-label={`צפייה בקובץ ${current.fileName}`}
-      className="fixed inset-0 z-[55] flex flex-col bg-black/92 text-white backdrop-blur-xs"
+      className="fixed inset-0 z-[55] flex flex-col bg-black/92 text-white"
       onClick={onClose}
     >
       {/* Top Toolbar */}

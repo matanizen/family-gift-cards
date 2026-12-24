@@ -30,7 +30,7 @@ export function ItemMetadataCard({
   onNotify,
 }: ItemMetadataCardProps) {
   return (
-    <div className="divide-y divide-hairline/70 overflow-hidden rounded-[22px] border border-hairline/80 bg-card/70 backdrop-blur-sm">
+    <div className="divide-y divide-hairline/70 overflow-hidden rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm">
       {/* Row 1: Expiry Date + Inline Apple Calendar Reminder */}
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">

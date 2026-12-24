@@ -28,7 +28,7 @@ export function PageShell({
       className={`pt-safe pb-safe min-h-dvh px-4 ${layoutClass} ${mainClassName}`.trim()}
     >
       <Tag
-        className={`liquid-glass w-full ${maxWidthClass} ${
+        className={`surface-card w-full ${maxWidthClass} ${
           centered ? "" : "mx-auto"
         } rounded-[32px] p-6 sm:p-8 ${cardClassName}`.trim()}
       >
@@ -49,7 +49,7 @@ export function PageShellSkeleton({
   return (
     <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
       <div
-        className={`liquid-glass ${heightClass} w-full ${maxWidthClass} animate-pulse rounded-[32px]`}
+        className={`surface-card ${heightClass} w-full ${maxWidthClass} animate-pulse rounded-[32px]`}
       />
     </main>
   );

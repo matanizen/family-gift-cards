@@ -291,7 +291,7 @@ export function FamilyMembersModal({
       canClose={!isBusy}
     >
           {/* 1-Tap WhatsApp / Link Family Invites */}
-          <section className="space-y-3 rounded-[22px] border border-brand/20 bg-brand-soft/35 p-4 backdrop-blur-sm">
+          <section className="space-y-3 rounded-[22px] border border-brand/20 bg-brand-soft/35 p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold text-ink">
                 <Link2 className="h-4 w-4 text-brand-text" />
@@ -508,7 +508,7 @@ export function FamilyMembersModal({
                 return (
                   <li
                     key={member.id}
-                    className="flex items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card/70 px-4 py-3 backdrop-blur-sm"
+                    className="flex items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm px-4 py-3"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -576,7 +576,7 @@ export function FamilyMembersModal({
           {/* Add Member Directly by Email */}
           <form
             onSubmit={handleAdd}
-            className="space-y-3 rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm"
+            className="space-y-3 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4"
           >
             <div className="flex items-center gap-2 text-xs font-bold text-ink">
               <UserPlus className="h-4 w-4 text-brand-text" />

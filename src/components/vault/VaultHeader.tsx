@@ -84,7 +84,7 @@ export function VaultHeader({
               type="button"
               onClick={onOpenExpiry}
               aria-label="תזכורות תפוגה"
-              className="liquid-orb relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand-text"
+              className="control-orb relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand-text"
             >
               <Bell className="h-4.5 w-4.5" />
               {expiryAlertCount > 0 && (
@@ -118,7 +118,7 @@ export function VaultHeader({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="חיפוש חנות, ביטוח, קוד, סניף..."
-            className="liquid-pill h-10 w-full rounded-full pr-10 pl-9 text-base text-ink placeholder:text-ink-muted transition-all focus:outline-none focus:ring-2 focus:ring-brand/40 sm:text-sm"
+            className="control-pill h-10 w-full rounded-full pr-10 pl-9 text-base text-ink placeholder:text-ink-muted transition-all focus:outline-none focus:ring-2 focus:ring-brand/40 sm:text-sm"
           />
           {searchQuery && (
             <button

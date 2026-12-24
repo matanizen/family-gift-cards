@@ -358,7 +358,7 @@ export function VaultSettingsModal({
     >
           {/* Household Switcher & Management (Live Mode) */}
           {isLiveMode && currentMember && (
-            <section className="space-y-3 rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
+            <section className="space-y-3 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
                   <Home className="h-4 w-4 text-brand-text" />
@@ -532,7 +532,7 @@ export function VaultSettingsModal({
           )}
 
           {/* Theme Switcher */}
-          <section className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
+          <section className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
             <h3 className="text-xs font-bold text-ink">ערכת נושא ותצוגה</h3>
             <p className="mt-0.5 text-[11px] text-ink-muted">
               בחר בין תצוגה אוטומטית לפי האייפון, מצב בהיר או מצב כהה.
@@ -589,7 +589,7 @@ export function VaultSettingsModal({
           </section>
 
           {/* One-Tap Backup Export */}
-          <section className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
+          <section className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
                 <Download className="h-4 w-4 text-brand-text" />
@@ -634,7 +634,7 @@ export function VaultSettingsModal({
             id="settings-open-shortcut-button"
             type="button"
             onClick={onOpenShortcutSetup}
-            className="flex w-full items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card/70 px-4 py-3.5 text-right backdrop-blur-sm transition-colors hover:border-brand/40 hover:bg-brand-soft/45"
+            className="flex w-full items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm px-4 py-3.5 text-right transition-colors hover:border-brand/40 hover:bg-brand-soft/45"
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <Smartphone className="h-4.5 w-4.5 shrink-0 text-brand-text" />
@@ -666,7 +666,7 @@ export function VaultSettingsModal({
           {isLiveMode && usage && (
             <section
               id="settings-usage-quotas"
-              className="space-y-3 rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm"
+              className="space-y-3 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4"
             >
               <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
                 <HardDrive className="h-4 w-4 text-brand-text" />
@@ -713,7 +713,7 @@ export function VaultSettingsModal({
           {/* Recommend a Friend (Shares standalone app URL — never sender's private vault!) */}
           <section
             id="settings-recommend-friend"
-            className="space-y-2.5 rounded-[22px] border border-brand/20 bg-brand-soft/30 p-4 backdrop-blur-sm"
+            className="space-y-2.5 rounded-[22px] border border-brand/20 bg-brand-soft/30 p-4"
           >
             <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
               <Sparkles className="h-4 w-4 text-brand-text" />

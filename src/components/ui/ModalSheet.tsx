@@ -98,7 +98,7 @@ export function ModalSheet({
           ? undefined
           : (ariaLabel ?? (typeof title === "string" ? title : undefined))
       }
-      className={`fixed inset-0 ${zIndexClass} flex items-end justify-center overflow-hidden bg-black/45 p-0 backdrop-blur-sm sm:items-center sm:p-4`}
+      className={`fixed inset-0 ${zIndexClass} flex items-end justify-center overflow-hidden bg-black/45 p-0 sm:items-center sm:p-4`}
       onClick={handleBackdropClick}
     >
       <div
