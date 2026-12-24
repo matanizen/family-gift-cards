@@ -161,7 +161,7 @@ export function McpBridgeCard({
             <div className="text-xs font-bold text-ink">
               גישת קריאה לסוכני AI (MCP Bridge)
             </div>
-            <div className="text-[11px] text-ink-muted">
+            <div className="text-caption text-ink-muted">
               טוקן קריאה בלבד לחיבור Chief of Staff — ללא חשיפת קודי שובר ו-PIN
             </div>
           </div>
@@ -175,7 +175,7 @@ export function McpBridgeCard({
 
       {expanded && (
         <div className="space-y-3 border-t border-hairline/70 px-4 py-3.5">
-          <div className="flex items-start gap-2 rounded-2xl bg-brand-soft/35 p-3 text-[11px] leading-relaxed text-ink-secondary">
+          <div className="flex items-start gap-2 rounded-2xl bg-brand-soft/35 p-3 text-caption leading-relaxed text-ink-secondary">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
             <div>
               טוקנים אלו מאפשרים <strong className="text-ink">קריאה בלבד</strong>{" "}
@@ -208,12 +208,12 @@ export function McpBridgeCard({
           {/* Base URL Reference */}
           <div className="flex items-center justify-between gap-2 rounded-2xl border border-hairline/80 bg-subtle/60 px-3 py-2">
             <div className="min-w-0">
-              <div className="text-[10px] font-semibold text-ink-muted">
+              <div className="text-caption font-medium text-ink-muted">
                 MCP Bridge Base URL
               </div>
               <div
                 dir="ltr"
-                className="truncate font-mono text-[11px] text-ink"
+                className="truncate font-mono text-caption text-ink"
               >
                 {bridgeBaseUrl}
               </div>
@@ -221,7 +221,7 @@ export function McpBridgeCard({
             <button
               type="button"
               onClick={() => handleCopy(bridgeBaseUrl, "url")}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline bg-card px-2.5 py-1 text-[11px] font-semibold text-ink-secondary hover:border-brand hover:text-brand-text"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline bg-card px-2.5 py-1 text-caption font-semibold text-ink-secondary hover:border-brand hover:text-brand-text"
             >
               {copiedKey === "url" ? (
                 <Check className="h-3 w-3 text-emerald-600" />
@@ -238,7 +238,7 @@ export function McpBridgeCard({
               id="mcp-bridge-new-secret-box"
               className="space-y-2 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3"
             >
-              <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              <div className="text-caption font-bold text-emerald-700 dark:text-emerald-300">
                 הטוקן נוצר! העתק ושמור אותו עכשיו (לא יוצג שוב):
               </div>
               <div
@@ -314,12 +314,12 @@ export function McpBridgeCard({
                         <KeyRound className="h-3.5 w-3.5 shrink-0 text-brand-text" />
                         <span className="truncate">{tok.label}</span>
                         {isExpired && (
-                          <span className="shrink-0 rounded-full bg-danger-soft px-2 py-0.5 text-[10px] font-bold text-danger">
+                          <span className="shrink-0 rounded-full bg-danger-soft px-2 py-0.5 text-caption font-bold text-danger">
                             פג תוקף
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[10px] text-ink-muted">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-caption text-ink-muted">
                         <span dir="ltr" className="font-mono">
                           {tok.tokenPrefix}
                         </span>
@@ -357,7 +357,7 @@ export function McpBridgeCard({
             </div>
           ) : (
             !migrationRequired && (
-              <p className="text-center text-[11px] text-ink-muted">
+              <p className="text-center text-caption text-ink-muted">
                 עדיין לא נוצרו טוקני קריאה ל-MCP עבור הכספת הזו.
               </p>
             )

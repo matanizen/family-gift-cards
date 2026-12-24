@@ -19,13 +19,13 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div className="min-w-0">
           <div className="flex items-center justify-between gap-2 sm:block">
-            <p className="text-[11px] font-medium tracking-wide text-white sm:text-xs">
+            <p className="text-caption font-medium tracking-wide text-white sm:text-xs">
               יתרת שוברים וזיכויים זמינה
             </p>
           </div>
 
           <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <div className="text-[2.15rem] font-bold leading-none tracking-tight tabular-nums sm:text-[2.65rem]">
+            <div className="text-hero font-bold leading-none tracking-tight tabular-nums sm:text-hero-lg">
               {formatMoney(summary.totalBalanceIls, "ILS")}
             </div>
             {summary.secondaryCurrencies.length > 0 && (
@@ -33,7 +33,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
                 {summary.secondaryCurrencies.map((curr) => (
                   <span
                     key={curr}
-                    className="rounded-full border border-white/25 bg-black/20 px-2.5 py-0.5 text-[11px] font-semibold"
+                    className="rounded-full border border-white/25 bg-black/20 px-2.5 py-0.5 text-caption font-semibold"
                   >
                     + {formatMoney(summary.totalsByCurrency[curr], curr)}
                   </span>
@@ -44,7 +44,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
         </div>
 
         {/* Counter capsule on the opaque hero surface */}
-        <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-white/22 bg-black/20 px-3 py-1.5 text-[11.5px] sm:px-3.5 sm:text-xs">
+        <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-white/22 bg-black/20 px-3 py-1.5 text-xs sm:px-3.5 sm:text-xs">
           <div className="flex items-center gap-1.5">
             <span className="font-bold tabular-nums">
               {summary.activeVouchersCount}
@@ -82,7 +82,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
                 : `${summary.expiredActive.length} פריטים שפג תוקפם — לחץ לבדיקה`}
             </span>
           </div>
-          <span className="shrink-0 text-[11px] font-semibold text-[#FFE08A]">
+          <span className="shrink-0 text-caption font-semibold text-[#FFE08A]">
             לתזכורות
           </span>
         </button>

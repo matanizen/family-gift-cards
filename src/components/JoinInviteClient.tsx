@@ -169,7 +169,7 @@ export function JoinInviteClient({
           ולנהל יחד שוברי מתנה, זיכויים ומסמכים חשובים.
         </p>
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-[11px] text-ink-muted">
+        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-caption text-ink-muted">
           {role === "admin" && (
             <GlassPill variant="subtle" size="xs">
               <Shield className="h-3 w-3 text-brand-text" />
@@ -267,7 +267,7 @@ export function JoinInviteClient({
         </form>
       )}
 
-      <div className="mt-6 flex items-center justify-center gap-1.5 text-[11px] text-ink-muted">
+      <div className="mt-6 flex items-center justify-center gap-1.5 text-caption text-ink-muted">
         <ShieldCheck className="h-3.5 w-3.5 text-brand-text" />
         <span>
           כספת פרטית ומבודדת — רק בני המשפחה המאושרים רואים את הפריטים

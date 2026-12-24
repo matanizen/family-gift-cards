@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Heebo } from "next/font/google";
+import { Geist_Mono, Heebo, Rubik } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
@@ -9,10 +9,25 @@ import "./globals.css";
  * layout shift (CLS). Including both "hebrew" and "latin" subsets ensures crisp
  * rendering for Hebrew UI labels alongside English brand names and voucher codes.
  */
+// Variable font (issue #67): omitting `weight` loads one variable file per
+// subset (wght 100–900) instead of 4 static weights × 2 subsets. Measured
+// woff2 on the wire: 8 files / ~168.6 KB before → 2 files / ~42.1 KB.
 const heebo = Heebo({
   variable: "--font-heebo",
   subsets: ["hebrew", "latin"],
-  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
+// Heebo has no `tnum` OpenType feature, so `tabular-nums` on amounts was a
+// silent no-op. Rubik variable has true tabular figures: every digit
+// advances exactly 600/1000 em under `tnum` (verified in the font file and
+// measured in-browser: all digits 13.0px at 20px/700). Preloaded latin
+// subset ~35.3 KB (+ ~9.4 KB hebrew subset fetched when ₪/Hebrew appears
+// inside a numeric string) — more than offset by the Heebo variable saving
+// above (net ≈ −82 KB, −49%, when all weights/subsets are in play).
+const rubik = Rubik({
+  variable: "--font-rubik",
+  subsets: ["latin"],
   display: "swap",
 });
 
@@ -88,7 +103,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="he"
       dir="rtl"
       suppressHydrationWarning
-      className={`${heebo.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${heebo.variable} ${rubik.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />

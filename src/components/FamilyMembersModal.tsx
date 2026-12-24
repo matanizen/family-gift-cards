@@ -299,7 +299,7 @@ export function FamilyMembersModal({
                 <span>הזמנה מהירה בוואטסאפ (ללא הקלדת מייל)</span>
               </div>
             </div>
-            <p className="text-[11px] leading-relaxed text-ink-secondary">
+            <p className="text-caption leading-relaxed text-ink-secondary">
               צור קישור הזמנה זמני ל-7 ימים ושלח לבן/בת הזוג בוואטסאפ. לחיצה
               אחת מחברת אותם ישירות לכספת שלכם.
             </p>
@@ -342,7 +342,7 @@ export function FamilyMembersModal({
               <div className="space-y-2.5 rounded-2xl border border-hairline bg-card/90 p-3">
                 <div
                   dir="ltr"
-                  className="truncate rounded-xl bg-subtle/80 px-3 py-2 font-mono text-[11px] text-ink-secondary select-all"
+                  className="truncate rounded-xl bg-subtle/80 px-3 py-2 font-mono text-caption text-ink-secondary select-all"
                 >
                   {latestInviteUrl}
                 </div>
@@ -388,7 +388,7 @@ export function FamilyMembersModal({
                 {currentMember.encryptionMode === "e2ee" &&
                   e2eeMetadata &&
                   (hasEmbeddedKey ? (
-                    <div className="flex items-center gap-1.5 rounded-xl bg-brand-soft/60 px-3 py-1.5 text-[11px] font-medium text-brand-text">
+                    <div className="flex items-center gap-1.5 rounded-xl bg-brand-soft/60 px-3 py-1.5 text-caption font-medium text-brand-text">
                       <KeyRound className="h-3.5 w-3.5 shrink-0" />
                       <span>
                         מפתח הפתיחה (#vk) צורף לקישור — לעולם לא נשלח לשרת!
@@ -399,7 +399,7 @@ export function FamilyMembersModal({
                       onSubmit={handleEmbedE2eeKey}
                       className="space-y-2 rounded-xl border border-hairline bg-subtle/50 p-2.5"
                     >
-                      <p className="text-[11px] text-ink-secondary">
+                      <p className="text-caption text-ink-secondary">
                         הזן את סיסמת הכספת כדי לצרף את מפתח הפתיחה לקישור
                         הוואטסאפ (בן/בת הזוג יצטרפו ללא הקלדת סיסמה):
                       </p>
@@ -431,7 +431,7 @@ export function FamilyMembersModal({
                         setShowEmbedKeyPrompt(true);
                         setInviteError(null);
                       }}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-brand/40 bg-brand-soft/25 py-1.5 text-[11px] font-semibold text-brand-text hover:bg-brand-soft/50"
+                      className="flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-brand/40 bg-brand-soft/25 py-1.5 text-caption font-semibold text-brand-text hover:bg-brand-soft/50"
                     >
                       <KeyRound className="h-3.5 w-3.5" />
                       <span>צרף מפתח פתיחה לקישור (הצטרפות ללא סיסמה)</span>
@@ -451,7 +451,7 @@ export function FamilyMembersModal({
 
             {!loadingInvites && invites.length > 0 && (
               <div className="space-y-1.5 pt-1">
-                <div className="text-[11px] font-semibold text-ink-secondary">
+                <div className="text-caption font-semibold text-ink-secondary">
                   קישורים פעילים ({invites.length})
                 </div>
                 <ul className="space-y-1.5">
@@ -460,7 +460,7 @@ export function FamilyMembersModal({
                     return (
                       <li
                         key={inv.id}
-                        className="flex items-center justify-between gap-2 rounded-2xl border border-hairline/80 bg-card/80 px-3 py-2 text-[11px]"
+                        className="flex items-center justify-between gap-2 rounded-2xl border border-hairline/80 bg-card/80 px-3 py-2 text-caption"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 font-semibold text-ink">
@@ -472,7 +472,7 @@ export function FamilyMembersModal({
                               נוצל {inv.useCount}/{inv.maxUses}
                             </span>
                           </div>
-                          <div className="text-[10px] text-ink-muted">
+                          <div className="text-caption text-ink-muted">
                             בתוקף עד {formatInviteExpiry(inv.expiresAt)}
                           </div>
                         </div>
@@ -480,7 +480,7 @@ export function FamilyMembersModal({
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleRevokeInvite(inv.id)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline bg-card px-2.5 py-1 text-[11px] font-semibold text-ink-secondary hover:border-danger hover:text-danger disabled:opacity-50"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline bg-card px-2.5 py-1 text-caption font-semibold text-ink-secondary hover:border-danger hover:text-danger disabled:opacity-50"
                         >
                           {isRevoking && (
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -517,13 +517,13 @@ export function FamilyMembersModal({
                           {member.displayName}
                         </span>
                         {member.role === "admin" && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-text">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-caption font-semibold text-brand-text">
                             <Shield className="h-3 w-3" />
                             מנהל
                           </span>
                         )}
                         {isSelf && (
-                          <span className="text-[11px] text-ink-muted">(אתה)</span>
+                          <span className="text-caption text-ink-muted">(אתה)</span>
                         )}
                       </div>
                       <div

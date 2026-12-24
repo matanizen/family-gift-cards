@@ -64,21 +64,21 @@ export function VaultFilterBar({
             className="surface-card mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[20px] px-3.5 py-2.5"
           >
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-[11px] font-medium text-ink-muted">
+              <span className="text-caption font-medium text-ink-muted">
                 יתרה פעילה
               </span>
-              <span className="text-[15px] font-bold text-brand-text tabular-nums">
+              <span className="text-subhead font-bold text-brand-text tabular-nums">
                 {formatMoney(summary.totalBalanceIls, "ILS")}
               </span>
               {summary.secondaryCurrencies.map((curr) => (
                 <span
                   key={curr}
-                  className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-text tabular-nums"
+                  className="rounded-full bg-brand-soft px-2 py-0.5 text-caption font-semibold text-brand-text tabular-nums"
                 >
                   + {formatMoney(summary.totalsByCurrency[curr], curr)}
                 </span>
               ))}
-              <span className="text-[11px] text-ink-muted tabular-nums">
+              <span className="text-caption text-ink-muted tabular-nums">
                 · {summary.activeVouchersCount} פעילים
               </span>
             </div>
@@ -87,7 +87,7 @@ export function VaultFilterBar({
               <button
                 type="button"
                 onClick={onOpenExpiry}
-                className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-[11px] font-semibold text-warning transition-colors hover:bg-warning-solid hover:text-white"
+                className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-caption font-semibold text-warning transition-colors hover:bg-warning-solid hover:text-white"
               >
                 <AlertTriangle className="h-3 w-3 shrink-0" />
                 <span>
@@ -172,7 +172,7 @@ export function VaultFilterBar({
               id="clear-tag-filter"
               type="button"
               onClick={onClearTagFilter}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-caption font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white"
             >
               <X className="h-3 w-3" />
               נקה
@@ -189,7 +189,7 @@ export function VaultFilterBar({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onToggleTagFilter(tag)}
-                className={`min-h-11 shrink-0 rounded-full px-3 py-1 text-[11px] font-medium transition-all focus-visible:outline-offset-[-3px] active:scale-95 ${
+                className={`min-h-11 shrink-0 rounded-full px-3 py-1 text-caption font-medium transition-all focus-visible:outline-offset-[-3px] active:scale-95 ${
                   active
                     ? "liquid-brand-btn text-white font-semibold underline decoration-2 underline-offset-4 focus-visible:outline-white"
                     : "control-pill text-ink-secondary hover:border-brand/30 hover:text-brand-text"
@@ -205,7 +205,7 @@ export function VaultFilterBar({
       {/* Section Heading & Smart Sort Pill */}
       <div className="mb-2.5 flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h2 className="text-[13px] font-semibold text-ink-secondary">
+          <h2 className="text-footnote font-semibold text-ink-secondary">
             {searchQuery
               ? `נמצאו ${visibleCount} תוצאות`
               : activeTab === "home"
@@ -215,12 +215,12 @@ export function VaultFilterBar({
                   : "מסמכים חשובים"}
           </h2>
           {!searchQuery && (
-            <span className="rounded-full bg-subtle/85 px-2 py-0.5 text-[11px] font-medium text-ink-muted tabular-nums">
+            <span className="rounded-full bg-subtle/85 px-2 py-0.5 text-caption font-medium text-ink-muted tabular-nums">
               {visibleCount}
             </span>
           )}
           {activeTagFilter && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-text">
+            <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-caption font-semibold text-brand-text">
               #{activeTagFilter}
               <button
                 type="button"
@@ -242,7 +242,7 @@ export function VaultFilterBar({
               aria-label="מיון פריטים"
               value={effectiveSortBy}
               onChange={(e) => onSortChange(e.target.value as VaultSortOption)}
-              className="control-pill h-11 appearance-none rounded-full pr-7.5 pl-3 text-base font-medium text-ink-secondary transition-colors sm:text-[11.5px]"
+              className="control-pill h-11 appearance-none rounded-full pr-7.5 pl-3 text-base font-medium text-ink-secondary transition-colors sm:text-xs"
             >
               {VAULT_SORT_OPTIONS.filter(
                 (opt) =>

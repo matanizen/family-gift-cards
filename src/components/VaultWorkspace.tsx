@@ -1849,7 +1849,7 @@ export function VaultWorkspace({
                   <span className="font-semibold">
                     מצב לא מקוון — מציג נתונים שמורים מהמכשיר
                   </span>
-                  <span className="block text-[11px] opacity-90">
+                  <span className="block text-caption opacity-90">
                     ברקודים, QR וקודים זמינים לקופה כרגיל
                     {formatSyncClockTime(lastSyncedAt)
                       ? ` · סונכרן בשעה ${formatSyncClockTime(lastSyncedAt)}`

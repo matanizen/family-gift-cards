@@ -47,7 +47,7 @@ export function VaultBottomDock({
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => onNavigateTab(id)}
-                  className={`relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-full px-2 py-2 text-[10px] transition-colors duration-200 active:scale-95 ${
+                  className={`relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-full px-2 py-2 text-caption transition-colors duration-200 active:scale-95 ${
                     active
                       ? "font-semibold text-brand-text"
                       : "font-medium text-ink-secondary hover:text-ink"

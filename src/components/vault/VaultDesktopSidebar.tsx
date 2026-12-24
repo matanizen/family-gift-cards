@@ -128,7 +128,7 @@ export function VaultDesktopSidebar({
           </div>
 
           <div className="my-3 h-px bg-hairline/80" />
-          <div className="px-4 pb-1 text-[11px] font-semibold tracking-wide text-ink-muted">
+          <div className="px-4 pb-1 text-caption font-medium tracking-wide text-ink-muted">
             כלים וניהול
           </div>
 
@@ -143,7 +143,7 @@ export function VaultDesktopSidebar({
               <span>תזכורות תפוגה</span>
             </span>
             {expiryAlertCount > 0 && (
-              <span className="rounded-full bg-gold-soft px-2 py-0.5 text-[11px] font-bold text-gold tabular-nums">
+              <span className="rounded-full bg-gold-soft px-2 py-0.5 text-caption font-bold text-gold tabular-nums">
                 {expiryAlertCount}
               </span>
             )}
@@ -206,18 +206,18 @@ export function VaultDesktopSidebar({
           </div>
           <div
             dir="ltr"
-            className="mt-1 truncate text-right font-mono text-[11px] text-ink-muted"
+            className="mt-1 truncate text-right font-mono text-caption text-ink-muted"
           >
             {currentMember.email}
           </div>
           <button
             type="button"
             onClick={onOpenSettings}
-            className="mt-2 flex w-full items-center justify-between gap-2 rounded-full bg-card/75 px-2.5 py-1 text-[11px] font-semibold text-ink-secondary transition-colors hover:text-brand-text"
+            className="mt-2 flex w-full items-center justify-between gap-2 rounded-full bg-card/75 px-2.5 py-1 text-caption font-semibold text-ink-secondary transition-colors hover:text-brand-text"
           >
             <span className="truncate">{currentMember.householdName}</span>
             {households.length > 1 && (
-              <span className="shrink-0 rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] text-brand-text tabular-nums">
+              <span className="shrink-0 rounded-full bg-brand-soft px-1.5 py-0.5 text-caption text-brand-text tabular-nums">
                 {households.length}
               </span>
             )}

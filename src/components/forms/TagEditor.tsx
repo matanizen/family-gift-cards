@@ -31,7 +31,7 @@ export function TagEditor({
           <Tag className="h-3.5 w-3.5 text-brand-text" />
           <span>תגיות (אופציונלי)</span>
         </label>
-        <span className="text-[11px] text-ink-muted tabular-nums">
+        <span className="text-caption text-ink-muted tabular-nums">
           {tags.length}/{MAX_TAGS_PER_ITEM}
         </span>
       </div>
@@ -92,7 +92,7 @@ export function TagEditor({
 
       {tags.length < MAX_TAGS_PER_ITEM && suggestedTags.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <span className="text-[11px] text-ink-muted">בחירה מהירה:</span>
+          <span className="text-caption text-ink-muted">בחירה מהירה:</span>
           {suggestedTags.map((suggestion) => (
             <button
               key={suggestion}

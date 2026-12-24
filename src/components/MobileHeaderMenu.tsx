@@ -129,12 +129,12 @@ export function MobileHeaderMenu({
                       {currentMember.householdName}
                     </span>
                     {households.length > 1 && (
-                      <span className="shrink-0 rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-bold text-brand-text tabular-nums">
+                      <span className="shrink-0 rounded-full bg-brand-soft px-1.5 py-0.5 text-caption font-bold text-brand-text tabular-nums">
                         {households.length}
                       </span>
                     )}
                   </div>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink-muted">
+                  <div className="mt-0.5 flex items-center gap-1.5 text-caption text-ink-muted">
                     <span className="truncate">{currentMember.displayName}</span>
                     <span aria-hidden="true">•</span>
                     <span className="inline-flex shrink-0 items-center gap-0.5 text-brand-text">
@@ -206,7 +206,7 @@ export function MobileHeaderMenu({
                     <span>חברי משפחה והזמנות</span>
                   </span>
                   {isOffline && (
-                    <span className="rounded-full bg-subtle px-2 py-0.5 text-[10px] text-ink-muted">
+                    <span className="rounded-full bg-subtle px-2 py-0.5 text-caption text-ink-muted">
                       מקוון
                     </span>
                   )}

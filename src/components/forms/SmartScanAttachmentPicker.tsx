@@ -152,7 +152,7 @@ export function SmartScanAttachmentPicker({
                     >
                       {att.fileName}
                     </div>
-                    <div className="text-[11px] text-ink-muted">
+                    <div className="text-caption text-ink-muted">
                       <span dir="ltr">
                         {Math.max(1, Math.round(att.fileSizeBytes / 1024))} KB
                       </span>
@@ -217,7 +217,7 @@ export function SmartScanAttachmentPicker({
                     >
                       {attachment.fileName}
                     </div>
-                    <div className="text-[11px] text-brand-text">
+                    <div className="text-caption text-brand-text">
                       <span dir="ltr">
                         {Math.max(
                           1,
@@ -271,7 +271,7 @@ export function SmartScanAttachmentPicker({
                   first.attachment.mimeType === "application/pdf"
                 );
               }}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-3 py-1.5 text-[11px] font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white disabled:opacity-50"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-3 py-1.5 text-caption font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white disabled:opacity-50"
             >
               <Sparkles className="h-3 w-3" />
               <span>סרוק עם AI (חד-פעמי)</span>

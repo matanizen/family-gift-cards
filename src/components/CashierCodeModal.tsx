@@ -238,7 +238,7 @@ export function CashierCodeModal({
                 id="cashier-grouped-code"
                 className="mt-2.5 flex flex-col items-center gap-0.5 rounded-xl bg-neutral-100 px-3 py-2 text-center"
               >
-                <span className="text-[10px] font-semibold text-neutral-500">
+                <span className="text-caption font-semibold text-neutral-500">
                   תצוגה מחולקת להקלדה מהירה בקופה
                 </span>
                 <span
@@ -323,7 +323,7 @@ export function CashierCodeModal({
           )}
 
           {/* Subtle Brightness & Laser Fallback Tip */}
-          <p className="flex items-center justify-center gap-1.5 text-center text-[11px] leading-relaxed text-neutral-500">
+          <p className="flex items-center justify-center gap-1.5 text-center text-caption leading-relaxed text-neutral-500">
             <Sun className="h-3.5 w-3.5 shrink-0 text-amber-500" />
             <span>
               העלה בהירות מסך לסריקה מהירה · סורק לייזר ישן לא קורא מסך? לחץ

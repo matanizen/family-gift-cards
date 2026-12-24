@@ -468,7 +468,7 @@ export function E2eeUpgradeWizardModal({
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
-              <p className="text-[11px] text-ink-muted">
+              <p className="text-caption text-ink-muted">
                 נא לא לסגור את החלון עד לסיום ההצפנה.
               </p>
             </div>

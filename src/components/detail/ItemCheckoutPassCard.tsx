@@ -47,12 +47,12 @@ export function ItemCheckoutPassCard({
           {cardCode && (
             <div className="flex items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0 flex-1 text-right">
-                <div className="text-[11px] font-medium text-ink-muted">
+                <div className="text-caption font-medium text-ink-muted">
                   קוד שובר / מספר כרטיס
                 </div>
                 <div
                   dir="ltr"
-                  className="mt-0.5 select-all break-all text-right font-mono text-[15px] font-semibold tracking-wider text-ink"
+                  className="mt-0.5 select-all break-all text-right font-mono text-subhead font-semibold tracking-wider text-ink"
                 >
                   {cardCode}
                 </div>
@@ -103,7 +103,7 @@ export function ItemCheckoutPassCard({
                       aria-pressed={effectiveCodeFormat === "barcode"}
                       disabled={!cardCodeSupportsBarcode}
                       onClick={() => onSelectCodeFormat("barcode")}
-                      className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors duration-200 disabled:opacity-40 ${
+                      className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-caption font-semibold transition-colors duration-200 disabled:opacity-40 ${
                         effectiveCodeFormat === "barcode"
                           ? "text-brand-text"
                           : "text-ink-muted hover:text-ink"
@@ -117,7 +117,7 @@ export function ItemCheckoutPassCard({
                       type="button"
                       aria-pressed={effectiveCodeFormat === "qr"}
                       onClick={() => onSelectCodeFormat("qr")}
-                      className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors duration-200 ${
+                      className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-caption font-semibold transition-colors duration-200 ${
                         effectiveCodeFormat === "qr"
                           ? "text-brand-text"
                           : "text-ink-muted hover:text-ink"
@@ -158,7 +158,7 @@ export function ItemCheckoutPassCard({
                 </div>
                 <span
                   dir="ltr"
-                  className="mt-1.5 block truncate text-center font-mono text-[11px] font-semibold tracking-wider text-neutral-700"
+                  className="mt-1.5 block truncate text-center font-mono text-caption font-semibold tracking-wider text-neutral-700"
                 >
                   {cardCode}
                 </span>
@@ -169,12 +169,12 @@ export function ItemCheckoutPassCard({
           {pinCode && (
             <div className="flex items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0 flex-1 text-right">
-                <div className="text-[11px] font-medium text-ink-muted">
+                <div className="text-caption font-medium text-ink-muted">
                   קוד סודי (PIN / CVV)
                 </div>
                 <div
                   dir="ltr"
-                  className="mt-0.5 select-all text-right font-mono text-[15px] font-semibold tracking-widest text-ink"
+                  className="mt-0.5 select-all text-right font-mono text-subhead font-semibold tracking-widest text-ink"
                 >
                   {pinCode}
                 </div>
@@ -210,12 +210,12 @@ export function ItemCheckoutPassCard({
       {docRefNumber && (
         <div className="flex items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm px-4 py-3">
           <div className="min-w-0 flex-1 text-right">
-            <div className="text-[11px] font-medium text-ink-muted">
+            <div className="text-caption font-medium text-ink-muted">
               מספר פוליסה / אסמכתא
             </div>
             <div
               dir="ltr"
-              className="mt-0.5 select-all break-all text-right font-mono text-[15px] font-semibold tracking-wider text-ink"
+              className="mt-0.5 select-all break-all text-right font-mono text-subhead font-semibold tracking-wider text-ink"
             >
               {docRefNumber}
             </div>

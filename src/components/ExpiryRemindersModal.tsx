@@ -197,7 +197,7 @@ export function ExpiryRemindersModal({
             <div className="truncate text-sm font-semibold text-ink">
               {item.title}
             </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink-muted">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-ink-muted">
               <span>{item.merchantOrIssuer}</span>
               {item.expiresAt && (
                 <span>· {formatHebrewDate(item.expiresAt)}</span>
@@ -213,7 +213,7 @@ export function ExpiryRemindersModal({
               )}
             </div>
             <span
-              className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badgeClasses}`}
+              className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-caption font-semibold ${badgeClasses}`}
             >
               <Clock className="h-3 w-3" />
               {badgeLabel}
@@ -270,7 +270,7 @@ export function ExpiryRemindersModal({
               <div className="text-xs font-bold text-brand-text">
                 סנכרון ליומן האייפון / Google Calendar
               </div>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-ink-secondary">
+              <p className="mt-0.5 text-caption leading-relaxed text-ink-secondary">
                 מוריד קובץ יומן (.ics) עם התראות מובנות 14 ימים ו-3 ימים לפני
                 כל תפוגה.
               </p>
@@ -345,7 +345,7 @@ export function ExpiryRemindersModal({
             <div className="text-xs font-bold text-ink">
               התראות מייל אוטומטיות למשפחה
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-ink-secondary">
+            <p className="mt-1 text-caption leading-relaxed text-ink-secondary">
               המערכת בודקת מדי בוקר ושולחת מייל מרוכז לכל חברי המשפחה 30, 7 ו-1
               ימים לפני תפוגת שובר או פוליסה (דורש הגדרת Resend ב-Vercel).
             </p>
@@ -370,7 +370,7 @@ export function ExpiryRemindersModal({
             {emailStatus && (
               <p
                 role="status"
-                className={`mt-2 text-[11px] font-medium ${
+                className={`mt-2 text-caption font-medium ${
                   emailStatus.kind === "success"
                     ? "text-success"
                     : "text-ink-secondary"

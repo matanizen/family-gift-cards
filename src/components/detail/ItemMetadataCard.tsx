@@ -34,7 +34,7 @@ export function ItemMetadataCard({
       {/* Row 1: Expiry Date + Inline Apple Calendar Reminder */}
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
+          <div className="flex items-center gap-1.5 text-caption font-medium text-ink-muted">
             <Clock className="h-3.5 w-3.5 shrink-0" />
             <span>תאריך תפוגה</span>
           </div>
@@ -43,12 +43,12 @@ export function ItemMetadataCard({
               <>
                 <span>{formatHebrewDate(item.expiresAt)}</span>
                 {!isUsed && isExpired && (
-                  <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-semibold text-danger">
+                  <span className="rounded-full bg-danger-soft px-2 py-0.5 text-caption font-semibold text-danger">
                     פג תוקף
                   </span>
                 )}
                 {!isUsed && !isExpired && daysLeft === 0 && (
-                  <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning">
+                  <span className="rounded-full bg-warning-soft px-2 py-0.5 text-caption font-semibold text-warning">
                     פג תוקף היום
                   </span>
                 )}
@@ -82,7 +82,7 @@ export function ItemMetadataCard({
               );
               onNotify("קובץ תזכורת ליומן הורד (תזכורות 14 ו-3 ימים לפני)");
             }}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-3 py-1.5 text-[11px] font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white active:scale-95"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-3 py-1.5 text-caption font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white active:scale-95"
           >
             <CalendarPlus className="h-3.5 w-3.5 shrink-0" />
             <span>תזכורת ליומן</span>
@@ -141,10 +141,10 @@ export function ItemMetadataCard({
       {/* Row 4: Notes */}
       {item.notes && (
         <div className="px-4 py-3 text-sm leading-relaxed text-ink-secondary">
-          <div className="mb-1 text-[11px] font-semibold text-ink-muted">
+          <div className="mb-1 text-caption font-medium text-ink-muted">
             הערות
           </div>
-          <p className="whitespace-pre-wrap break-words text-[13.5px]">
+          <p className="whitespace-pre-wrap break-words text-sm">
             {item.notes}
           </p>
         </div>
@@ -153,7 +153,7 @@ export function ItemMetadataCard({
       {/* Row 5: Tags */}
       {item.tags.length > 0 && (
         <div id="detail-sheet-tags" className="px-4 py-3">
-          <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-ink-muted">
+          <div className="mb-2 flex items-center gap-1.5 text-caption font-medium text-ink-muted">
             <Tag className="h-3 w-3" />
             <span>תגיות</span>
           </div>
