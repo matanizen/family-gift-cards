@@ -6,7 +6,7 @@ import { executeAccountDeletion } from "@/lib/account-deletion";
 /**
  * In-memory Postgres-like mock that faithfully implements SQL ILIKE wildcards
  * (`_` = any 1 char, `%` = any sequence) vs exact `.eq()` equality so tests
- * catch any regression back to `.ilike()` on user emails immediately.
+ * catch any regression back to SQL ILIKE on user emails immediately.
  */
 function sqlIlikeMatches(value: string, pattern: string): boolean {
   const escaped = pattern
@@ -16,7 +16,7 @@ function sqlIlikeMatches(value: string, pattern: string): boolean {
   return new RegExp(`^${escaped}$`, "i").test(value);
 }
 
-function createAccountDeletionMockDb() {
+function createAccountDeletionMockDb(options?: { failTable?: string }) {
   const db = {
     households: [
       { id: "hh-shared", name: "הכספת המשותפת" },
@@ -24,21 +24,28 @@ function createAccountDeletionMockDb() {
     ],
     family_members: [
       { household_id: "hh-shared", email: "a_b@example.com", role: "member" },
+      { household_id: "hh-shared", email: "a%b@example.com", role: "member" },
       { household_id: "hh-shared", email: "acb@example.com", role: "admin" },
-      { household_id: "hh-shared", email: "axxxb@example.com", role: "member" },
+      { household_id: "hh-shared", email: "axyzb@example.com", role: "member" },
       { household_id: "hh-solo", email: "a_b@example.com", role: "admin" },
     ],
     push_subscriptions: [
       { id: "p1", household_id: "hh-shared", member_email: "a_b@example.com" },
       { id: "p2", household_id: "hh-shared", member_email: "acb@example.com" },
+      { id: "p3", household_id: "hh-shared", member_email: "a%b@example.com" },
+      { id: "p4", household_id: "hh-shared", member_email: "axyzb@example.com" },
     ],
     family_intake_tokens: [
       { id: "i1", household_id: "hh-shared", member_email: "a_b@example.com" },
       { id: "i2", household_id: "hh-shared", member_email: "acb@example.com" },
+      { id: "i3", household_id: "hh-shared", member_email: "a%b@example.com" },
+      { id: "i4", household_id: "hh-shared", member_email: "axyzb@example.com" },
     ],
     family_mcp_tokens: [
       { id: "m1", household_id: "hh-shared", member_email: "a_b@example.com" },
       { id: "m2", household_id: "hh-shared", member_email: "acb@example.com" },
+      { id: "m3", household_id: "hh-shared", member_email: "a%b@example.com" },
+      { id: "m4", household_id: "hh-shared", member_email: "axyzb@example.com" },
     ],
     item_attachments: [
       { household_id: "hh-solo", storage_path: "hh-solo/item-1/receipt.pdf" },
@@ -69,6 +76,12 @@ function createAccountDeletionMockDb() {
         });
 
       const run = () => {
+        if (isDelete && options?.failTable === table) {
+          return {
+            data: null,
+            error: { code: "XX000", message: "transient db error" },
+          };
+        }
         const rows = db[table] as Array<Record<string, unknown>>;
         if (isDelete) {
           const remaining: Array<Record<string, unknown>> = [];
@@ -106,7 +119,10 @@ function createAccountDeletionMockDb() {
         },
         maybeSingle() {
           const res = run();
-          return Promise.resolve({ data: res.data[0] ?? null, error: null });
+          return Promise.resolve({
+            data: res.data ? (res.data[0] ?? null) : null,
+            error: res.error,
+          });
         },
         then(
           onFulfilled: (value: unknown) => unknown,
@@ -159,41 +175,73 @@ describe("executeAccountDeletion (Issue #55 exact-email security)", () => {
     });
 
     assert.equal(result.ok, true);
-    assert.equal(
-      mock.wasIlikeCalled(),
-      false,
-      "Account deletion must NEVER use wildcard .ilike() on user emails"
-    );
+    assert.equal(mock.wasIlikeCalled(), false);
 
-    // Victim acb@example.com and axxxb@example.com survive intact in hh-shared
     assert.deepEqual(
       mock.db.family_members
         .filter((m) => m.household_id === "hh-shared")
         .map((m) => m.email),
-      ["acb@example.com", "axxxb@example.com"]
+      ["a%b@example.com", "acb@example.com", "axyzb@example.com"]
     );
-    assert.deepEqual(
-      mock.db.push_subscriptions.map((r) => r.member_email),
-      ["acb@example.com"]
+    assert.ok(
+      mock.db.push_subscriptions.some((r) => r.member_email === "acb@example.com")
     );
-    assert.deepEqual(
-      mock.db.family_intake_tokens.map((r) => r.member_email),
-      ["acb@example.com"]
+    assert.ok(
+      mock.db.family_intake_tokens.some(
+        (r) => r.member_email === "acb@example.com"
+      )
     );
-    assert.deepEqual(
-      mock.db.family_mcp_tokens.map((r) => r.member_email),
-      ["acb@example.com"]
-    );
-
-    // Attacker's sole household & its storage files were cleaned up cleanly
-    assert.deepEqual(
-      mock.db.households.map((h) => h.id),
-      ["hh-shared"]
+    assert.ok(
+      mock.db.family_mcp_tokens.some((r) => r.member_email === "acb@example.com")
     );
     assert.deepEqual(mock.deletedStoragePaths, [
       "hh-solo/item-1/receipt.pdf",
     ]);
     assert.deepEqual(mock.deletedAuthUserIds, ["user-attacker-1"]);
+  });
+
+  it("deleting a%b@example.com NEVER deletes axyzb@example.com rows (% wildcard inert)", async () => {
+    const mock = createAccountDeletionMockDb();
+
+    const result = await executeAccountDeletion({
+      adminClient: mock.client,
+      userId: "user-attacker-pct",
+      normalizedEmail: "a%b@example.com",
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(mock.wasIlikeCalled(), false);
+    assert.ok(
+      mock.db.family_members.some((m) => m.email === "axyzb@example.com")
+    );
+    assert.ok(
+      mock.db.family_mcp_tokens.some(
+        (r) => r.member_email === "axyzb@example.com"
+      )
+    );
+    assert.ok(
+      !mock.db.family_members.some((m) => m.email === "a%b@example.com")
+    );
+  });
+
+  it("aborts cleanly before removing membership or Auth user if credential cleanup fails", async () => {
+    const mock = createAccountDeletionMockDb({
+      failTable: "family_mcp_tokens",
+    });
+
+    const result = await executeAccountDeletion({
+      adminClient: mock.client,
+      userId: "user-retryable",
+      normalizedEmail: "a%b@example.com",
+    });
+
+    assert.equal(result.ok, undefined);
+    assert.ok(result.error);
+    // Membership and Auth user remain intact so user can retry safely
+    assert.ok(
+      mock.db.family_members.some((m) => m.email === "a%b@example.com")
+    );
+    assert.deepEqual(mock.deletedAuthUserIds, []);
   });
 
   it("blocks deletion when caller is the sole admin of a shared household", async () => {

@@ -112,25 +112,36 @@ export async function executeAccountDeletion({
     }
   }
 
-  // 3. Remove memberships & personal credentials from shared households using exact `.eq()`
+  // 3. Remove personal credentials & memberships from shared households using exact `.eq()`
   if (sharedHouseholdsToLeave.length > 0) {
-    await adminClient
-      .from("push_subscriptions")
-      .delete()
-      .eq("member_email", exactEmail)
-      .in("household_id", sharedHouseholdsToLeave);
+    const credentialTables = [
+      { table: "push_subscriptions", optional: true },
+      { table: "family_intake_tokens", optional: true },
+      { table: "family_mcp_tokens", optional: true },
+    ] as const;
 
-    await adminClient
-      .from("family_intake_tokens")
-      .delete()
-      .eq("member_email", exactEmail)
-      .in("household_id", sharedHouseholdsToLeave);
+    for (const { table, optional } of credentialTables) {
+      const { error: credErr } = await adminClient
+        .from(table)
+        .delete()
+        .eq("member_email", exactEmail)
+        .in("household_id", sharedHouseholdsToLeave);
 
-    await adminClient
-      .from("family_mcp_tokens")
-      .delete()
-      .eq("member_email", exactEmail)
-      .in("household_id", sharedHouseholdsToLeave);
+      if (credErr) {
+        const isMissingOptionalTable =
+          optional &&
+          (credErr.code === "42P01" || credErr.code === "PGRST205");
+        if (!isMissingOptionalTable) {
+          console.error(
+            `[executeAccountDeletion] Failed deleting ${table}:`,
+            credErr
+          );
+          return {
+            error: "שגיאה בניקוי טוקנים והתראות אישיות. נסה שוב.",
+          };
+        }
+      }
+    }
 
     const { error: leaveErr } = await adminClient
       .from("family_members")
