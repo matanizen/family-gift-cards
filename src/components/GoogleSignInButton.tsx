@@ -59,7 +59,7 @@ export function GoogleSignInButton({
         className="control-pill flex h-12 w-full items-center justify-center gap-3 rounded-full px-5 text-sm font-semibold text-ink transition-all hover:border-brand/50 active:scale-[0.99] disabled:opacity-60"
       >
         {loading ? (
-          <Loader2 className="h-5 w-5 animate-spin text-brand" />
+          <Loader2 className="h-5 w-5 animate-spin text-brand-text" />
         ) : (
           <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
             <path

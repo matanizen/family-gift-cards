@@ -294,7 +294,7 @@ export function FamilyMembersModal({
           <section className="space-y-3 rounded-[22px] border border-brand/20 bg-brand-soft/35 p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold text-ink">
-                <Link2 className="h-4 w-4 text-brand" />
+                <Link2 className="h-4 w-4 text-brand-text" />
                 <span>הזמנה מהירה בוואטסאפ (ללא הקלדת מייל)</span>
               </div>
             </div>
@@ -354,7 +354,7 @@ export function FamilyMembersModal({
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#25D366] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-opacity hover:opacity-90"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-whatsapp-solid px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-opacity hover:opacity-90"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
                     <span>שתף בוואטסאפ</span>
@@ -363,7 +363,7 @@ export function FamilyMembersModal({
                     id="copy-invite-link-button"
                     type="button"
                     onClick={handleCopyInvite}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full border border-hairline bg-card px-3.5 py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand-text"
                   >
                     {copiedInvite ? (
                       <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -377,7 +377,7 @@ export function FamilyMembersModal({
                       type="button"
                       onClick={handleNativeShareInvite}
                       aria-label="שתף קישור"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-hairline bg-card text-ink-secondary hover:border-brand hover:text-brand"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-hairline bg-card text-ink-secondary hover:border-brand hover:text-brand-text"
                     >
                       <Share2 className="h-3.5 w-3.5" />
                     </button>
@@ -387,7 +387,7 @@ export function FamilyMembersModal({
                 {currentMember.encryptionMode === "e2ee" &&
                   e2eeMetadata &&
                   (hasEmbeddedKey ? (
-                    <div className="flex items-center gap-1.5 rounded-xl bg-brand-soft/60 px-3 py-1.5 text-[11px] font-medium text-brand">
+                    <div className="flex items-center gap-1.5 rounded-xl bg-brand-soft/60 px-3 py-1.5 text-[11px] font-medium text-brand-text">
                       <KeyRound className="h-3.5 w-3.5 shrink-0" />
                       <span>
                         מפתח הפתיחה (#vk) צורף לקישור — לעולם לא נשלח לשרת!
@@ -430,7 +430,7 @@ export function FamilyMembersModal({
                         setShowEmbedKeyPrompt(true);
                         setInviteError(null);
                       }}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-brand/40 bg-brand-soft/25 py-1.5 text-[11px] font-semibold text-brand hover:bg-brand-soft/50"
+                      className="flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-brand/40 bg-brand-soft/25 py-1.5 text-[11px] font-semibold text-brand-text hover:bg-brand-soft/50"
                     >
                       <KeyRound className="h-3.5 w-3.5" />
                       <span>צרף מפתח פתיחה לקישור (הצטרפות ללא סיסמה)</span>
@@ -516,7 +516,7 @@ export function FamilyMembersModal({
                           {member.displayName}
                         </span>
                         {member.role === "admin" && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-text">
                             <Shield className="h-3 w-3" />
                             מנהל
                           </span>
@@ -548,7 +548,7 @@ export function FamilyMembersModal({
                             type="button"
                             disabled={isRemoving}
                             onClick={() => handleRemove(member)}
-                            className="inline-flex items-center gap-1 rounded-full bg-danger px-3 py-1 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                            className="inline-flex items-center gap-1 rounded-full bg-danger-solid px-3 py-1 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
                           >
                             {isRemoving && (
                               <Loader2 className="h-3 w-3 animate-spin" />
@@ -579,7 +579,7 @@ export function FamilyMembersModal({
             className="space-y-3 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4"
           >
             <div className="flex items-center gap-2 text-xs font-bold text-ink">
-              <UserPlus className="h-4 w-4 text-brand" />
+              <UserPlus className="h-4 w-4 text-brand-text" />
               <span>או הוספה ישירה לפי כתובת Gmail</span>
             </div>
 
