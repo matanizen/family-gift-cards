@@ -2,7 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 export const DEFAULT_DAILY_AI_SCANS_LIMIT = 20;
+export const DEFAULT_USER_DAILY_AI_SCANS_LIMIT = 20;
+export const DEFAULT_GLOBAL_DAILY_AI_SCANS_LIMIT = 500;
 export const DEFAULT_STORAGE_QUOTA_BYTES = 250 * 1024 * 1024; // 250 MB
+export const SCAN_TMP_MAX_BYTES = 60 * 1024 * 1024; // 60 MB ceiling for `_scan-tmp`
+export const SCAN_TMP_MAX_OBJECTS = 5; // Max 5 staged `_scan-tmp` files per household
 
 export function getDailyAiScanLimit(): number {
   const raw = process.env.HOUSEHOLD_DAILY_AI_SCANS_LIMIT?.trim();
@@ -12,6 +16,26 @@ export function getDailyAiScanLimit(): number {
     return DEFAULT_DAILY_AI_SCANS_LIMIT;
   }
   return Math.min(parsed, 10_000);
+}
+
+export function getUserDailyAiScanLimit(): number {
+  const raw = process.env.USER_DAILY_AI_SCANS_LIMIT?.trim();
+  if (!raw) return DEFAULT_USER_DAILY_AI_SCANS_LIMIT;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    return DEFAULT_USER_DAILY_AI_SCANS_LIMIT;
+  }
+  return Math.min(parsed, 10_000);
+}
+
+export function getGlobalDailyAiScanLimit(): number {
+  const raw = process.env.GLOBAL_DAILY_AI_SCANS_LIMIT?.trim();
+  if (!raw) return DEFAULT_GLOBAL_DAILY_AI_SCANS_LIMIT;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    return DEFAULT_GLOBAL_DAILY_AI_SCANS_LIMIT;
+  }
+  return Math.min(parsed, 1_000_000);
 }
 
 export function getDefaultStorageQuotaBytes(): number {
@@ -41,8 +65,11 @@ export function formatBytesMb(bytes: number): string {
   return `${mb.toFixed(1)} MB`;
 }
 
+export type AiQuotaBlockScope = "ok" | "household" | "user" | "global";
+
 export interface AiQuotaCheckResult {
   allowed: boolean;
+  scope?: AiQuotaBlockScope;
   used: number;
   limit: number;
   remaining: number;
@@ -56,45 +83,265 @@ export interface StorageQuotaCheckResult {
   errorHebrew?: string;
 }
 
+export interface ConsumeAiQuotaOptions {
+  memberEmail?: string;
+  costUnits?: number;
+}
+
+export function formatAiQuotaErrorHebrew(
+  scope: AiQuotaBlockScope,
+  limit: number
+): string {
+  if (scope === "global") {
+    return "המערכת הגיעה זמנית למכסת הסריקות היומית הכוללת. ניתן להמשיך להזין פרטים ידנית, והמכסה תתאפס בחצות.";
+  }
+  if (scope === "user") {
+    return `החשבון שלך הגיע למכסת הסריקות היומית (${limit} סריקות AI ביום). ניתן להמשיך להזין פרטים ידנית, והמכסה תתאפס בחצות.`;
+  }
+  return `הכספת הגיעה למכסת הסריקות היומית (${limit} סריקות AI ביום). ניתן להמשיך להזין פרטים ידנית, והמכסה תתאפס בחצות.`;
+}
+
 /**
- * Atomically consumes 1 daily AI scan from the household's quota using
- * Migration 006's `consume_household_ai_scan` RPC.
+ * Pure multi-tier AI quota evaluator matching Migration 012's SQL invariant
+ * (`global -> user -> household`), ensuring vault delete/recreate cannot reset
+ * per-user or operator-wide daily budgets.
+ */
+export function evaluateAiQuotaLimits(params: {
+  householdUsed: number;
+  userUsed: number;
+  globalUsed: number;
+  householdLimit: number;
+  userLimit: number;
+  globalLimit: number;
+  costUnits?: number;
+}): {
+  allowed: boolean;
+  scope: AiQuotaBlockScope;
+  used: number;
+  limit: number;
+} {
+  const cost = Math.max(1, Math.min(Math.floor(params.costUnits ?? 1), 10));
+  if (params.globalUsed + cost > params.globalLimit) {
+    return {
+      allowed: false,
+      scope: "global",
+      used: params.globalUsed,
+      limit: params.globalLimit,
+    };
+  }
+  if (params.userUsed + cost > params.userLimit) {
+    return {
+      allowed: false,
+      scope: "user",
+      used: params.userUsed,
+      limit: params.userLimit,
+    };
+  }
+  if (params.householdUsed + cost > params.householdLimit) {
+    return {
+      allowed: false,
+      scope: "household",
+      used: params.householdUsed,
+      limit: params.householdLimit,
+    };
+  }
+  return {
+    allowed: true,
+    scope: "ok",
+    used: params.householdUsed + cost,
+    limit: params.householdLimit,
+  };
+}
+
+/**
+ * Pure storage reservation evaluator matching Migration 012's `reserve_household_storage`
+ * invariant (`used + reserved + incoming <= quota`, plus object count cap for `_scan-tmp`).
+ */
+export function evaluateStorageReservation(params: {
+  scope: "vault" | "scan_tmp";
+  usedBytes: number;
+  reservedBytes: number;
+  incomingBytes: number;
+  quotaBytes: number;
+  usedObjects?: number;
+  reservedObjects?: number;
+  incomingObjects?: number;
+  maxObjects?: number;
+}): {
+  allowed: boolean;
+  reason:
+    | "OK"
+    | "VAULT_QUOTA_EXCEEDED"
+    | "SCAN_TMP_BYTES_LIMIT"
+    | "SCAN_TMP_COUNT_LIMIT";
+} {
+  const incomingBytes = Math.max(1, Math.round(params.incomingBytes));
+  if (params.scope === "scan_tmp") {
+    const usedObj = params.usedObjects ?? 0;
+    const resObj = params.reservedObjects ?? 0;
+    const incObj = Math.max(1, Math.round(params.incomingObjects ?? 1));
+    const maxObj = params.maxObjects ?? SCAN_TMP_MAX_OBJECTS;
+    if (usedObj + resObj + incObj > maxObj) {
+      return { allowed: false, reason: "SCAN_TMP_COUNT_LIMIT" };
+    }
+    if (params.usedBytes + params.reservedBytes + incomingBytes > params.quotaBytes) {
+      return { allowed: false, reason: "SCAN_TMP_BYTES_LIMIT" };
+    }
+    return { allowed: true, reason: "OK" };
+  }
+
+  if (params.usedBytes + params.reservedBytes + incomingBytes > params.quotaBytes) {
+    return { allowed: false, reason: "VAULT_QUOTA_EXCEEDED" };
+  }
+  return { allowed: true, reason: "OK" };
+}
+
+/**
+ * Atomically consumes daily AI scan units across ALL THREE tiers:
+ * 1. Global operator daily budget (`GLOBAL_DAILY_AI_SCANS_LIMIT`, default 500/day)
+ * 2. Per-user daily limit (`USER_DAILY_AI_SCANS_LIMIT`, default 20/day — survives vault delete/recreate)
+ * 3. Per-household daily limit (`HOUSEHOLD_DAILY_AI_SCANS_LIMIT`, default 20/day)
  *
- * Gracefully degrades (fails open with warning) if Migration 006 hasn't been
- * executed yet so live deployments never suffer downtime during rollout.
+ * Uses Migration 012's `consume_ai_scan_quota_v2` RPC, with graceful zero-downtime
+ * fallback to Migration 006's `consume_household_ai_scan` ONLY if 012 has not been
+ * applied yet (`42883`).
  */
 export async function consumeHouseholdAiScanQuota(
   householdId: string,
-  client?: SupabaseClient | null
+  client?: SupabaseClient | null,
+  options?: ConsumeAiQuotaOptions
 ): Promise<AiQuotaCheckResult> {
-  const limit = getDailyAiScanLimit();
+  const householdLimit = getDailyAiScanLimit();
+  const userLimit = getUserDailyAiScanLimit();
+  const globalLimit = getGlobalDailyAiScanLimit();
+  const costUnits = Math.max(1, Math.min(Math.floor(options?.costUnits ?? 1), 10));
+  const memberEmail = options?.memberEmail?.trim().toLowerCase() ?? "";
   const usageDate = getIsraelUsageDateIso();
-  const db = client ?? createSupabaseServiceRoleClient();
+  // Prefer service_role client because `consume_ai_scan_quota_v2` is restricted
+  // strictly to `service_role` in Migration 012 (blocking PostgREST JWT abuse).
+  const serviceDb = createSupabaseServiceRoleClient();
+  const v2Db = serviceDb ?? client;
+  const fallbackDb = client ?? serviceDb;
 
-  if (!db) {
-    return { allowed: true, used: 0, limit, remaining: limit };
+  if (!v2Db) {
+    return {
+      allowed: true,
+      scope: "ok",
+      used: 0,
+      limit: householdLimit,
+      remaining: householdLimit,
+    };
   }
 
   try {
-    const { data, error } = await db.rpc("consume_household_ai_scan", {
+    const v2Res = await v2Db.rpc("consume_ai_scan_quota_v2", {
       p_household_id: householdId,
-      p_daily_limit: limit,
+      p_member_email: memberEmail,
+      p_household_limit: householdLimit,
+      p_user_limit: userLimit,
+      p_global_limit: globalLimit,
+      p_cost_units: costUnits,
+      p_usage_date: usageDate,
+    });
+
+    if (!v2Res.error) {
+      const row = (Array.isArray(v2Res.data) ? v2Res.data[0] : v2Res.data) as {
+        allowed?: boolean;
+        blocked_scope?: string;
+        used_count?: number;
+        limit_value?: number;
+      } | null;
+
+      const allowed = Boolean(row?.allowed);
+      const scopeRaw = row?.blocked_scope;
+      const scope: AiQuotaBlockScope =
+        scopeRaw === "global" ||
+        scopeRaw === "user" ||
+        scopeRaw === "household"
+          ? scopeRaw
+          : allowed
+            ? "ok"
+            : "household";
+      const used = Number(row?.used_count) || 0;
+      const effectiveLimit = Number(row?.limit_value) || householdLimit;
+      const remaining = Math.max(0, effectiveLimit - used);
+
+      if (!allowed) {
+        return {
+          allowed: false,
+          scope,
+          used,
+          limit: effectiveLimit,
+          remaining: 0,
+          errorHebrew: formatAiQuotaErrorHebrew(scope, effectiveLimit),
+        };
+      }
+
+      return {
+        allowed: true,
+        scope: "ok",
+        used,
+        limit: effectiveLimit,
+        remaining,
+      };
+    }
+
+    // Only fall back to Migration 006 if `consume_ai_scan_quota_v2` doesn't exist yet
+    const isMissingV2 =
+      v2Res.error.code === "42883" ||
+      v2Res.error.message?.toLowerCase().includes("could not find the function");
+
+    if (!isMissingV2) {
+      console.error("[quotas] consume_ai_scan_quota_v2 error:", v2Res.error.message);
+      return {
+        allowed: false,
+        scope: "household",
+        used: householdLimit,
+        limit: householdLimit,
+        remaining: 0,
+        errorHebrew: "בדיקת מכסת הסריקות היומית נכשלה זמנית. נסה שוב בעוד רגע.",
+      };
+    }
+
+    console.warn(
+      "[quotas] Migration 012 (consume_ai_scan_quota_v2) not applied yet; falling back to Migration 006 household-only quota."
+    );
+
+    if (!fallbackDb) {
+      return {
+        allowed: true,
+        scope: "ok",
+        used: 0,
+        limit: householdLimit,
+        remaining: householdLimit,
+      };
+    }
+
+    const { data, error } = await fallbackDb.rpc("consume_household_ai_scan", {
+      p_household_id: householdId,
+      p_daily_limit: householdLimit,
       p_usage_date: usageDate,
     });
 
     if (error) {
-      // Zero-downtime fallback ONLY if migration 006 hasn't been applied yet
       if (
         error.code === "42883" ||
         error.message?.toLowerCase().includes("could not find the function")
       ) {
-        return { allowed: true, used: 0, limit, remaining: limit };
+        return {
+          allowed: true,
+          scope: "ok",
+          used: 0,
+          limit: householdLimit,
+          remaining: householdLimit,
+        };
       }
       console.error("[quotas] consume_household_ai_scan error:", error.message);
       return {
         allowed: false,
-        used: limit,
-        limit,
+        scope: "household",
+        used: householdLimit,
+        limit: householdLimit,
         remaining: 0,
         errorHebrew: "בדיקת מכסת הסריקות היומית נכשלה זמנית. נסה שוב בעוד רגע.",
       };
@@ -104,26 +351,35 @@ export async function consumeHouseholdAiScanQuota(
     const allowed = Boolean((row as { allowed?: boolean } | null)?.allowed);
     const used = Number((row as { used_count?: number } | null)?.used_count) || 0;
     const effectiveLimit =
-      Number((row as { limit_value?: number } | null)?.limit_value) || limit;
+      Number((row as { limit_value?: number } | null)?.limit_value) ||
+      householdLimit;
     const remaining = Math.max(0, effectiveLimit - used);
 
     if (!allowed) {
       return {
         allowed: false,
+        scope: "household",
         used,
         limit: effectiveLimit,
         remaining: 0,
-        errorHebrew: `הכספת הגיעה למכסת הסריקות היומית (${effectiveLimit} סריקות AI ביום). ניתן להמשיך להזין פרטים ידנית, והמכסה תתאפס בחצות.`,
+        errorHebrew: formatAiQuotaErrorHebrew("household", effectiveLimit),
       };
     }
 
-    return { allowed: true, used, limit: effectiveLimit, remaining };
+    return {
+      allowed: true,
+      scope: "ok",
+      used,
+      limit: effectiveLimit,
+      remaining,
+    };
   } catch (err) {
     console.error("[quotas] Failed checking AI quota:", err);
     return {
       allowed: false,
-      used: limit,
-      limit,
+      scope: "household",
+      used: householdLimit,
+      limit: householdLimit,
       remaining: 0,
       errorHebrew: "בדיקת מכסת הסריקות היומית נכשלה זמנית. נסה שוב בעוד רגע.",
     };
@@ -190,7 +446,12 @@ export async function checkHouseholdStorageQuota(
     return { allowed: true, usedBytes, quotaBytes };
   } catch (err) {
     console.warn("[quotas] Storage quota check failed:", err);
-    return { allowed: true, usedBytes: 0, quotaBytes: defaultQuota };
+    return {
+      allowed: false,
+      usedBytes: 0,
+      quotaBytes: defaultQuota,
+      errorHebrew: "בדיקת מכסת האחסון נכשלה זמנית. נסה שוב בעוד רגע.",
+    };
   }
 }
 

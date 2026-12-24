@@ -30,6 +30,23 @@ export const ALLOWED_SCAN_MIME_TYPES = new Set([
 const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"] as const;
 
 /**
+ * Cap upstream model attempts per user request so fallback cannot multiply
+ * Gemini spend beyond 2 calls (and callers can also charge fallback attempts
+ * against daily AI quotas via `onBeforeFallbackAttempt`).
+ */
+export const MAX_GEMINI_MODEL_ATTEMPTS = 2;
+
+export function resolveGeminiModelsToTry(
+  configuredModel?: string | null
+): string[] {
+  const trimmed = configuredModel?.trim();
+  const candidates = trimmed
+    ? [trimmed, ...DEFAULT_MODELS.filter((m) => m !== trimmed)]
+    : [...DEFAULT_MODELS];
+  return candidates.slice(0, MAX_GEMINI_MODEL_ATTEMPTS);
+}
+
+/**
  * Keep the Gemini response schema flat and avoid combining `enum` + `nullable`,
  * which strict OpenAPI schema validators in newer Gemini models can reject with
  * HTTP 400 INVALID_ARGUMENT. Optional properties are simply omitted from `required`.
@@ -225,6 +242,11 @@ export interface ExtractVaultItemParams {
   mimeType?: string;
   text?: string | null;
   logPrefix?: string;
+  /**
+   * Optional hook invoked before attempting a fallback model (attempt index >= 1).
+   * Return `false` to stop retrying (e.g. when daily AI quota is exhausted).
+   */
+  onBeforeFallbackAttempt?: () => Promise<boolean>;
 }
 
 export type ExtractVaultItemResult =
@@ -253,12 +275,10 @@ export async function extractVaultItemWithGemini({
   mimeType = "image/jpeg",
   text = null,
   logPrefix = "[gemini-extract]",
+  onBeforeFallbackAttempt,
 }: ExtractVaultItemParams): Promise<ExtractVaultItemResult> {
   const ai = new GoogleGenAI({ apiKey });
-  const configuredModel = process.env.GEMINI_MODEL?.trim();
-  const modelsToTry = configuredModel
-    ? [configuredModel, ...DEFAULT_MODELS.filter((m) => m !== configuredModel)]
-    : [...DEFAULT_MODELS];
+  const modelsToTry = resolveGeminiModelsToTry(process.env.GEMINI_MODEL);
 
   let geminiUploadedFileName: string | null = null;
   const parts: Part[] = [{ text: EXTRACTION_PROMPT }];
@@ -315,7 +335,21 @@ export async function extractVaultItemWithGemini({
   }
 
   let lastError: unknown = null;
-  for (const model of modelsToTry) {
+  for (let idx = 0; idx < modelsToTry.length; idx += 1) {
+    const model = modelsToTry[idx];
+    if (idx > 0 && onBeforeFallbackAttempt) {
+      const canFallback = await onBeforeFallbackAttempt();
+      if (!canFallback) {
+        return {
+          ok: false,
+          status: 429,
+          code: "DAILY_QUOTA_EXCEEDED",
+          error:
+            "הגעת למכסת סריקות ה-AI היומית. ניתן להמשיך להזין פרטים ידנית, והמכסה תתאפס בחצות.",
+          geminiUploadedFileName,
+        };
+      }
+    }
     try {
       const response = await ai.models.generateContent({
         model,

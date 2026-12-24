@@ -6,6 +6,7 @@ import {
   parseBalanceTextLocally,
 } from "@/lib/balance-sync";
 import { balanceSyncAiSchema } from "@/lib/balance-sync-schema";
+import { MAX_GEMINI_MODEL_ATTEMPTS } from "@/lib/gemini-extract";
 import { consumeHouseholdAiScanQuota } from "@/lib/quotas";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -208,12 +209,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Enforce per-household daily AI quota before invoking Gemini
+  // Enforce global, per-user, and per-household daily AI quota before invoking Gemini
+  let quotaClient: Awaited<ReturnType<typeof createSupabaseServerClient>> | null =
+    null;
   if (auth.status === "authorized") {
-    const quotaClient = await createSupabaseServerClient();
+    quotaClient = await createSupabaseServerClient();
     const quota = await consumeHouseholdAiScanQuota(
       auth.member.householdId,
-      quotaClient
+      quotaClient,
+      { memberEmail: auth.member.email }
     );
     if (!quota.allowed) {
       if (text && !imageFile) {
@@ -260,13 +264,39 @@ Analyze the provided ${imageFile && text ? "screenshot and text" : imageFile ? "
 
   const ai = new GoogleGenAI({ apiKey });
   const configuredModel = process.env.GEMINI_MODEL?.trim();
-  const modelsToTry = configuredModel
-    ? [configuredModel, ...DEFAULT_MODELS.filter((m) => m !== configuredModel)]
-    : [...DEFAULT_MODELS];
+  const modelsToTry = (
+    configuredModel
+      ? [configuredModel, ...DEFAULT_MODELS.filter((m) => m !== configuredModel)]
+      : [...DEFAULT_MODELS]
+  ).slice(0, MAX_GEMINI_MODEL_ATTEMPTS);
 
   let lastError: unknown = null;
 
-  for (const model of modelsToTry) {
+  for (let idx = 0; idx < modelsToTry.length; idx += 1) {
+    const model = modelsToTry[idx];
+    if (idx > 0 && auth.status === "authorized" && quotaClient) {
+      const fallbackQuota = await consumeHouseholdAiScanQuota(
+        auth.member.householdId,
+        quotaClient,
+        { memberEmail: auth.member.email }
+      );
+      if (!fallbackQuota.allowed) {
+        if (text && !imageFile) {
+          const localFallback = parseBalanceTextLocally(
+            text,
+            currentBalance,
+            currency
+          );
+          if (localFallback) {
+            return NextResponse.json({ suggestion: localFallback });
+          }
+        }
+        return NextResponse.json(
+          { error: fallbackQuota.errorHebrew, code: "DAILY_QUOTA_EXCEEDED" },
+          { status: 429 }
+        );
+      }
+    }
     try {
       const response = await ai.models.generateContent({
         model,
