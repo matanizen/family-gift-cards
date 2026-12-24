@@ -101,7 +101,14 @@ test.describe("Production Readiness & Cashier Mode Upgrades", () => {
       "utf-8"
     );
     expect(householdSrc).toContain("export async function deleteMyAccountAction");
-    expect(householdSrc).toContain("auth.admin.deleteUser");
+    expect(householdSrc).toContain("executeAccountDeletion");
+
+    const accountDeletionSrc = fs.readFileSync(
+      path.join(root, "src/lib/account-deletion.ts"),
+      "utf-8"
+    );
+    expect(accountDeletionSrc).toContain("auth.admin.deleteUser");
+    expect(accountDeletionSrc).not.toContain(".ilike(");
 
     const settingsSrc = fs.readFileSync(
       path.join(root, "src/components/VaultSettingsModal.tsx"),
