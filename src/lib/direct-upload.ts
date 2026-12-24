@@ -226,10 +226,14 @@ export async function uploadFilesDirectToSupabase(
     );
   } finally {
     if (reservationId && householdId) {
-      await releaseStorageUploadAction({
-        expectedHouseholdId: householdId,
-        reservationId,
-      });
+      try {
+        await releaseStorageUploadAction({
+          expectedHouseholdId: householdId,
+          reservationId,
+        });
+      } catch {
+        // Best-effort release; reservation auto-expires after 15 minutes
+      }
     }
   }
 
@@ -345,10 +349,14 @@ export async function uploadTempScanFileToSupabase(
     return { storagePath };
   } finally {
     if (reservationId && householdId) {
-      await releaseStorageUploadAction({
-        expectedHouseholdId: householdId,
-        reservationId,
-      });
+      try {
+        await releaseStorageUploadAction({
+          expectedHouseholdId: householdId,
+          reservationId,
+        });
+      } catch {
+        // Best-effort release; reservation auto-expires after 15 minutes
+      }
     }
   }
 }

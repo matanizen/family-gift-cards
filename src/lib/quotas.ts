@@ -217,9 +217,13 @@ export async function consumeHouseholdAiScanQuota(
   const costUnits = Math.max(1, Math.min(Math.floor(options?.costUnits ?? 1), 10));
   const memberEmail = options?.memberEmail?.trim().toLowerCase() ?? "";
   const usageDate = getIsraelUsageDateIso();
-  const db = client ?? createSupabaseServiceRoleClient();
+  // Prefer service_role client because `consume_ai_scan_quota_v2` is restricted
+  // strictly to `service_role` in Migration 012 (blocking PostgREST JWT abuse).
+  const serviceDb = createSupabaseServiceRoleClient();
+  const v2Db = serviceDb ?? client;
+  const fallbackDb = client ?? serviceDb;
 
-  if (!db) {
+  if (!v2Db) {
     return {
       allowed: true,
       scope: "ok",
@@ -230,7 +234,7 @@ export async function consumeHouseholdAiScanQuota(
   }
 
   try {
-    const v2Res = await db.rpc("consume_ai_scan_quota_v2", {
+    const v2Res = await v2Db.rpc("consume_ai_scan_quota_v2", {
       p_household_id: householdId,
       p_member_email: memberEmail,
       p_household_limit: householdLimit,
@@ -299,7 +303,21 @@ export async function consumeHouseholdAiScanQuota(
       };
     }
 
-    const { data, error } = await db.rpc("consume_household_ai_scan", {
+    console.warn(
+      "[quotas] Migration 012 (consume_ai_scan_quota_v2) not applied yet; falling back to Migration 006 household-only quota."
+    );
+
+    if (!fallbackDb) {
+      return {
+        allowed: true,
+        scope: "ok",
+        used: 0,
+        limit: householdLimit,
+        remaining: householdLimit,
+      };
+    }
+
+    const { data, error } = await fallbackDb.rpc("consume_household_ai_scan", {
       p_household_id: householdId,
       p_daily_limit: householdLimit,
       p_usage_date: usageDate,

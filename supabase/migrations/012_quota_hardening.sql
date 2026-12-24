@@ -1,15 +1,19 @@
 -- ============================================================================
 -- Family Vault PWA — Migration 012: Quota & Abuse Hardening (Issue #58)
 -- ============================================================================
--- Closes quota bypass vectors across Storage and AI scanning:
--- 1. `_scan-tmp` hard cap (max 5 objects & 60 MB per household) enforced at
---    both Storage RLS (`can_upload_vault_object`) and atomic reservation time.
+-- Closes quota bypass vectors across Storage and AI scanning (including direct
+-- PostgREST / Storage API callers):
+-- 1. Hard Storage INSERT RLS gate (`can_upload_vault_object(name, incoming_bytes)`):
+--    `volatile` + `pg_advisory_xact_lock` per household so parallel direct API
+--    uploads serialize cleanly under READ COMMITTED and check `used + incoming <= quota`
+--    (vault) and `tmp_count + 1 <= 5 and tmp_bytes + incoming <= 60 MB` (`_scan-tmp`).
 -- 2. `storage_upload_reservations` + `reserve_household_storage` RPC with
---    `FOR UPDATE` household row locking so parallel uploads cannot overshoot
---    `used + incoming <= quota`.
+--    `FOR UPDATE` household row locking AND per-member active reservation caps
+--    (preventing a single member from hoarding reservations to DoS other members).
 -- 3. `user_ai_usage_daily` (keyed by email — survives vault delete/recreate!)
 --    + `global_ai_usage_daily` (operator-wide daily budget cap) + atomic
---    `consume_ai_scan_quota_v2` RPC checking global, user, and household tiers.
+--    `consume_ai_scan_quota_v2` RPC restricted strictly to `service_role`
+--    (revoked from `authenticated` so no user JWT can burn global/future budgets).
 -- 4. Transaction-scoped `pg_advisory_xact_lock` in `create_household_with_admin`
 --    so concurrent requests cannot bypass the 10-household-per-user cap.
 -- ============================================================================
@@ -34,7 +38,7 @@ create table if not exists public.global_ai_usage_daily (
 
 alter table public.global_ai_usage_daily enable row level security;
 
--- 2. Short-Lived Storage Upload Reservations (serializes parallel uploads)
+-- 2. Short-Lived Storage Upload Reservations (early friendly check + /api/intake serialization)
 create table if not exists public.storage_upload_reservations (
   id uuid primary key default gen_random_uuid(),
   household_id uuid not null references public.households (id) on delete cascade,
@@ -51,7 +55,7 @@ create index if not exists idx_storage_upload_reservations_lookup
 
 alter table public.storage_upload_reservations enable row level security;
 
--- 3. Atomic Multi-Tier AI Scan Quota RPC (Global + Per-User + Per-Household)
+-- 3. Atomic Multi-Tier AI Scan Quota RPC (service_role ONLY — blocks PostgREST budget DoS!)
 create or replace function public.consume_ai_scan_quota_v2(
   p_household_id uuid,
   p_member_email text,
@@ -81,16 +85,13 @@ declare
   v_user_used int := 0;
   v_hh_used int := 0;
 begin
+  -- Strictly server-only (`service_role`) so no client JWT can pass forged
+  -- limits, cost units, or future usage dates to DoS the global budget.
   if auth.role() <> 'service_role' then
-    if not public.is_household_member(p_household_id) then
-      raise exception 'Access denied for household %', p_household_id;
-    end if;
-    -- Never trust client-supplied email when invoked as an authenticated user
-    v_email := lower(trim(coalesce(auth.jwt() ->> 'email', '')));
-  else
-    v_email := lower(trim(coalesce(p_member_email, '')));
+    raise exception 'SERVICE_ROLE_REQUIRED';
   end if;
 
+  v_email := lower(trim(coalesce(p_member_email, '')));
   if v_email = '' then
     raise exception 'VALID_MEMBER_EMAIL_REQUIRED';
   end if;
@@ -158,9 +159,10 @@ end;
 $$;
 
 revoke all on function public.consume_ai_scan_quota_v2(uuid, text, int, int, int, int, date) from public;
-grant execute on function public.consume_ai_scan_quota_v2(uuid, text, int, int, int, int, date) to authenticated, service_role;
+revoke all on function public.consume_ai_scan_quota_v2(uuid, text, int, int, int, int, date) from authenticated;
+grant execute on function public.consume_ai_scan_quota_v2(uuid, text, int, int, int, int, date) to service_role;
 
--- 4. Atomic Storage Reservation & Release RPCs (`FOR UPDATE` on household row)
+-- 4. Atomic Storage Reservation & Release RPCs (`FOR UPDATE` + per-member active cap)
 create or replace function public.reserve_household_storage(
   p_household_id uuid,
   p_bytes bigint,
@@ -183,12 +185,14 @@ as $$
 declare
   v_email text;
   v_scope text := case when p_scope = 'scan_tmp' then 'scan_tmp' else 'vault' end;
-  v_bytes bigint := greatest(1, coalesce(p_bytes, 0));
+  v_bytes bigint := greatest(1, least(coalesce(p_bytes, 0), 367001600)); -- cap single reservation at 350 MB
   v_count int := greatest(1, least(coalesce(p_object_count, 1), 20));
   v_quota bigint;
   v_used bigint := 0;
   v_reserved_bytes bigint := 0;
   v_reserved_objects int := 0;
+  v_member_active_reservations int := 0;
+  v_member_max_reservations int := case when p_scope = 'scan_tmp' then 2 else 3 end;
   v_tmp_bytes bigint := 0;
   v_tmp_objects int := 0;
   v_scan_tmp_quota_bytes constant bigint := 62914560; -- 60 MB hard ceiling for _scan-tmp
@@ -219,6 +223,29 @@ begin
   delete from public.storage_upload_reservations
   where household_id = p_household_id
     and expires_at <= now();
+
+  -- Prevent a single authenticated member from hoarding reservations to DoS other members
+  if auth.role() <> 'service_role' then
+    select count(*)::int
+      into v_member_active_reservations
+    from public.storage_upload_reservations r
+    where r.household_id = p_household_id
+      and r.member_email = v_email
+      and r.bucket_scope = v_scope
+      and r.expires_at > now();
+
+    if v_member_active_reservations >= v_member_max_reservations then
+      return query select
+        false,
+        null::uuid,
+        0::bigint,
+        case when v_scope = 'scan_tmp' then v_scan_tmp_quota_bytes else v_quota end,
+        v_member_active_reservations,
+        v_member_max_reservations,
+        'MEMBER_RESERVATION_LIMIT'::text;
+      return;
+    end if;
+  end if;
 
   select
     coalesce(sum(r.bytes_reserved), 0)::bigint,
@@ -358,17 +385,23 @@ $$;
 revoke all on function public.release_household_storage_reservation(uuid) from public;
 grant execute on function public.release_household_storage_reservation(uuid) to authenticated, service_role;
 
--- 5. Hardened Storage INSERT Policy Helper — replaces unbounded `_scan-tmp` exemption!
-create or replace function public.can_upload_vault_object(object_name text)
+-- 5. Hard Storage INSERT RLS Gate (volatile + per-household advisory lock + incoming size check)
+--    Blocks direct Storage REST API uploads that skip cooperative reservations,
+--    including parallel waves and single oversized files near the ceiling.
+create or replace function public.can_upload_vault_object(
+  object_name text,
+  incoming_bytes bigint default 0
+)
 returns boolean
 language plpgsql
-stable
+volatile
 security definer
 set search_path = public, storage
 as $$
 declare
   first_segment text;
   v_hid uuid;
+  v_incoming bigint := greatest(0, coalesce(incoming_bytes, 0));
   v_used bigint;
   v_quota bigint;
   v_tmp_bytes bigint;
@@ -385,8 +418,11 @@ begin
     return false;
   end if;
 
-  -- Dedicated bounded cap for temporary scan staging (`_scan-tmp`):
-  -- Never unbounded! Blocks both object-count floods and byte floods directly in RLS.
+  -- Serialize concurrent Storage INSERTs per household so parallel waves see
+  -- freshly committed objects under READ COMMITTED before checking caps.
+  perform pg_advisory_xact_lock(hashtext('storage_upload:' || v_hid::text));
+
+  -- Dedicated bounded cap for temporary scan staging (`_scan-tmp`)
   if split_part(object_name, '/', 2) = '_scan-tmp' then
     select
       coalesce(sum(coalesce((o.metadata ->> 'size')::bigint, 0)), 0)::bigint,
@@ -396,17 +432,31 @@ begin
     where o.bucket_id = 'vault-files'
       and o.name like (v_hid::text || '/_scan-tmp/%');
 
-    return coalesce(v_tmp_count, 0) < v_scan_tmp_max_objects
-       and coalesce(v_tmp_bytes, 0) < v_scan_tmp_quota_bytes;
+    return (coalesce(v_tmp_count, 0) + 1) <= v_scan_tmp_max_objects
+       and (coalesce(v_tmp_bytes, 0) + v_incoming) <= v_scan_tmp_quota_bytes;
   end if;
 
   select u.used_bytes, u.quota_bytes
     into v_used, v_quota
   from public.get_household_storage_usage(v_hid) u;
 
-  return coalesce(v_used, 0) < coalesce(v_quota, 262144000);
+  return (coalesce(v_used, 0) + v_incoming) <= coalesce(v_quota, 262144000);
 end;
 $$;
+
+-- Update the Storage INSERT policy so it passes the object's incoming byte size
+drop policy if exists "Household members can upload own vault files" on storage.objects;
+create policy "Household members can upload own vault files"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (
+    bucket_id = 'vault-files'
+    and public.can_upload_vault_object(
+      name,
+      coalesce((metadata ->> 'size')::bigint, 0)
+    )
+  );
 
 -- 6. Atomic Per-User Household Creation Cap (advisory lock eliminates race bypass)
 create or replace function public.create_household_with_admin(

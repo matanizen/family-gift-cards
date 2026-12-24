@@ -76,6 +76,9 @@ export async function reserveStorageUploadAction(input: {
       error.code === "42883" ||
       error.message?.toLowerCase().includes("could not find the function")
     ) {
+      console.warn(
+        "[reserveStorageUploadAction] Migration 012 (reserve_household_storage) not applied yet; falling back to non-atomic quota check."
+      );
       if (parsed.data.scope === "scan_tmp") {
         if (
           parsed.data.fileCount > SCAN_TMP_MAX_OBJECTS ||
@@ -115,6 +118,11 @@ export async function reserveStorageUploadAction(input: {
   if (!row?.allowed) {
     const usedBytes = Number(row?.used_bytes) || 0;
     const quotaBytes = Number(row?.quota_bytes) || SCAN_TMP_MAX_BYTES;
+    if (row?.reason === "MEMBER_RESERVATION_LIMIT") {
+      return {
+        error: "יש כבר יותר מדי העלאות פעילות במקביל מחשבונך. המתן רגע לסיומן ונסה שוב.",
+      };
+    }
     if (row?.reason === "SCAN_TMP_COUNT_LIMIT") {
       return {
         error: `יותר מדי סריקות במקביל (עד ${row.max_objects ?? SCAN_TMP_MAX_OBJECTS} קבצים זמניים). המתן רגע ונסה שוב.`,
@@ -135,32 +143,34 @@ export async function reserveStorageUploadAction(input: {
 
 /**
  * Releases a short-lived Storage reservation after direct uploads finish or fail.
+ * Never throws so a transient auth/network hiccup can never mask a completed upload
+ * (reservations also auto-expire after 15 minutes as a backstop).
  */
 export async function releaseStorageUploadAction(input: {
   expectedHouseholdId?: string;
   reservationId?: string;
 }): Promise<void> {
   if (!input.reservationId) return;
-  const parsed = releaseSchema.safeParse(input);
-  if (!parsed.success) return;
-
-  const auth = await getAuthorizedFamilyMember();
-  if (auth.status !== "authorized") return;
-  if (
-    !isExpectedHouseholdMatch(
-      auth.member.householdId,
-      parsed.data.expectedHouseholdId
-    )
-  ) {
-    return;
-  }
-
   try {
+    const parsed = releaseSchema.safeParse(input);
+    if (!parsed.success) return;
+
+    const auth = await getAuthorizedFamilyMember();
+    if (auth.status !== "authorized") return;
+    if (
+      !isExpectedHouseholdMatch(
+        auth.member.householdId,
+        parsed.data.expectedHouseholdId
+      )
+    ) {
+      return;
+    }
+
     const supabase = await createSupabaseServerClient();
     await supabase.rpc("release_household_storage_reservation", {
       p_reservation_id: parsed.data.reservationId,
     });
   } catch {
-    // Reservations also self-expire after 15 minutes
+    // Best-effort release; reservations also self-expire after 15 minutes
   }
 }

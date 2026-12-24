@@ -272,16 +272,41 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Enforce per-household Storage quota if an attachment is included
+  // Enforce atomic per-household Storage reservation if an attachment is included
   let attachmentSkippedForQuota = false;
+  let storageReservationId: string | null = null;
   if (fileBuffer && fileBuffer.byteLength > 0) {
-    const storageQuota = await checkHouseholdStorageQuota(
-      householdId,
-      fileBuffer.byteLength,
-      supabase
-    );
-    if (!storageQuota.allowed) {
-      // Still allow Gemini extraction of the voucher text/codes, just skip storing the blob
+    const reserveRes = await supabase.rpc("reserve_household_storage", {
+      p_household_id: householdId,
+      p_bytes: fileBuffer.byteLength,
+      p_object_count: 1,
+      p_scope: "vault",
+    });
+    if (!reserveRes.error) {
+      const row = (
+        Array.isArray(reserveRes.data) ? reserveRes.data[0] : reserveRes.data
+      ) as { allowed?: boolean; reservation_id?: string | null } | null;
+      if (!row?.allowed) {
+        attachmentSkippedForQuota = true;
+      } else {
+        storageReservationId = row.reservation_id ?? null;
+      }
+    } else if (
+      reserveRes.error.code === "42883" ||
+      reserveRes.error.message?.toLowerCase().includes("could not find the function")
+    ) {
+      console.warn(
+        "[/api/intake] Migration 012 (reserve_household_storage) not applied yet; falling back to checkHouseholdStorageQuota."
+      );
+      const storageQuota = await checkHouseholdStorageQuota(
+        householdId,
+        fileBuffer.byteLength,
+        supabase
+      );
+      if (!storageQuota.allowed) {
+        attachmentSkippedForQuota = true;
+      }
+    } else {
       attachmentSkippedForQuota = true;
     }
   }
@@ -591,6 +616,15 @@ export async function POST(request: NextRequest) {
       { status: 201 }
     );
   } finally {
+    if (storageReservationId) {
+      try {
+        await supabase.rpc("release_household_storage_reservation", {
+          p_reservation_id: storageReservationId,
+        });
+      } catch {
+        // Best-effort release; reservation auto-expires after 15 minutes
+      }
+    }
     if (geminiFileName) {
       const fileToDelete = geminiFileName;
       after(async () => {

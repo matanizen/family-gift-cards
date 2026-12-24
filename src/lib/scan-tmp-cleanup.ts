@@ -55,15 +55,16 @@ export async function drainStaleScanTempObjects(
 
     totalRemoved += removedInBatch;
 
-    // Stop if fewer than a full batch came back (queue is now empty)
-    if (stalePaths.length < batchSize) {
-      drainedCompletely = true;
+    // Guard against reporting `drainedCompletely = true` (or infinite loops) if
+    // Storage failed to delete any objects in this batch (even on a partial batch).
+    if (removedInBatch === 0) {
+      drainedCompletely = false;
       break;
     }
 
-    // Guard against infinite loops if Storage refused to delete any objects in this batch
-    if (removedInBatch === 0) {
-      drainedCompletely = false;
+    // Stop if fewer than a full batch came back (queue is now empty)
+    if (stalePaths.length < batchSize) {
+      drainedCompletely = true;
       break;
     }
   }

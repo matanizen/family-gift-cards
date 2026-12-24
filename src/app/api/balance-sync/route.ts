@@ -6,6 +6,7 @@ import {
   parseBalanceTextLocally,
 } from "@/lib/balance-sync";
 import { balanceSyncAiSchema } from "@/lib/balance-sync-schema";
+import { MAX_GEMINI_MODEL_ATTEMPTS } from "@/lib/gemini-extract";
 import { consumeHouseholdAiScanQuota } from "@/lib/quotas";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -267,7 +268,7 @@ Analyze the provided ${imageFile && text ? "screenshot and text" : imageFile ? "
     configuredModel
       ? [configuredModel, ...DEFAULT_MODELS.filter((m) => m !== configuredModel)]
       : [...DEFAULT_MODELS]
-  ).slice(0, 2);
+  ).slice(0, MAX_GEMINI_MODEL_ATTEMPTS);
 
   let lastError: unknown = null;
 
@@ -280,7 +281,20 @@ Analyze the provided ${imageFile && text ? "screenshot and text" : imageFile ? "
         { memberEmail: auth.member.email }
       );
       if (!fallbackQuota.allowed) {
-        break;
+        if (text && !imageFile) {
+          const localFallback = parseBalanceTextLocally(
+            text,
+            currentBalance,
+            currency
+          );
+          if (localFallback) {
+            return NextResponse.json({ suggestion: localFallback });
+          }
+        }
+        return NextResponse.json(
+          { error: fallbackQuota.errorHebrew, code: "DAILY_QUOTA_EXCEEDED" },
+          { status: 429 }
+        );
       }
     }
     try {

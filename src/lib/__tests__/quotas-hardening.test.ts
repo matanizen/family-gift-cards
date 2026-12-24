@@ -253,7 +253,22 @@ describe("Quota Hardening — Multi-Batch Stale _scan-tmp Drain & Migration 012 
     assert.equal(result.drainedCompletely, false);
   });
 
-  it("Migration 012 defines _scan-tmp caps, atomic reservations, per-user/global AI quotas, and advisory-locked household creation", () => {
+  it("reports drainedCompletely = false when a final partial batch fails to delete", async () => {
+    const partialStubborn = ["hh-1/_scan-tmp/stuck-1.pdf", "hh-1/_scan-tmp/stuck-2.pdf"];
+    const result = await drainStaleScanTempObjects({
+      batchSize: 500,
+      deleteChunkSize: 100,
+      maxBatches: 10,
+      listStaleBatch: async () => partialStubborn,
+      removePaths: async () => ({ removedCount: 0, error: true }),
+    });
+
+    assert.equal(result.totalRemoved, 0);
+    assert.equal(result.batchesProcessed, 1);
+    assert.equal(result.drainedCompletely, false);
+  });
+
+  it("Migration 012 enforces volatile advisory-locked Storage RLS with incoming size, service_role-only AI quota, and per-member reservation caps", () => {
     const sql = fs.readFileSync(
       path.join(process.cwd(), "supabase/migrations/012_quota_hardening.sql"),
       "utf-8"
@@ -262,9 +277,18 @@ describe("Quota Hardening — Multi-Batch Stale _scan-tmp Drain & Migration 012 
     assert.ok(sql.includes("create table if not exists public.global_ai_usage_daily"));
     assert.ok(sql.includes("create table if not exists public.storage_upload_reservations"));
     assert.ok(sql.includes("function public.consume_ai_scan_quota_v2"));
+    assert.ok(sql.includes("raise exception 'SERVICE_ROLE_REQUIRED'"));
+    assert.ok(
+      sql.includes(
+        "revoke all on function public.consume_ai_scan_quota_v2(uuid, text, int, int, int, int, date) from authenticated"
+      )
+    );
     assert.ok(sql.includes("function public.reserve_household_storage"));
+    assert.ok(sql.includes("MEMBER_RESERVATION_LIMIT"));
     assert.ok(sql.includes("function public.release_household_storage_reservation"));
+    assert.ok(sql.includes("pg_advisory_xact_lock(hashtext('storage_upload:' || v_hid::text))"));
     assert.ok(sql.includes("pg_advisory_xact_lock(hashtext('create_household:' || v_email))"));
+    assert.ok(sql.includes("coalesce((metadata ->> 'size')::bigint, 0)"));
     assert.ok(sql.includes("v_scan_tmp_quota_bytes constant bigint := 62914560"));
     assert.ok(sql.includes("v_scan_tmp_max_objects constant int := 5"));
   });
