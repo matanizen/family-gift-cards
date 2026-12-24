@@ -6,6 +6,7 @@
   --surface-card: rgba(255, 255, 255, 0.74);
   --surface-card-solid: #ffffff;
   --surface-subtle: rgba(255, 255, 255, 0.52);
+  --surface-control: #e8eef6;
   --border-hairline: rgba(15, 35, 66, 0.08);
   --border-strong: rgba(15, 35, 66, 0.16);
 
@@ -80,6 +81,7 @@
     --surface-card: rgba(22, 32, 46, 0.72);
     --surface-card-solid: #15202e;
     --surface-subtle: rgba(255, 255, 255, 0.07);
+    --surface-control: #223146;
     --border-hairline: rgba(255, 255, 255, 0.1);
     --border-strong: rgba(255, 255, 255, 0.19);
 
@@ -137,6 +139,7 @@
   --surface-card: rgba(22, 32, 46, 0.72);
   --surface-card-solid: #15202e;
   --surface-subtle: rgba(255, 255, 255, 0.07);
+  --surface-control: #223146;
   --border-hairline: rgba(255, 255, 255, 0.1);
   --border-strong: rgba(255, 255, 255, 0.19);
 
@@ -193,6 +196,8 @@
 @theme inline {
   --color-canvas: var(--surface-canvas);
   --color-card: var(--surface-card);
+  --color-card-solid: var(--surface-card-solid);
+  --color-control: var(--surface-control);
   --color-subtle: var(--surface-subtle);
   --color-hairline: var(--border-hairline);
   --color-border-strong: var(--border-strong);
@@ -284,11 +289,15 @@ input[type="date"]::-webkit-date-and-time-value {
 }
 
 /* ============================================================================
- * Apple iOS 26 / macOS Tahoe Liquid Glass Material Primitives
+ * Material primitives — Liquid Glass is reserved for the floating
+ * navigation/control layer (header bar, bottom dock, sheet,
+ * desktop nav rail). Content — cards, hero, banners, forms, lists —
+ * sits on solid surfaces below. Never nest backdrop-filter inside
+ * backdrop-filter, and never put it behind content (issue #64).
  * ============================================================================ */
 
-/* Primary Liquid Glass panel (floating sidebar rail, elevated banners) */
-.liquid-glass {
+/* Glass navigation rail (desktop sidebar only — navigation layer) */
+.glass-nav-rail {
   background-color: var(--glass-bg);
   backdrop-filter: saturate(190%) blur(28px);
   -webkit-backdrop-filter: saturate(190%) blur(28px);
@@ -299,16 +308,25 @@ input[type="date"]::-webkit-date-and-time-value {
     0 14px 36px -14px var(--glass-shadow-lg);
 }
 
-/* Tactile Apple Wallet Pass / Liquid Glass Card */
-.vault-card {
-  background-color: var(--glass-bg);
-  backdrop-filter: saturate(185%) blur(24px);
-  -webkit-backdrop-filter: saturate(185%) blur(24px);
-  border: 1px solid var(--glass-border);
+/* Solid content surface (page shells, empty states, banners, filter bar).
+ * No translucency, no backdrop-filter: hierarchy comes from the hairline
+ * border and soft shadow against the canvas, in light and dark alike. */
+.surface-card {
+  background-color: var(--surface-card-solid);
+  border: 1px solid var(--border-hairline);
   box-shadow:
-    inset 0 1px 0 var(--glass-specular),
+    0 1px 2px var(--glass-shadow-sm),
+    0 14px 36px -18px var(--glass-shadow-lg);
+}
+
+/* Vault item card — solid content surface, rendered in a loop over all
+ * items, so it must never carry backdrop-filter (scroll performance). */
+.vault-card {
+  background-color: var(--surface-card-solid);
+  border: 1px solid var(--border-hairline);
+  box-shadow:
     0 1px 3px var(--glass-shadow-sm),
-    0 10px 28px -14px var(--glass-shadow-lg);
+    0 10px 28px -16px var(--glass-shadow-lg);
   transition:
     transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -317,27 +335,23 @@ input[type="date"]::-webkit-date-and-time-value {
 }
 
 .vault-card:hover {
-  background-color: var(--glass-bg-elevated);
+  border-color: var(--border-strong);
   box-shadow:
-    inset 0 1px 0 var(--glass-specular),
     0 4px 10px var(--glass-shadow-sm),
-    0 16px 34px -14px var(--glass-shadow-hover);
+    0 16px 34px -16px var(--glass-shadow-hover);
   transform: translateY(-1px);
 }
 
-/* Floating Pill Glass Capsule (Search bar, filter pills) */
-.liquid-pill {
-  background-color: var(--glass-bg);
-  backdrop-filter: saturate(200%) blur(28px);
-  -webkit-backdrop-filter: saturate(200%) blur(28px);
-  border: 1px solid var(--glass-border);
-  box-shadow:
-    inset 0 1px 0 var(--glass-specular),
-    0 2px 8px -2px var(--glass-shadow-sm),
-    0 12px 30px -12px var(--glass-shadow-lg);
+/* Solid control pill (search field, filter pills, secondary buttons).
+ * Solid on purpose: these controls routinely sit inside glass chrome
+ * (header, filter bar, sheets), where a second backdrop-filter would nest. */
+.control-pill {
+  background-color: var(--surface-control);
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 1px 2px var(--glass-shadow-sm);
 }
 
-/* Elevated Frosted Dock Capsule (Floating iOS 26 mobile bottom tab bar) */
+/* Frosted glass dock capsule (floating mobile bottom tab bar — navigation layer) */
 .liquid-dock {
   background-color: var(--glass-bg-elevated);
   backdrop-filter: saturate(210%) blur(32px);
@@ -359,27 +373,23 @@ input[type="date"]::-webkit-date-and-time-value {
     0 4px 14px -4px var(--glass-shadow-lg);
 }
 
-/* Floating circular Liquid Glass icon orb */
-.liquid-orb {
-  background-color: var(--glass-bg-elevated);
-  backdrop-filter: saturate(190%) blur(22px);
-  -webkit-backdrop-filter: saturate(190%) blur(22px);
-  border: 1px solid var(--glass-border);
-  box-shadow:
-    inset 0 1px 0 var(--glass-specular),
-    0 2px 8px -2px var(--glass-shadow-sm),
-    0 8px 20px -10px var(--glass-shadow-lg);
+/* Solid circular icon control (header/sidebar orbs live inside glass
+ * chrome, so they must not add their own backdrop-filter). */
+.control-orb {
+  background-color: var(--surface-control);
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 1px 2px var(--glass-shadow-sm);
   transition:
     transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 160ms ease,
     box-shadow 160ms ease;
 }
 
-.liquid-orb:hover {
-  background-color: var(--glass-bg-active);
+.control-orb:hover {
+  background-color: var(--surface-card-solid);
 }
 
-.liquid-orb:active {
+.control-orb:active {
   transform: scale(0.93);
 }
 
@@ -415,8 +425,9 @@ input[type="date"]::-webkit-date-and-time-value {
   transform: scale(0.96);
 }
 
-/* Luminous Apple Wallet Ocean Blue Hero Card */
-.liquid-hero {
+/* Ocean Blue hero card — opaque gradient content surface, no glass and
+ * no backdrop-filter on it or on the capsules inside it. */
+.hero-surface {
   position: relative;
   background-image:
     /* Worst case = light radial composited over the lightest linear stop:
@@ -431,7 +442,8 @@ input[type="date"]::-webkit-date-and-time-value {
     0 22px 44px -18px rgba(0, 102, 230, 0.52);
 }
 
-/* Translucent frosted iOS 26 floating sheet / modal */
+/* Frosted glass sheet / modal chrome (control layer). The dimming
+ * overlay behind it carries no blur, so glass never nests. */
 .liquid-sheet {
   background-color: var(--glass-bg-sheet);
   backdrop-filter: saturate(200%) blur(34px);
@@ -442,7 +454,8 @@ input[type="date"]::-webkit-date-and-time-value {
     0 24px 60px -16px rgba(10, 24, 48, 0.32);
 }
 
-/* Frosted glass bar for sticky top header */
+/* Frosted glass bar for the sticky top header (navigation layer).
+ * Controls inside it (search, orbs) are solid — see .control-pill/.control-orb. */
 .glass-bar {
   background-color: var(--glass-surface);
   backdrop-filter: saturate(190%) blur(26px);
@@ -538,12 +551,12 @@ input[type="date"]::-webkit-date-and-time-value {
   will-change: transform, opacity;
 }
 
-/* Elevated Apple iOS 26 Liquid Glass Popover Menu */
-.liquid-popover {
-  background-color: var(--glass-bg-elevated);
-  backdrop-filter: saturate(210%) blur(32px);
-  -webkit-backdrop-filter: saturate(210%) blur(32px);
-  border: 1px solid var(--glass-border);
+/* Solid popover menu. Solid on purpose: the menu is anchored inside the
+ * glass header, so glass here would nest backdrop-filter inside
+ * backdrop-filter. Elevation comes from border + deep shadow instead. */
+.popover-surface {
+  background-color: var(--surface-card-solid);
+  border: 1px solid var(--border-hairline);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
     0 20px 44px -10px var(--glass-shadow-lg),
@@ -567,7 +580,31 @@ input[type="date"]::-webkit-date-and-time-value {
   will-change: transform, opacity;
 }
 
+/* Reduced transparency: remaining glass chrome falls back to solid. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-nav-rail,
+  .liquid-dock,
+  .liquid-sheet,
+  .glass-bar {
+    background-color: var(--surface-card-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .vault-card,
+  .control-orb,
+  .liquid-brand-btn {
+    transition: none;
+  }
+
+  .vault-card:hover,
+  .control-orb:active,
+  .liquid-brand-btn:active {
+    transform: none;
+  }
+
   .liquid-tab-indicator,
   .liquid-tab-indicator-cashier {
     transition-duration: 120ms;
