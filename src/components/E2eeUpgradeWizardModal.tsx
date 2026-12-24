@@ -262,7 +262,7 @@ export function E2eeUpgradeWizardModal({
           {step === 1 && (
             <div className="space-y-4">
               <div className="rounded-[22px] border border-brand/25 bg-brand-soft/40 p-4 text-xs leading-relaxed text-ink-secondary">
-                <div className="flex items-center gap-2 font-bold text-brand">
+                <div className="flex items-center gap-2 font-bold text-brand-text">
                   <Lock className="h-4 w-4 shrink-0" />
                   <span>מה משתנה במצב Zero-Knowledge?</span>
                 </div>
@@ -371,7 +371,7 @@ export function E2eeUpgradeWizardModal({
               {/* 24-Char Recovery Key Box */}
               <div className="space-y-2.5 rounded-[22px] border border-brand/25 bg-card/80 p-4">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
-                  <KeyRound className="h-4 w-4 text-brand" />
+                  <KeyRound className="h-4 w-4 text-brand-text" />
                   <span>מפתח השחזור שלך (שמור במקום בטוח!)</span>
                 </div>
                 <div
@@ -385,7 +385,7 @@ export function E2eeUpgradeWizardModal({
                   <button
                     type="button"
                     onClick={handleCopyRecoveryKey}
-                    className="flex items-center justify-center gap-1.5 rounded-full border border-hairline bg-card py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand"
+                    className="flex items-center justify-center gap-1.5 rounded-full border border-hairline bg-card py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand-text"
                   >
                     {copiedRecovery ? (
                       <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -397,9 +397,9 @@ export function E2eeUpgradeWizardModal({
                   <button
                     type="button"
                     onClick={handleDownloadRecoveryFile}
-                    className="flex items-center justify-center gap-1.5 rounded-full border border-hairline bg-card py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand"
+                    className="flex items-center justify-center gap-1.5 rounded-full border border-hairline bg-card py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand-text"
                   >
-                    <Download className="h-3.5 w-3.5 text-brand" />
+                    <Download className="h-3.5 w-3.5 text-brand-text" />
                     <span>הורד קובץ גיבוי</span>
                   </button>
                 </div>
@@ -450,7 +450,7 @@ export function E2eeUpgradeWizardModal({
 
           {step === 3 && (
             <div className="space-y-5 py-6 text-center">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-brand-soft text-brand">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-brand-soft text-brand-text">
                 <Loader2 className="h-8 w-8 animate-spin" />
               </div>
               <div>
