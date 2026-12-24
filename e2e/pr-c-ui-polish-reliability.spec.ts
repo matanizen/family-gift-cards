@@ -90,11 +90,21 @@ test.describe("PR C — Live UI/UX Polish & Reliability", () => {
       const statusEls = Array.from(document.querySelectorAll('[role="status"]'));
       const toastEl = statusEls.find((el) => el.textContent?.includes("הועתק"));
       return {
-        // Popup sits inside the z-[70] Base UI viewport; toast is z-[80]
+        // Popup sits inside the z-[70] Base UI viewport; the stacked
+        // ToastHost container is z-[90] (card itself is z-auto).
         modalZ: modal?.parentElement
           ? Number(window.getComputedStyle(modal.parentElement).zIndex)
           : 0,
-        toastZ: toastEl ? Number(window.getComputedStyle(toastEl).zIndex) : 0,
+        toastZ: (() => {
+          let el: Element | null = toastEl ?? null;
+          let z = 0;
+          while (el) {
+            const v = Number(window.getComputedStyle(el).zIndex);
+            if (!Number.isNaN(v)) z = Math.max(z, v);
+            el = el.parentElement;
+          }
+          return z;
+        })(),
       };
     });
     expect(toastZ).toBeGreaterThan(modalZ);

@@ -64,6 +64,7 @@ function ToastCard({
   return (
     <div
       role="status"
+      data-exiting={toast.leaving || undefined}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={endDrag}
