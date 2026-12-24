@@ -56,7 +56,7 @@ test.describe("UI Refactor PR 1 — Core Liquid Glass Design System & Secondary 
     }
   });
 
-  test("design-system primitives and useModalLayer are exported and uphold LIFO Escape + iOS anti-zoom invariants", () => {
+  test("design-system primitives and Base UI modal shells are exported and uphold focus/Escape + iOS anti-zoom invariants", () => {
     const uiIndex = fs.readFileSync(
       path.join(process.cwd(), "src/components/ui/index.ts"),
       "utf-8"
@@ -68,19 +68,23 @@ test.describe("UI Refactor PR 1 — Core Liquid Glass Design System & Secondary 
       "GlassInput",
       "GlassPill",
       "ModalSheet",
+      "SheetShell",
+      "DialogShell",
       "PageShell",
       "ToastHost",
     ]) {
       expect(uiIndex).toContain(sym);
     }
 
-    const modalLayerSrc = fs.readFileSync(
-      path.join(process.cwd(), "src/hooks/useModalLayer.ts"),
+    const modalShellSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/components/ui/ModalShell.tsx"),
       "utf-8"
     );
-    expect(modalLayerSrc).toContain("useBodyScrollLock");
-    expect(modalLayerSrc).toContain("layerStack");
-    expect(modalLayerSrc).toContain('e.key !== "Escape"');
+    expect(modalShellSrc).toContain("@base-ui/react/drawer");
+    expect(modalShellSrc).toContain("@base-ui/react/dialog");
+    expect(modalShellSrc).toContain("DirectionProvider");
+    expect(modalShellSrc).toContain("shouldAllowModalClose");
+    expect(modalShellSrc).toContain("VirtualKeyboardProvider");
 
     const inputSrc = fs.readFileSync(
       path.join(process.cwd(), "src/components/ui/GlassInput.tsx"),

@@ -22,7 +22,7 @@ import {
   hasCodeSeparators,
   stripCodeSeparators,
 } from "@/lib/checkout-codes";
-import { useModalLayer } from "@/hooks/useModalLayer";
+import { Dialog, DialogShell } from "@/components/ui/ModalShell";
 import { formatMoney, type BalanceVaultItem } from "@/types/vault";
 
 interface CashierCodeModalProps {
@@ -72,16 +72,14 @@ export function CashierCodeModal({
   const effectiveFormat: CheckoutCodeFormat =
     format === "barcode" && activeSupportsBarcode ? "barcode" : "qr";
 
-  const handleDismiss = useCallback(() => {
+  // Escape exits the landscape overlay first, then closes the modal.
+  const handleEscapeIntercept = useCallback(() => {
     if (isLandscape) {
       setIsLandscape(false);
-      return;
+      return true;
     }
-    onClose();
-  }, [isLandscape, onClose]);
-
-  // Unified LIFO modal layer: locks scroll and ensures Escape exits landscape first, then modal
-  useModalLayer({ open: true, onClose: handleDismiss });
+    return false;
+  }, [isLandscape]);
 
   // Keep screen awake while standing in the checkout line (best-effort)
   useEffect(() => {
@@ -119,18 +117,18 @@ export function CashierCodeModal({
   }, []);
 
   return (
-    <div
-      id="cashier-code-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="cashier-modal-title"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-3 sm:p-6"
-      onClick={onClose}
+    <DialogShell
+      ariaLabelledBy="cashier-modal-title"
+      onClose={onClose}
+      onEscapeIntercept={handleEscapeIntercept}
+      zIndexClass="z-[70]"
+      dialogId="cashier-code-modal"
+      backdropClassName="modal-backdrop--strong"
+      viewportClassName="items-center justify-center p-3 sm:p-6"
+      popupClassName="flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-[32px] bg-white text-[#111111] shadow-2xl"
     >
-      <div
-        className="animate-sheet-up flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-[32px] bg-white text-[#111111] shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+      {({ requestClose }) => (
+        <>
         {/* Top Bar: Merchant, Balance & Close */}
         <div className="flex items-start justify-between gap-3 border-b border-neutral-200 px-5 py-4">
           <div className="min-w-0">
@@ -145,18 +143,18 @@ export function CashierCodeModal({
                 )}
               </span>
             </div>
-            <h2
+            <Dialog.Title
               id="cashier-modal-title"
               className="mt-0.5 truncate text-base font-bold text-neutral-900"
             >
               {item.title}
-            </h2>
+            </Dialog.Title>
           </div>
 
           <button
             id="close-cashier-modal"
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="סגור תצוגת קופה"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-black"
           >
@@ -333,7 +331,6 @@ export function CashierCodeModal({
             </span>
           </p>
         </div>
-      </div>
 
       {/* Full-Screen Pure-White Rotated Landscape Barcode / Large-Print Overlay */}
       {isLandscape && (
@@ -384,6 +381,8 @@ export function CashierCodeModal({
           </div>
         </div>
       )}
-    </div>
+        </>
+      )}
+    </DialogShell>
   );
 }

@@ -31,5 +31,12 @@ export {
   type ModalSheetMaxWidth,
   type ModalSheetProps,
 } from "./ModalSheet";
+export {
+  DialogShell,
+  SheetShell,
+  type ModalShellApi,
+  type ModalShellProps,
+  type SheetShellProps,
+} from "./ModalShell";
 export { PageShell, PageShellSkeleton, type PageShellProps } from "./PageShell";
 export { ToastHost, type ToastHostProps } from "./ToastHost";

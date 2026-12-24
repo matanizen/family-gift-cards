@@ -38,7 +38,7 @@ test.describe("UI Architecture & Liquid Glass Design System — Final Regression
       const content = fs.readFileSync(file, "utf-8");
       expect(
         content,
-        `${path.relative(process.cwd(), file)} should delegate scroll lock to ModalSheet or useModalLayer`
+        `${path.relative(process.cwd(), file)} should delegate scroll lock to ModalSheet or the Base UI shells`
       ).not.toContain("useBodyScrollLock");
     }
 
@@ -71,7 +71,8 @@ test.describe("UI Architecture & Liquid Glass Design System — Final Regression
       "src/components/detail/ItemMetadataCard.tsx",
       "src/components/detail/ItemAttachmentsSection.tsx",
       // Shared stateful hooks
-      "src/hooks/useModalLayer.ts",
+      "src/hooks/useExitPresence.ts",
+      "src/components/ui/ModalShell.tsx",
       "src/hooks/useE2eeSession.ts",
       "src/hooks/useOfflineVault.ts",
       "src/hooks/useVaultRealtime.ts",
@@ -184,10 +185,10 @@ test.describe("UI Architecture & Liquid Glass Design System — Final Regression
     await page.locator('button[aria-label="הצג ברקוד לקופאי"]').first().click();
     const cashierModal = page.locator("#cashier-code-modal");
     await expect(cashierModal).toBeVisible();
-    const cashierBg = await cashierModal
-      .locator("> div")
-      .first()
-      .evaluate((el) => window.getComputedStyle(el).backgroundColor);
+    // The popup itself is the pure-white surface (Base UI Dialog shell)
+    const cashierBg = await cashierModal.evaluate(
+      (el) => window.getComputedStyle(el).backgroundColor
+    );
     expect(cashierBg).toBe("rgb(255, 255, 255)");
 
     await page.keyboard.press("Escape");

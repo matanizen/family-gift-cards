@@ -90,7 +90,10 @@ test.describe("PR C — Live UI/UX Polish & Reliability", () => {
       const statusEls = Array.from(document.querySelectorAll('[role="status"]'));
       const toastEl = statusEls.find((el) => el.textContent?.includes("הועתק"));
       return {
-        modalZ: modal ? Number(window.getComputedStyle(modal).zIndex) : 0,
+        // Popup sits inside the z-[70] Base UI viewport; toast is z-[80]
+        modalZ: modal?.parentElement
+          ? Number(window.getComputedStyle(modal.parentElement).zIndex)
+          : 0,
         toastZ: toastEl ? Number(window.getComputedStyle(toastEl).zIndex) : 0,
       };
     });
@@ -138,12 +141,13 @@ test.describe("PR C — Live UI/UX Polish & Reliability", () => {
       expect(combinedFormSrc).toContain(`onMarkDirty("${field}")`);
     }
 
-    // M7: AttachmentViewerModal gates scroll lock on isValid via useModalLayer and uses safeIndex
+    // M7: AttachmentViewerModal gates rendering on isValid, delegates focus/scroll to DialogShell, and uses safeIndex
     const viewerSrc = fs.readFileSync(
       path.join(process.cwd(), "src/components/AttachmentViewerModal.tsx"),
       "utf-8"
     );
-    expect(viewerSrc).toContain("useModalLayer({ open: isValid, onClose })");
+    expect(viewerSrc).toContain("<DialogShell");
+    expect(viewerSrc).toContain("if (!isValid || !current) return null;");
     expect(viewerSrc).toContain("safeIndex + 1");
     expect(viewerSrc).toContain("handleShareBlobFile");
 
