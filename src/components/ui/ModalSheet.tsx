@@ -149,7 +149,7 @@ export function ModalSheet({
                       disabled={!canClose}
                       onClick={requestClose}
                       aria-label={closeLabel}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary transition-colors hover:bg-hairline hover:text-ink disabled:opacity-50"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary transition-colors hover:bg-hairline hover:text-ink disabled:opacity-50"
                     >
                       <X className="h-4 w-4" />
                     </button>

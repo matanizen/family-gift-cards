@@ -331,13 +331,14 @@ export function E2eeUpgradeWizardModal({
                     value={passphrase}
                     onChange={(e) => setPassphrase(e.target.value)}
                     placeholder="למשל משפט קל לזכור למשפחה..."
-                    className={`${INPUT_CLASS} pl-10`}
+                    className={`${INPUT_CLASS} pl-11`}
                   />
                   <button
                     type="button"
+                    aria-pressed={showPassphrase}
                     onClick={() => setShowPassphrase((v) => !v)}
                     aria-label={showPassphrase ? "הסתר סיסמה" : "הצג סיסמה"}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+                    className="absolute left-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted hover:text-ink"
                   >
                     {showPassphrase ? (
                       <EyeOff className="h-4 w-4" />

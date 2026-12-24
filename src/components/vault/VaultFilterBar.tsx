@@ -110,10 +110,11 @@ export function VaultFilterBar({
                   key={pill.id}
                   id={`voucher-filter-${pill.id}`}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => onVoucherFilterChange(pill.id)}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
+                  className={`min-h-11 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:outline-offset-[-3px] active:scale-95 ${
                     active
-                      ? "liquid-brand-btn text-white"
+                      ? "liquid-brand-btn text-white underline decoration-2 underline-offset-4 focus-visible:outline-white"
                       : "control-pill text-ink-secondary hover:text-ink"
                   }`}
                 >
@@ -138,10 +139,11 @@ export function VaultFilterBar({
                 key={cat}
                 id={`doc-filter-${cat}`}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onDocCategoryFilterChange(cat)}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
+                className={`min-h-11 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:outline-offset-[-3px] active:scale-95 ${
                   active
-                    ? "liquid-brand-btn text-white"
+                    ? "liquid-brand-btn text-white underline decoration-2 underline-offset-4 focus-visible:outline-white"
                     : "control-pill text-ink-secondary hover:text-ink"
                 }`}
               >
@@ -185,10 +187,11 @@ export function VaultFilterBar({
                 key={tag}
                 id={`tag-filter-${tag}`}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onToggleTagFilter(tag)}
-                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all active:scale-95 ${
+                className={`min-h-11 shrink-0 rounded-full px-3 py-1 text-[11px] font-medium transition-all focus-visible:outline-offset-[-3px] active:scale-95 ${
                   active
-                    ? "liquid-brand-btn text-white font-semibold"
+                    ? "liquid-brand-btn text-white font-semibold underline decoration-2 underline-offset-4 focus-visible:outline-white"
                     : "control-pill text-ink-secondary hover:border-brand/30 hover:text-brand-text"
                 }`}
               >
@@ -223,9 +226,9 @@ export function VaultFilterBar({
                 type="button"
                 aria-label={`הסר סינון תגית ${activeTagFilter}`}
                 onClick={onClearTagFilter}
-                className="hover:text-ink"
+                className="-my-2 -ms-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:text-ink"
               >
-                <X className="h-3 w-3" />
+                <X className="h-3.5 w-3.5" />
               </button>
             </span>
           )}
@@ -239,7 +242,7 @@ export function VaultFilterBar({
               aria-label="מיון פריטים"
               value={effectiveSortBy}
               onChange={(e) => onSortChange(e.target.value as VaultSortOption)}
-              className="control-pill h-8 appearance-none rounded-full pr-7.5 pl-3 text-base font-medium text-ink-secondary transition-colors focus:outline-none focus:ring-2 focus:ring-brand/35 sm:text-[11.5px]"
+              className="control-pill h-11 appearance-none rounded-full pr-7.5 pl-3 text-base font-medium text-ink-secondary transition-colors sm:text-[11.5px]"
             >
               {VAULT_SORT_OPTIONS.filter(
                 (opt) =>

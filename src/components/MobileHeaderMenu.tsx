@@ -86,9 +86,9 @@ export function MobileHeaderMenu({
         aria-controls="mobile-header-dropdown"
         aria-label={open ? "סגור תפריט" : "תפריט אפשרויות"}
         onClick={() => setOpen((prev) => !prev)}
-        className={`control-orb flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all duration-200 ${
+        className={`control-orb flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-all duration-200 ${
           open
-            ? "ring-2 ring-brand/45 text-brand-text"
+            ? "ring-2 ring-brand text-brand-text"
             : "text-ink-secondary hover:text-brand-text"
         }`}
       >

@@ -84,7 +84,7 @@ export function VaultHeader({
               type="button"
               onClick={onOpenExpiry}
               aria-label="תזכורות תפוגה"
-              className="control-orb relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand-text"
+              className="control-orb relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand-text"
             >
               <Bell className="h-4.5 w-4.5" />
               {expiryAlertCount > 0 && (
@@ -118,16 +118,18 @@ export function VaultHeader({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="חיפוש חנות, ביטוח, קוד, סניף..."
-            className="control-pill h-10 w-full rounded-full pr-10 pl-9 text-base text-ink placeholder:text-ink-muted transition-all focus:outline-none focus:ring-2 focus:ring-brand/40 sm:text-sm"
+            className="control-pill h-11 w-full rounded-full pr-10 pl-11 text-base text-ink placeholder:text-ink-muted transition-all sm:text-sm"
           />
           {searchQuery && (
             <button
               type="button"
               aria-label="נקה חיפוש"
               onClick={() => onSearchChange("")}
-              className="absolute left-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-ink-muted/20 text-ink-secondary hover:bg-ink-muted/35 hover:text-ink"
+              className="absolute left-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-secondary hover:text-ink"
             >
-              <X className="h-3.5 w-3.5" />
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ink-muted/20">
+                <X className="h-3.5 w-3.5" />
+              </span>
             </button>
           )}
         </div>

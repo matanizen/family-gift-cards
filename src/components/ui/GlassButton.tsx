@@ -27,8 +27,9 @@ const VARIANT_CLASSES: Record<GlassButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<GlassButtonSize, string> = {
-  xs: "h-8 px-3 text-xs gap-1.5",
-  sm: "h-9 px-3.5 text-xs gap-1.5",
+  // xs/sm differ in padding/type only: height stays at the 44px floor (#68).
+  xs: "h-11 px-3 text-xs gap-1.5",
+  sm: "h-11 px-3.5 text-xs gap-1.5",
   md: "h-11 px-4 text-sm gap-2",
   lg: "h-12 px-5 text-sm gap-2",
 };
