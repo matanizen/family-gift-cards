@@ -164,9 +164,13 @@ test.describe("PR B — Multi-Device Sync, Offline Integrity & Lock-Screen Flows
     expect(pushCardSrc).toContain("navigator.maxTouchPoints > 1");
   });
 
-  test("H7: E2EE invite flow preserves #vk= for Open-in-Safari, checks stashed invite key, and redirects back on Google account switch", () => {
+  test("H7: E2EE invite flow strips any legacy #vk= immediately on mount, never embeds raw HVK in share links, and redirects back on Google account switch", () => {
     const joinSrc = fs.readFileSync(
       path.join(process.cwd(), "src/components/JoinInviteClient.tsx"),
+      "utf-8"
+    );
+    const membersModalSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/components/FamilyMembersModal.tsx"),
       "utf-8"
     );
     const signOutSrc = fs.readFileSync(
@@ -175,8 +179,12 @@ test.describe("PR B — Multi-Device Sync, Offline Integrity & Lock-Screen Flows
     );
 
     expect(joinSrc).toContain("hasPendingInviteVaultKey");
+    expect(joinSrc).toContain("window.history.replaceState");
     expect(joinSrc).toContain("redirectTo={`/join/${token}`}");
     expect(joinSrc).toContain("clearOfflinePagesCache");
+
+    expect(membersModalSrc).not.toContain("#vk=");
+    expect(membersModalSrc).toContain("resolveInviteMaxUses");
 
     expect(signOutSrc).toContain("redirectTo?: string");
     expect(signOutSrc).toContain('!safeRedirect.startsWith("/join/")');

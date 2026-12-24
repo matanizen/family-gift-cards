@@ -121,7 +121,17 @@ test.describe("Production Readiness & Cashier Mode Upgrades", () => {
       path.join(root, "src/app/layout.tsx"),
       "utf-8"
     );
-    expect(layoutSrc).toContain("<Analytics />");
-    expect(layoutSrc).toContain("<SpeedInsights />");
+    expect(layoutSrc).toContain("<VercelTelemetry />");
+    expect(layoutSrc).not.toContain("<Analytics />");
+    expect(layoutSrc).not.toContain("<SpeedInsights />");
+
+    const telemetrySrc = fs.readFileSync(
+      path.join(root, "src/components/VercelTelemetry.tsx"),
+      "utf-8"
+    );
+    expect(telemetrySrc).toContain("beforeSend={filterTelemetryEvent}");
+    expect(telemetrySrc).toContain("<Analytics");
+    expect(telemetrySrc).toContain("<SpeedInsights");
+    expect(telemetrySrc).toContain("isSensitiveTelemetryPath");
   });
 });
