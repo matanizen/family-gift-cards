@@ -32,4 +32,8 @@ export {
   type ModalSheetProps,
 } from "./ModalSheet";
 export { PageShell, PageShellSkeleton, type PageShellProps } from "./PageShell";
-export { ToastHost, type ToastHostProps } from "./ToastHost";
+export {
+  ToastHost,
+  type ToastEntry,
+  type ToastHostProps,
+} from "./ToastHost";
