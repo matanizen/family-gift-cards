@@ -88,8 +88,8 @@ export function MobileHeaderMenu({
         onClick={() => setOpen((prev) => !prev)}
         className={`liquid-orb flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all duration-200 ${
           open
-            ? "ring-2 ring-brand/45 text-brand"
-            : "text-ink-secondary hover:text-brand"
+            ? "ring-2 ring-brand/45 text-brand-text"
+            : "text-ink-secondary hover:text-brand-text"
         }`}
       >
         {open ? (
@@ -129,7 +129,7 @@ export function MobileHeaderMenu({
                       {currentMember.householdName}
                     </span>
                     {households.length > 1 && (
-                      <span className="shrink-0 rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-bold text-brand tabular-nums">
+                      <span className="shrink-0 rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-bold text-brand-text tabular-nums">
                         {households.length}
                       </span>
                     )}
@@ -137,7 +137,7 @@ export function MobileHeaderMenu({
                   <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink-muted">
                     <span className="truncate">{currentMember.displayName}</span>
                     <span aria-hidden="true">•</span>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 text-brand">
+                    <span className="inline-flex shrink-0 items-center gap-0.5 text-brand-text">
                       <Lock className="h-2.5 w-2.5" />
                       {currentMember.encryptionMode === "e2ee"
                         ? "Zero-Knowledge"
@@ -148,7 +148,7 @@ export function MobileHeaderMenu({
                 <ChevronLeft className="h-4 w-4 shrink-0 text-ink-muted" />
               </button>
             ) : (
-              <div className="flex items-center gap-2 rounded-[20px] bg-subtle/65 px-3.5 py-2.5 text-xs font-semibold text-brand">
+              <div className="flex items-center gap-2 rounded-[20px] bg-subtle/65 px-3.5 py-2.5 text-xs font-semibold text-brand-text">
                 <ShieldCheck className="h-4 w-4 shrink-0" />
                 <span>תצוגת דמו מקומית</span>
               </div>
@@ -166,7 +166,7 @@ export function MobileHeaderMenu({
                 >
                   <span className="flex items-center gap-3">
                     <RefreshCw
-                      className={`h-4 w-4 shrink-0 text-brand ${
+                      className={`h-4 w-4 shrink-0 text-brand-text ${
                         isRefreshing ? "animate-spin" : ""
                       }`}
                     />
@@ -183,7 +183,7 @@ export function MobileHeaderMenu({
                 className={MENU_ITEM_CLASS}
               >
                 <span className="flex items-center gap-3">
-                  <Smartphone className="h-4 w-4 shrink-0 text-brand" />
+                  <Smartphone className="h-4 w-4 shrink-0 text-brand-text" />
                   <span>שיתוף מהאייפון (Shortcuts)</span>
                 </span>
               </button>
@@ -202,7 +202,7 @@ export function MobileHeaderMenu({
                   className={MENU_ITEM_CLASS}
                 >
                   <span className="flex items-center gap-3">
-                    <Users className="h-4 w-4 shrink-0 text-brand" />
+                    <Users className="h-4 w-4 shrink-0 text-brand-text" />
                     <span>חברי משפחה והזמנות</span>
                   </span>
                   {isOffline && (
@@ -221,7 +221,7 @@ export function MobileHeaderMenu({
                 className={MENU_ITEM_CLASS}
               >
                 <span className="flex items-center gap-3">
-                  <Settings className="h-4 w-4 shrink-0 text-brand" />
+                  <Settings className="h-4 w-4 shrink-0 text-brand-text" />
                   <span>הגדרות, כספות וגיבוי</span>
                 </span>
               </button>

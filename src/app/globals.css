@@ -11,21 +11,37 @@
 
   --ink-primary: #0c1726;
   --ink-secondary: #475b74;
-  --ink-muted: #73859c;
+  /* WCAG AA text tokens (issue #61): ratios are worst-case over the actual
+     light surfaces — canvas #edf2f8, glass (white 68% over canvas), and each
+     *-soft tint composited over canvas. All ≥ 4.5:1 for normal text. */
+  --ink-muted: #55687f; /* 5.08:1 on canvas, 5.51:1 on glass, 5.72:1 on white */
 
-  --brand-primary: #007aff;
+  --brand-primary: #007aff; /* accent/fill identity only — not small text */
   --brand-primary-hover: #0062cc;
+  --brand-text: #005ec2; /* 4.84:1 on brand-soft/canvas, 5.52:1 on canvas */
   --brand-soft: rgba(0, 122, 255, 0.11);
 
-  --accent-gold: #c77b18;
+  --accent-gold: #8f5508; /* 4.90:1 on gold-soft/canvas, 5.38:1 on canvas */
   --accent-gold-soft: rgba(255, 159, 10, 0.14);
 
-  --status-success: #168049;
+  --status-success: #12713f; /* 4.91:1 on success-soft/canvas */
   --status-success-soft: rgba(48, 209, 88, 0.14);
-  --status-warning: #b86200;
+  --status-warning: #9c5200; /* 4.69:1 on warning-soft/canvas */
   --status-warning-soft: rgba(255, 159, 10, 0.15);
-  --status-danger: #d92d20;
+  --status-danger: #b42318; /* 5.00:1 on danger-soft/canvas */
   --status-danger-soft: rgba(255, 59, 48, 0.12);
+
+  /* Solid fills carrying white text — same in both modes (not overridden in
+     the dark blocks below). White ratios: brand 5.80, danger 6.57,
+     success 6.59, warning 5.80, gold 6.05, WhatsApp 6.37; each still
+     ≥ 4.5:1 at hover:opacity-90 over a white background. */
+  --brand-solid: #0062cc;
+  --brand-solid-hover: #0052ad; /* white 7.47:1 */
+  --danger-solid: #b42318;
+  --success-solid: #0f6b3a;
+  --warning-solid: #9c5200;
+  --gold-solid: #8f5508;
+  --whatsapp-solid: #0b6e35;
 
   /* Liquid Glass Optical Primitives */
   --glass-bg: rgba(255, 255, 255, 0.68);
@@ -73,6 +89,7 @@
 
     --brand-primary: #2997ff;
     --brand-primary-hover: #47a6ff;
+    --brand-text: #47a6ff; /* 4.87:1 on brand-soft/card; #2997ff was 4.15:1 there */
     --brand-soft: rgba(41, 151, 255, 0.18);
 
     --accent-gold: #ffb340;
@@ -129,6 +146,7 @@
 
   --brand-primary: #2997ff;
   --brand-primary-hover: #47a6ff;
+  --brand-text: #47a6ff; /* 4.87:1 on brand-soft/card; #2997ff was 4.15:1 there */
   --brand-soft: rgba(41, 151, 255, 0.18);
 
   --accent-gold: #ffb340;
@@ -185,17 +203,26 @@
 
   --color-brand: var(--brand-primary);
   --color-brand-hover: var(--brand-primary-hover);
+  --color-brand-text: var(--brand-text);
   --color-brand-soft: var(--brand-soft);
+  --color-brand-solid: var(--brand-solid);
+  --color-brand-solid-hover: var(--brand-solid-hover);
 
   --color-gold: var(--accent-gold);
   --color-gold-soft: var(--accent-gold-soft);
+  --color-gold-solid: var(--gold-solid);
 
   --color-success: var(--status-success);
   --color-success-soft: var(--status-success-soft);
+  --color-success-solid: var(--success-solid);
   --color-warning: var(--status-warning);
   --color-warning-soft: var(--status-warning-soft);
+  --color-warning-solid: var(--warning-solid);
   --color-danger: var(--status-danger);
   --color-danger-soft: var(--status-danger-soft);
+  --color-danger-solid: var(--danger-solid);
+
+  --color-whatsapp-solid: var(--whatsapp-solid);
 
   --font-sans: var(--font-heebo), "Heebo", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", SFMono-Regular, monospace;
@@ -325,7 +352,7 @@ input[type="date"]::-webkit-date-and-time-value {
 /* Luminous active bubble inside floating tab bar, segmented controls & desktop nav rail */
 .liquid-pill-active {
   background-color: var(--glass-bg-active);
-  color: var(--brand-primary);
+  color: var(--brand-text);
   border: 1px solid var(--glass-border);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
@@ -359,11 +386,13 @@ input[type="date"]::-webkit-date-and-time-value {
 /* Ocean Blue Apple Liquid Glass primary action pill / orb */
 .liquid-brand-btn {
   color: #ffffff;
+  /* Lightest stop keeps white text ≥ 4.5:1 even at hover brightness(1.05):
+     #006bd6 = 5.15:1, 4.77:1 brightened (was #359eff = 2.81:1). */
   background-image: linear-gradient(
     155deg,
-    #359eff 0%,
-    #007aff 52%,
-    #005bd1 100%
+    #006bd6 0%,
+    #005fc4 52%,
+    #004da6 100%
   );
   border: 1px solid rgba(255, 255, 255, 0.34);
   box-shadow:
@@ -390,9 +419,11 @@ input[type="date"]::-webkit-date-and-time-value {
 .liquid-hero {
   position: relative;
   background-image:
-    radial-gradient(85% 95% at 18% 8%, rgba(120, 210, 255, 0.42) 0%, transparent 58%),
+    /* Worst case = light radial composited over the lightest linear stop:
+       white text 5.01:1 (was 2.01:1 for white/80 over the old gradient). */
+    radial-gradient(85% 95% at 18% 8%, rgba(56, 150, 255, 0.28) 0%, transparent 58%),
     radial-gradient(70% 80% at 92% 95%, rgba(0, 44, 140, 0.5) 0%, transparent 62%),
-    linear-gradient(142deg, #2196ff 0%, #0077f5 48%, #004ec7 100%);
+    linear-gradient(142deg, #005ec2 0%, #0055b8 48%, #0047a8 100%);
   border: 1px solid rgba(255, 255, 255, 0.34);
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.52),

@@ -112,7 +112,7 @@ export function VaultDesktopSidebar({
                   onClick={() => onNavigateTab(id)}
                   className={`relative z-10 flex h-11 w-full items-center gap-3 rounded-full px-4 text-sm transition-colors duration-200 ${
                     active
-                      ? "font-semibold text-brand"
+                      ? "font-semibold text-brand-text"
                       : "font-medium text-ink-secondary hover:bg-subtle/60 hover:text-ink"
                   }`}
                 >
@@ -187,7 +187,7 @@ export function VaultDesktopSidebar({
       {isLiveMode && currentMember ? (
         <div className="rounded-[22px] border border-hairline bg-subtle/80 p-3.5 text-xs backdrop-blur-md">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2 font-semibold text-brand">
+            <div className="flex min-w-0 items-center gap-2 font-semibold text-brand-text">
               <ShieldCheck className="h-4 w-4 shrink-0" />
               <span className="truncate">שלום, {currentMember.displayName}</span>
             </div>
@@ -197,10 +197,10 @@ export function VaultDesktopSidebar({
               onClick={onManualRefresh}
               aria-label="סנכרן נתונים מהענן"
               title="סנכרן נתונים מהענן"
-              className="liquid-orb flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted hover:text-brand"
+              className="liquid-orb flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted hover:text-brand-text"
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-brand" : ""}`}
+                className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-brand-text" : ""}`}
               />
             </button>
           </div>
@@ -213,11 +213,11 @@ export function VaultDesktopSidebar({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="mt-2 flex w-full items-center justify-between gap-2 rounded-full bg-card/75 px-2.5 py-1 text-[11px] font-semibold text-ink-secondary transition-colors hover:text-brand"
+            className="mt-2 flex w-full items-center justify-between gap-2 rounded-full bg-card/75 px-2.5 py-1 text-[11px] font-semibold text-ink-secondary transition-colors hover:text-brand-text"
           >
             <span className="truncate">{currentMember.householdName}</span>
             {households.length > 1 && (
-              <span className="shrink-0 rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] text-brand tabular-nums">
+              <span className="shrink-0 rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] text-brand-text tabular-nums">
                 {households.length}
               </span>
             )}
@@ -232,7 +232,7 @@ export function VaultDesktopSidebar({
         </div>
       ) : (
         <div className="rounded-[22px] border border-hairline bg-subtle/80 p-3.5 text-xs backdrop-blur-md">
-          <div className="flex items-center gap-2 font-semibold text-brand">
+          <div className="flex items-center gap-2 font-semibold text-brand-text">
             <ShieldCheck className="h-4 w-4" />
             מצב תצוגת דמו מקומית
           </div>

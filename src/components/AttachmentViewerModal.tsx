@@ -199,7 +199,7 @@ export function AttachmentViewerModal({
             target={isBlobUrl ? undefined : "_blank"}
             rel={isBlobUrl ? undefined : "noopener noreferrer"}
             aria-label={isBlobUrl ? "הורד קובץ" : "פתח בחלון חדש"}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-hover"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-solid px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-solid-hover"
           >
             {isBlobUrl ? (
               <Download className="h-3.5 w-3.5" />
@@ -268,7 +268,7 @@ export function AttachmentViewerModal({
                   <button
                     type="button"
                     onClick={handleShareBlobFile}
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-sm font-semibold text-white"
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-brand-solid px-4 text-sm font-semibold text-white"
                   >
                     <Share2 className="h-4 w-4" />
                     פתח / שתף PDF באייפון
@@ -287,7 +287,7 @@ export function AttachmentViewerModal({
                   href={current.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-5 inline-flex h-11 items-center gap-2 rounded-2xl bg-brand px-5 text-sm font-semibold text-white"
+                  className="mt-5 inline-flex h-11 items-center gap-2 rounded-2xl bg-brand-solid px-5 text-sm font-semibold text-white"
                 >
                   <ExternalLink className="h-4 w-4" />
                   פתח PDF במסך מלא
@@ -308,7 +308,7 @@ export function AttachmentViewerModal({
               download={isBlobUrl ? current.fileName : undefined}
               target={isBlobUrl ? undefined : "_blank"}
               rel={isBlobUrl ? undefined : "noopener noreferrer"}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand-solid px-4 py-2 text-xs font-semibold text-white"
             >
               {isBlobUrl ? (
                 <Download className="h-3.5 w-3.5" />

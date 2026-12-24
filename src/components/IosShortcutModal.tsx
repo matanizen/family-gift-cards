@@ -157,7 +157,7 @@ export function IosShortcutModal({
             id="copy-intake-url-button"
             type="button"
             onClick={() => handleCopy("url", endpointUrl)}
-            className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+            className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-[11px] font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white"
           >
             {copiedKey === "url" ? (
               <>
@@ -183,7 +183,7 @@ export function IosShortcutModal({
       {/* Personal Intake Token Manager */}
       <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
         <div className="flex items-center gap-2 text-xs font-bold text-ink">
-          <KeyRound className="h-4 w-4 text-brand" />
+          <KeyRound className="h-4 w-4 text-brand-text" />
           <span>טוקן אישי מאובטח</span>
         </div>
 
@@ -219,7 +219,7 @@ export function IosShortcutModal({
                   <button
                     type="button"
                     onClick={() => handleCopy("token", revealedSecret)}
-                    className="inline-flex items-center gap-1 rounded-full bg-success px-3 py-1 text-[11px] font-semibold text-white"
+                    className="inline-flex items-center gap-1 rounded-full bg-success-solid px-3 py-1 text-[11px] font-semibold text-white"
                   >
                     {copiedKey === "token" ? (
                       <>
@@ -325,12 +325,12 @@ export function IosShortcutModal({
           {/* 4-Step Apple Shortcuts Guide */}
           <div className="space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-bold text-ink">
-              <Share2 className="h-4 w-4 text-brand" />
+              <Share2 className="h-4 w-4 text-brand-text" />
               <span>הגדרה מהירה ב-Apple Shortcuts (פעם אחת, דקה אחת)</span>
             </div>
             <ol className="space-y-2 text-xs leading-relaxed text-ink-secondary">
               <li className="flex gap-2.5 rounded-2xl bg-subtle/65 p-3">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-white">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-solid text-[11px] font-bold text-white">
                   1
                 </span>
                 <span>
@@ -342,7 +342,7 @@ export function IosShortcutModal({
                 </span>
               </li>
               <li className="flex gap-2.5 rounded-2xl bg-subtle/65 p-3">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-white">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-solid text-[11px] font-bold text-white">
                   2
                 </span>
                 <span>
@@ -358,7 +358,7 @@ export function IosShortcutModal({
                 </span>
               </li>
               <li className="flex gap-2.5 rounded-2xl bg-subtle/65 p-3">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-white">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-solid text-[11px] font-bold text-white">
                   3
                 </span>
                 <span>
@@ -375,7 +375,7 @@ export function IosShortcutModal({
                 </span>
               </li>
               <li className="flex gap-2.5 rounded-2xl bg-subtle/65 p-3">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-white">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-solid text-[11px] font-bold text-white">
                   4
                 </span>
                 <span>

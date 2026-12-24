@@ -156,7 +156,7 @@ export function McpBridgeCard({
         className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-right transition-colors hover:bg-brand-soft/35 rounded-[22px]"
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <Bot className="h-4.5 w-4.5 shrink-0 text-brand" />
+          <Bot className="h-4.5 w-4.5 shrink-0 text-brand-text" />
           <div className="min-w-0">
             <div className="text-xs font-bold text-ink">
               גישת קריאה לסוכני AI (MCP Bridge)
@@ -168,7 +168,7 @@ export function McpBridgeCard({
         </div>
         <ChevronDown
           className={`h-4 w-4 shrink-0 text-ink-muted transition-transform duration-200 ${
-            expanded ? "rotate-180 text-brand" : ""
+            expanded ? "rotate-180 text-brand-text" : ""
           }`}
         />
       </button>
@@ -176,7 +176,7 @@ export function McpBridgeCard({
       {expanded && (
         <div className="space-y-3 border-t border-hairline/70 px-4 py-3.5">
           <div className="flex items-start gap-2 rounded-2xl bg-brand-soft/35 p-3 text-[11px] leading-relaxed text-ink-secondary">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
             <div>
               טוקנים אלו מאפשרים <strong className="text-ink">קריאה בלבד</strong>{" "}
               למשך 90 יום (סיכום יתרות, חיפוש ופרטי פריט) עבור הכספת הנוכחית.
@@ -221,7 +221,7 @@ export function McpBridgeCard({
             <button
               type="button"
               onClick={() => handleCopy(bridgeBaseUrl, "url")}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline bg-card px-2.5 py-1 text-[11px] font-semibold text-ink-secondary hover:border-brand hover:text-brand"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline bg-card px-2.5 py-1 text-[11px] font-semibold text-ink-secondary hover:border-brand hover:text-brand-text"
             >
               {copiedKey === "url" ? (
                 <Check className="h-3 w-3 text-emerald-600" />
@@ -311,7 +311,7 @@ export function McpBridgeCard({
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 font-semibold text-ink">
-                        <KeyRound className="h-3.5 w-3.5 shrink-0 text-brand" />
+                        <KeyRound className="h-3.5 w-3.5 shrink-0 text-brand-text" />
                         <span className="truncate">{tok.label}</span>
                         {isExpired && (
                           <span className="shrink-0 rounded-full bg-danger-soft px-2 py-0.5 text-[10px] font-bold text-danger">

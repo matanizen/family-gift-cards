@@ -138,7 +138,7 @@ export function VaultLockScreen({
               priority
               className="rounded-3xl shadow-lg ring-1 ring-white/50"
             />
-            <div className="absolute -bottom-1 -left-1 flex h-7 w-7 items-center justify-center rounded-full bg-brand text-white shadow-md ring-2 ring-card">
+            <div className="absolute -bottom-1 -left-1 flex h-7 w-7 items-center justify-center rounded-full bg-brand-solid text-white shadow-md ring-2 ring-card">
               <Lock className="h-3.5 w-3.5" />
             </div>
           </div>
@@ -177,7 +177,7 @@ export function VaultLockScreen({
               }}
               className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-colors ${
                 mode === "passphrase"
-                  ? "text-brand"
+                  ? "text-brand-text"
                   : "text-ink-secondary hover:text-ink"
               }`}
             >
@@ -195,7 +195,7 @@ export function VaultLockScreen({
               }}
               className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-colors ${
                 mode === "recovery"
-                  ? "text-brand"
+                  ? "text-brand-text"
                   : "text-ink-secondary hover:text-ink"
               }`}
             >
@@ -301,7 +301,7 @@ export function VaultLockScreen({
             className="mt-5 border-t border-hairline/70 pt-4"
           >
             <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-ink-secondary">
-              <ArrowLeftRight className="h-3.5 w-3.5 text-brand" />
+              <ArrowLeftRight className="h-3.5 w-3.5 text-brand-text" />
               <span>החלף לכספת אחרת</span>
             </div>
             <div className="space-y-1.5">
@@ -316,15 +316,15 @@ export function VaultLockScreen({
                     className="flex w-full items-center justify-between gap-2 rounded-2xl border border-hairline/80 bg-card/75 px-3.5 py-2.5 text-right text-xs font-semibold text-ink transition-colors hover:border-brand/50 hover:bg-card disabled:opacity-60"
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      <Home className="h-3.5 w-3.5 shrink-0 text-brand" />
+                      <Home className="h-3.5 w-3.5 shrink-0 text-brand-text" />
                       <span className="truncate">{h.name}</span>
                     </span>
                     <span className="flex shrink-0 items-center gap-1.5 text-[10px] font-medium text-ink-muted">
                       {h.encryptionMode === "e2ee" && (
-                        <Lock className="h-3 w-3 text-brand" />
+                        <Lock className="h-3 w-3 text-brand-text" />
                       )}
                       {isSwitchingThis ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-text" />
                       ) : (
                         <span>פתח</span>
                       )}
@@ -338,7 +338,7 @@ export function VaultLockScreen({
 
         <div className="mt-5 flex items-center justify-between border-t border-hairline/70 pt-4 text-[11px] text-ink-muted">
           <span className="inline-flex items-center gap-1">
-            <ShieldCheck className="h-3.5 w-3.5 text-brand" />
+            <ShieldCheck className="h-3.5 w-3.5 text-brand-text" />
             <span>הפענוח מתבצע בדפדפן בלבד</span>
           </span>
           <SignOutButton label="התנתק" className="text-xs" />

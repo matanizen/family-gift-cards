@@ -28,7 +28,7 @@ export function TagEditor({
           htmlFor="input-tag-draft"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary"
         >
-          <Tag className="h-3.5 w-3.5 text-brand" />
+          <Tag className="h-3.5 w-3.5 text-brand-text" />
           <span>תגיות (אופציונלי)</span>
         </label>
         <span className="text-[11px] text-ink-muted tabular-nums">
@@ -41,14 +41,14 @@ export function TagEditor({
           {tags.map((tag) => (
             <span
               key={tag}
-              className="inline-flex items-center gap-1 rounded-full bg-brand-soft py-1 pr-2.5 pl-1.5 text-xs font-semibold text-brand"
+              className="inline-flex items-center gap-1 rounded-full bg-brand-soft py-1 pr-2.5 pl-1.5 text-xs font-semibold text-brand-text"
             >
               <span>#{tag}</span>
               <button
                 type="button"
                 aria-label={`הסר תגית ${tag}`}
                 onClick={() => onRemoveTag(tag)}
-                className="flex h-4 w-4 items-center justify-center rounded-full hover:bg-brand hover:text-white"
+                className="flex h-4 w-4 items-center justify-center rounded-full hover:bg-brand-solid hover:text-white"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -82,7 +82,7 @@ export function TagEditor({
             type="button"
             disabled={!tagDraft.trim()}
             onClick={() => onAddTags(tagDraft)}
-            className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full border border-brand/30 bg-brand-soft px-4 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-45"
+            className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full border border-brand/30 bg-brand-soft px-4 text-xs font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white disabled:opacity-45"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>הוסף</span>
@@ -98,7 +98,7 @@ export function TagEditor({
               key={suggestion}
               type="button"
               onClick={() => onAddTags(suggestion)}
-              className="rounded-full border border-hairline bg-card/75 px-3 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:bg-brand-soft hover:text-brand"
+              className="rounded-full border border-hairline bg-card/75 px-3 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:bg-brand-soft hover:text-brand-text"
             >
               + {suggestion}
             </button>

@@ -11,7 +11,7 @@ export type AlertBannerVariant = "error" | "warning" | "info" | "success";
 const VARIANT_CLASSES: Record<AlertBannerVariant, string> = {
   error: "border-danger/20 bg-danger-soft text-danger",
   warning: "border-warning/25 bg-warning-soft text-warning",
-  info: "border-brand/20 bg-brand-soft/60 text-brand",
+  info: "border-brand/20 bg-brand-soft/60 text-brand-text",
   success: "border-success/25 bg-success-soft text-success",
 };
 

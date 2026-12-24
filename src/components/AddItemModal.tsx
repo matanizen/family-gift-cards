@@ -849,7 +849,7 @@ export function AddItemModal({
                       }}
                       className={`relative z-10 flex min-w-0 flex-col items-center gap-1.5 rounded-2xl p-2.5 text-xs font-semibold transition-colors duration-200 ${
                         active
-                          ? "text-brand"
+                          ? "text-brand-text"
                           : "text-ink-secondary hover:text-ink"
                       }`}
                     >
@@ -1054,7 +1054,7 @@ export function AddItemModal({
                     id="open-duplicate-item-button"
                     type="button"
                     onClick={() => onOpenExistingItem(dup.item.id)}
-                    className="shrink-0 self-start rounded-full bg-warning px-3.5 py-1.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 sm:self-center"
+                    className="shrink-0 self-start rounded-full bg-warning-solid px-3.5 py-1.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 sm:self-center"
                   >
                     פתח פריט קיים
                   </button>
@@ -1096,7 +1096,7 @@ export function AddItemModal({
               id="open-ios-shortcut-guide"
               type="button"
               onClick={onOpenShortcutSetup}
-              className="flex w-full items-center justify-center gap-1.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:text-brand"
+              className="flex w-full items-center justify-center gap-1.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:text-brand-text"
             >
               <Smartphone className="h-3.5 w-3.5 shrink-0" />
               <span>

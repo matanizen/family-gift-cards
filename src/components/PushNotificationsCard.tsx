@@ -300,7 +300,7 @@ export function PushNotificationsCard({
 
           {envState === "ios_browser_only" && (
             <div className="mt-2.5 flex items-start gap-2 rounded-2xl border border-hairline bg-card/85 px-3 py-2.5 text-[11px] text-ink-secondary">
-              <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+              <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
               <span>
                 כדי להפעיל התראות אמיתיות באייפון, לחץ על כפתור השיתוף בספארי{" "}
                 <strong className="text-ink">← הוסף למסך הבית</strong>, ופתח את{" "}

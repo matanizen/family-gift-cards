@@ -13,13 +13,15 @@ export type GlassButtonSize = "xs" | "sm" | "md" | "lg";
 
 const VARIANT_CLASSES: Record<GlassButtonVariant, string> = {
   brand: "liquid-brand-btn font-semibold",
-  glass: "liquid-pill font-semibold text-ink hover:text-brand",
+  glass: "liquid-pill font-semibold text-ink hover:text-brand-text",
   secondary:
     "bg-subtle/85 font-semibold text-ink-secondary hover:bg-hairline hover:text-ink",
   danger:
-    "border border-danger/20 bg-danger-soft font-semibold text-danger hover:bg-danger/20",
+    // Hover strengthens the border instead of deepening the tint:
+    // danger text on danger/20 drops below AA in dark mode (4.36:1).
+    "border border-danger/20 bg-danger-soft font-semibold text-danger hover:border-danger/45",
   "danger-solid":
-    "bg-danger font-semibold text-white shadow-sm hover:opacity-95",
+    "bg-danger-solid font-semibold text-white shadow-sm hover:opacity-95",
   ghost:
     "font-semibold text-ink-secondary hover:bg-subtle hover:text-ink",
 };

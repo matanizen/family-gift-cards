@@ -19,7 +19,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div className="min-w-0">
           <div className="flex items-center justify-between gap-2 sm:block">
-            <p className="text-[11px] font-medium tracking-wide text-white/80 sm:text-xs">
+            <p className="text-[11px] font-medium tracking-wide text-white sm:text-xs">
               יתרת שוברים וזיכויים זמינה
             </p>
           </div>
@@ -29,11 +29,11 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
               {formatMoney(summary.totalBalanceIls, "ILS")}
             </div>
             {summary.secondaryCurrencies.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-white/95 tabular-nums">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-white tabular-nums">
                 {summary.secondaryCurrencies.map((curr) => (
                   <span
                     key={curr}
-                    className="rounded-full border border-white/25 bg-white/16 px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-md"
+                    className="rounded-full border border-white/25 bg-black/20 px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-md"
                   >
                     + {formatMoney(summary.totalsByCurrency[curr], curr)}
                   </span>
@@ -44,12 +44,12 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
         </div>
 
         {/* Unified Frosted Glass Counter Capsule */}
-        <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-white/22 bg-white/14 px-3 py-1.5 text-[11.5px] backdrop-blur-md sm:px-3.5 sm:text-xs">
+        <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-white/22 bg-black/20 px-3 py-1.5 text-[11.5px] backdrop-blur-md sm:px-3.5 sm:text-xs">
           <div className="flex items-center gap-1.5">
             <span className="font-bold tabular-nums">
               {summary.activeVouchersCount}
             </span>
-            <span className="text-white/85">שוברים פעילים</span>
+            <span className="text-white">שוברים פעילים</span>
           </div>
           <span
             aria-hidden="true"
@@ -59,7 +59,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
             <span className="font-bold tabular-nums">
               {summary.documentsCount}
             </span>
-            <span className="text-white/85">מסמכים</span>
+            <span className="text-white">מסמכים</span>
           </div>
         </div>
       </div>
@@ -70,7 +70,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
           id="expiring-soon-banner"
           type="button"
           onClick={onOpenExpiry}
-          className="mt-3.5 flex w-full items-center justify-between gap-2.5 rounded-2xl border border-white/22 bg-white/15 px-3.5 py-2 text-right text-xs backdrop-blur-md transition-all hover:bg-white/22 active:scale-[0.99]"
+          className="mt-3.5 flex w-full items-center justify-between gap-2.5 rounded-2xl border border-[#ffe08a]/40 bg-[#3a2a00]/55 px-3.5 py-2 text-right text-xs backdrop-blur-md transition-all hover:bg-[#3a2a00]/45 active:scale-[0.99]"
         >
           <div className="flex min-w-0 items-center gap-2">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#FFE08A]" />

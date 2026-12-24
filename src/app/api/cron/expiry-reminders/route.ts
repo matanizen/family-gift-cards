@@ -189,7 +189,7 @@ function buildDigestHtml(
           }`;
       const balanceHtml =
         !isE2ee && isBalanceItem(item)
-          ? `<div style="margin-top:4px;font-weight:700;color:#007aff;">יתרה זמינה: ${escapeHtml(
+          ? `<div style="margin-top:4px;font-weight:700;color:#005ec2;">יתרה זמינה: ${escapeHtml(
               formatMoney(item.metadata.remainingBalance, item.metadata.currency)
             )}</div>`
           : "";
@@ -216,8 +216,8 @@ function buildDigestHtml(
 <head><meta charset="utf-8" /></head>
 <body style="margin:0;padding:24px;background:#edf2f8;font-family:Arial,Helvetica,sans-serif;color:#0c1726;">
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #dce6f2;border-radius:24px;overflow:hidden;">
-    <div style="background:linear-gradient(142deg,#2196ff 0%,#0077f5 50%,#004ec7 100%);padding:22px 24px;color:#ffffff;">
-      <div style="font-size:12px;opacity:0.88;">${escapeHtml(householdName)}${isTest ? " · מייל בדיקה" : ""}</div>
+    <div style="background:linear-gradient(142deg,#005ec2 0%,#0055b8 50%,#0047a8 100%);padding:22px 24px;color:#ffffff;">
+      <div style="font-size:12px;">${escapeHtml(householdName)}${isTest ? " · מייל בדיקה" : ""}</div>
       <div style="font-size:20px;font-weight:700;margin-top:4px;">תזכורת תפוגה לשוברים ומסמכים</div>
     </div>
     <div style="padding:20px 24px 8px;font-size:14px;color:#475b74;line-height:1.6;">
@@ -231,7 +231,7 @@ function buildDigestHtml(
       ${rows}
     </table>
     <div style="padding:22px 24px;text-align:center;">
-      <a href="${APP_URL}" style="display:inline-block;background:#007aff;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 26px;border-radius:999px;">
+      <a href="${APP_URL}" style="display:inline-block;background:#0062cc;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 26px;border-radius:999px;">
         פתח את הכספת המשפחתית
       </a>
     </div>

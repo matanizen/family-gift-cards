@@ -171,7 +171,7 @@ export function ExpiryRemindersModal({
         ? "bg-danger-soft text-danger"
         : tone === "warning"
           ? "bg-warning-soft text-warning"
-          : "bg-brand-soft text-brand";
+          : "bg-brand-soft text-brand-text";
 
     return (
       <li
@@ -186,7 +186,7 @@ export function ExpiryRemindersModal({
           }}
           className="flex min-w-0 flex-1 items-start gap-2.5 text-right"
         >
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-subtle/85 text-brand">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-subtle/85 text-brand-text">
             {item.itemType === "gift_card" && <Gift className="h-4 w-4" />}
             {item.itemType === "store_credit" && (
               <ReceiptText className="h-4 w-4" />
@@ -203,7 +203,7 @@ export function ExpiryRemindersModal({
                 <span>· {formatHebrewDate(item.expiresAt)}</span>
               )}
               {isBalanceItem(item) && (
-                <span className="font-semibold text-brand tabular-nums">
+                <span className="font-semibold text-brand-text tabular-nums">
                   ·{" "}
                   {formatMoney(
                     item.metadata.remainingBalance,
@@ -226,7 +226,7 @@ export function ExpiryRemindersModal({
             type="button"
             onClick={() => handleExportSingle(item)}
             aria-label={`הוסף תזכורת ליומן עבור ${item.title}`}
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-hairline bg-card/90 px-3 text-xs font-semibold text-brand transition-colors hover:border-brand hover:bg-brand hover:text-white"
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-hairline bg-card/90 px-3 text-xs font-semibold text-brand-text transition-colors hover:border-brand hover:bg-brand-solid hover:text-white"
           >
             <CalendarPlus className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">ליומן</span>
@@ -266,7 +266,7 @@ export function ExpiryRemindersModal({
         <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <div className="text-xs font-bold text-brand">
+              <div className="text-xs font-bold text-brand-text">
                 סנכרון ליומן האייפון / Google Calendar
               </div>
               <p className="mt-0.5 text-[11px] leading-relaxed text-ink-secondary">
@@ -317,7 +317,7 @@ export function ExpiryRemindersModal({
           {upcoming90.length > 0 && (
             <section aria-label="תפוגות קרובות בטווח 31 עד 90 ימים">
               <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-ink-secondary">
-                <Bell className="h-3.5 w-3.5 text-brand" />
+                <Bell className="h-3.5 w-3.5 text-brand-text" />
                 <span>תפוגות קרובות (31–90 ימים) ({upcoming90.length})</span>
               </h3>
               <ul className="space-y-2">
@@ -339,7 +339,7 @@ export function ExpiryRemindersModal({
       {/* Automated Daily Email Reminders Info / Admin Test */}
       <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
         <div className="flex items-start gap-2.5">
-          <Mail className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+          <Mail className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
           <div className="min-w-0 flex-1">
             <div className="text-xs font-bold text-ink">
               התראות מייל אוטומטיות למשפחה

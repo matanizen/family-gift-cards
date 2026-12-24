@@ -112,7 +112,7 @@ export const VaultItemCard = memo(function VaultItemCard({
                 <span className="shrink-0 opacity-40">·</span>
                 <span className="shrink-0">{typeConfig.labelSingular}</span>
               </div>
-              <h3 className="mt-0.5 line-clamp-2 text-[15px] font-semibold leading-snug tracking-tight text-ink transition-colors group-hover:text-brand">
+              <h3 className="mt-0.5 line-clamp-2 text-[15px] font-semibold leading-snug tracking-tight text-ink transition-colors group-hover:text-brand-text">
                 {item.title}
               </h3>
             </div>
@@ -198,7 +198,7 @@ export const VaultItemCard = memo(function VaultItemCard({
                 עד {formatHebrewDate(item.expiresAt)}
               </span>
             ) : (
-              <span className="text-ink-muted/85">ללא תפוגה</span>
+              <span className="text-ink-muted">ללא תפוגה</span>
             )}
 
             {item.attachments.length > 0 && (
@@ -238,7 +238,7 @@ export const VaultItemCard = memo(function VaultItemCard({
                 className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium transition-all ${
                   isActiveTag
                     ? "liquid-pill-active"
-                    : "bg-subtle/65 text-ink-muted hover:bg-brand-soft hover:text-brand"
+                    : "bg-subtle/65 text-ink-muted hover:bg-brand-soft hover:text-brand-text"
                 }`}
               >
                 #{tag}
@@ -273,7 +273,7 @@ export const VaultItemCard = memo(function VaultItemCard({
                   e.stopPropagation();
                   onShowCashierCode(item);
                 }}
-                className="inline-flex h-7.5 w-7.5 items-center justify-center rounded-full bg-brand-soft text-brand transition-all hover:bg-brand hover:text-white active:scale-95"
+                className="inline-flex h-7.5 w-7.5 items-center justify-center rounded-full bg-brand-soft text-brand-text transition-all hover:bg-brand-solid hover:text-white active:scale-95"
               >
                 <ScanBarcode className="h-3.5 w-3.5" />
               </button>
@@ -288,7 +288,7 @@ export const VaultItemCard = memo(function VaultItemCard({
               className={`inline-flex h-7.5 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-semibold transition-all active:scale-95 ${
                 isCopied
                   ? "bg-success-soft text-success"
-                  : "bg-subtle/85 text-ink-secondary hover:bg-brand-soft hover:text-brand"
+                  : "bg-subtle/85 text-ink-secondary hover:bg-brand-soft hover:text-brand-text"
               }`}
             >
               {isCopied ? (

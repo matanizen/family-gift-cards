@@ -55,7 +55,7 @@ export function ItemAttachmentsSection({
             isOffline ? "הוספת קבצים זמינה רק עם חיבור לאינטרנט" : undefined
           }
           onClick={() => quickFileInputRef.current?.click()}
-          className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-[11.5px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-[11.5px] font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white disabled:opacity-50"
         >
           {uploadingFiles ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -116,7 +116,7 @@ export function ItemAttachmentsSection({
                 )}
                 <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
                   <div className="flex min-w-0 items-center gap-2">
-                    <Paperclip className="h-3.5 w-3.5 shrink-0 text-brand" />
+                    <Paperclip className="h-3.5 w-3.5 shrink-0 text-brand-text" />
                     <span
                       dir="ltr"
                       className="truncate font-mono text-xs text-ink"
@@ -135,7 +135,7 @@ export function ItemAttachmentsSection({
                       <button
                         type="button"
                         onClick={() => onOpenLightbox(att.id)}
-                        className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+                        className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white"
                       >
                         <Expand className="h-3 w-3" />
                         <span>{isPdf ? "צפה PDF" : "צפה"}</span>

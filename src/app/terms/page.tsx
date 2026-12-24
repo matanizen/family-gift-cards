@@ -91,7 +91,7 @@ export default function TermsOfServicePage() {
         <footer className="mt-6 flex items-center justify-between border-t border-hairline/70 pt-4 text-xs text-ink-muted">
           <Link
             href="/privacy"
-            className="font-semibold text-brand hover:underline"
+            className="font-semibold text-brand-text hover:underline"
           >
             מעבר למדיניות הפרטיות
           </Link>
