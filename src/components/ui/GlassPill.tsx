@@ -12,7 +12,7 @@ export type GlassPillSize = "xs" | "sm" | "md";
 
 const VARIANT_CLASSES: Record<GlassPillVariant, string> = {
   subtle: "bg-subtle/85 text-ink-secondary",
-  brand: "bg-brand-soft text-brand",
+  brand: "bg-brand-soft text-brand-text",
   warning: "bg-warning-soft text-warning",
   danger: "bg-danger-soft text-danger",
   success: "bg-success-soft text-success",

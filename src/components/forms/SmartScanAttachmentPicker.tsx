@@ -84,7 +84,7 @@ export function SmartScanAttachmentPicker({
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-sm font-semibold text-brand">
+            <div className="flex items-center gap-1.5 text-sm font-semibold text-brand-text">
               {isE2eeMode && !isEdit ? (
                 <Lock className="h-3.5 w-3.5 shrink-0" />
               ) : (
@@ -110,7 +110,7 @@ export function SmartScanAttachmentPicker({
       ) : (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-brand">
+            <span className="text-xs font-semibold text-brand-text">
               קבצים מצורפים (
               {existingAttachments.length -
                 removedAttachmentIds.length +
@@ -123,7 +123,7 @@ export function SmartScanAttachmentPicker({
                 type="button"
                 disabled={scanStatus === "scanning" || preparingFiles || saving}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1 rounded-full border border-brand/30 bg-card/90 px-3 py-1 text-xs font-semibold text-brand hover:bg-brand-soft disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-full border border-brand/30 bg-card/90 px-3 py-1 text-xs font-semibold text-brand-text hover:bg-brand-soft disabled:opacity-50"
               >
                 <Plus className="h-3.5 w-3.5" />
                 הוסף קובץ
@@ -142,7 +142,7 @@ export function SmartScanAttachmentPicker({
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <Paperclip className="h-4 w-4 shrink-0 text-brand" />
+                  <Paperclip className="h-4 w-4 shrink-0 text-brand-text" />
                   <div className="min-w-0">
                     <div
                       dir="ltr"
@@ -196,7 +196,7 @@ export function SmartScanAttachmentPicker({
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   {isPdf ? (
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-text">
                       <FileText className="h-4 w-4" />
                     </div>
                   ) : (
@@ -216,7 +216,7 @@ export function SmartScanAttachmentPicker({
                     >
                       {attachment.fileName}
                     </div>
-                    <div className="text-[11px] text-brand">
+                    <div className="text-[11px] text-brand-text">
                       <span dir="ltr">
                         {Math.max(
                           1,
@@ -252,7 +252,7 @@ export function SmartScanAttachmentPicker({
             className="flex flex-col gap-2 rounded-2xl border border-brand/20 bg-card/90 px-3 py-2.5 text-xs text-ink-secondary sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex items-start gap-2">
-              <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" />
+              <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-text" />
               <span className="leading-relaxed">
                 מצב Zero-Knowledge: הקובץ לא נשלח ל-AI אוטומטית ויישמר מוצפן
                 בלבד.
@@ -270,7 +270,7 @@ export function SmartScanAttachmentPicker({
                   first.attachment.mimeType === "application/pdf"
                 );
               }}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-3 py-1.5 text-[11px] font-semibold text-brand transition-colors hover:bg-brand hover:text-white disabled:opacity-50"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-3 py-1.5 text-[11px] font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white disabled:opacity-50"
             >
               <Sparkles className="h-3 w-3" />
               <span>סרוק עם AI (חד-פעמי)</span>
@@ -279,7 +279,7 @@ export function SmartScanAttachmentPicker({
         )}
 
       {scanStatus === "scanning" && (
-        <div className="flex items-center gap-2 rounded-2xl bg-card/90 px-3 py-2 text-xs font-medium text-brand">
+        <div className="flex items-center gap-2 rounded-2xl bg-card/90 px-3 py-2 text-xs font-medium text-brand-text">
           <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
           <span>{scanMessage}</span>
         </div>

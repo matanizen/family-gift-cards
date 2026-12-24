@@ -16,7 +16,7 @@ const MAX_WIDTH_CLASSES: Record<ModalSheetMaxWidth, string> = {
 };
 
 const ICON_TONE_CLASSES: Record<ModalSheetIconTone, string> = {
-  brand: "bg-brand-soft text-brand",
+  brand: "bg-brand-soft text-brand-text",
   gold: "bg-gold-soft text-gold",
   danger: "bg-danger-soft text-danger",
 };

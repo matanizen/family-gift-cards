@@ -34,7 +34,7 @@ export function ToastHost({
           <button
             type="button"
             onClick={onUndo}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-bold text-brand transition-colors hover:bg-brand/20"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-bold text-brand-text transition-colors hover:bg-brand/20"
           >
             <RotateCcw className="h-3 w-3" />
             <span>{undoLabel}</span>

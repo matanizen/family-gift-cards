@@ -64,7 +64,7 @@ export function ItemCheckoutPassCard({
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
                   copiedItemId === itemId
                     ? "bg-success-soft text-success"
-                    : "bg-brand-soft text-brand hover:bg-brand hover:text-white"
+                    : "bg-brand-soft text-brand-text hover:bg-brand-solid hover:text-white"
                 }`}
               >
                 {copiedItemId === itemId ? (
@@ -104,7 +104,7 @@ export function ItemCheckoutPassCard({
                       onClick={() => onSelectCodeFormat("barcode")}
                       className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors duration-200 disabled:opacity-40 ${
                         effectiveCodeFormat === "barcode"
-                          ? "text-brand"
+                          ? "text-brand-text"
                           : "text-ink-muted hover:text-ink"
                       }`}
                     >
@@ -117,7 +117,7 @@ export function ItemCheckoutPassCard({
                       onClick={() => onSelectCodeFormat("qr")}
                       className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors duration-200 ${
                         effectiveCodeFormat === "qr"
-                          ? "text-brand"
+                          ? "text-brand-text"
                           : "text-ink-muted hover:text-ink"
                       }`}
                     >
@@ -225,7 +225,7 @@ export function ItemCheckoutPassCard({
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
               copiedItemId === `${itemId}-ref`
                 ? "bg-success-soft text-success"
-                : "bg-brand-soft text-brand hover:bg-brand hover:text-white"
+                : "bg-brand-soft text-brand-text hover:bg-brand-solid hover:text-white"
             }`}
           >
             {copiedItemId === `${itemId}-ref` ? (
