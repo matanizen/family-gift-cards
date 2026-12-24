@@ -84,11 +84,11 @@ export function VaultHeader({
               type="button"
               onClick={onOpenExpiry}
               aria-label="תזכורות תפוגה"
-              className="liquid-orb relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand"
+              className="liquid-orb relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-brand-text"
             >
               <Bell className="h-4.5 w-4.5" />
               {expiryAlertCount > 0 && (
-                <span className="absolute -top-0.5 -left-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-white shadow-xs tabular-nums">
+                <span className="absolute -top-0.5 -left-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-gold-solid px-1 text-[10px] font-bold text-white shadow-xs tabular-nums">
                   {expiryAlertCount}
                 </span>
               )}

@@ -138,7 +138,7 @@ export function CashierCodeModal({
               <span className="truncate text-xs font-semibold text-neutral-500">
                 {item.merchantOrIssuer}
               </span>
-              <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-[#007aff] tabular-nums">
+              <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-[#005ec2] tabular-nums">
                 {formatMoney(
                   item.metadata.remainingBalance,
                   item.metadata.currency

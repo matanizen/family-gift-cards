@@ -98,7 +98,7 @@ export default function LoginPage({
       </Suspense>
 
       <div className="mt-6 space-y-2.5 rounded-[22px] border border-hairline/80 bg-card/65 p-4 text-xs text-ink-secondary backdrop-blur-sm">
-        <div className="flex items-center gap-2 font-semibold text-brand">
+        <div className="flex items-center gap-2 font-semibold text-brand-text">
           <ShieldCheck className="h-4 w-4 shrink-0" />
           <span>כספת משפחתית מבודדת ומוצפנת</span>
         </div>
@@ -128,14 +128,14 @@ export default function LoginPage({
       <footer className="mt-5 flex items-center justify-center gap-4 text-xs text-ink-muted">
         <Link
           href="/privacy"
-          className="transition-colors hover:text-brand hover:underline"
+          className="transition-colors hover:text-brand-text hover:underline"
         >
           מדיניות פרטיות
         </Link>
         <span aria-hidden="true">•</span>
         <Link
           href="/terms"
-          className="transition-colors hover:text-brand hover:underline"
+          className="transition-colors hover:text-brand-text hover:underline"
         >
           תנאי שימוש
         </Link>
