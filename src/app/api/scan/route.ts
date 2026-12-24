@@ -230,12 +230,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Consume daily AI scan quota ONLY after payload/file validation succeeds
+    // Consume daily AI scan quota (global + per-user + per-household) ONLY after validation succeeds
+    let quotaClient: Awaited<ReturnType<typeof createSupabaseServerClient>> | null =
+      null;
     if (auth.status === "authorized") {
-      const quotaClient = await createSupabaseServerClient();
+      quotaClient = await createSupabaseServerClient();
       const quota = await consumeHouseholdAiScanQuota(
         auth.member.householdId,
-        quotaClient
+        quotaClient,
+        { memberEmail: auth.member.email }
       );
       if (!quota.allowed) {
         return NextResponse.json(
@@ -250,6 +253,17 @@ export async function POST(request: NextRequest) {
       fileBuffer,
       mimeType,
       logPrefix: "[/api/scan]",
+      onBeforeFallbackAttempt:
+        auth.status === "authorized" && quotaClient
+          ? async () => {
+              const fallbackQuota = await consumeHouseholdAiScanQuota(
+                auth.member.householdId,
+                quotaClient,
+                { memberEmail: auth.member.email }
+              );
+              return fallbackQuota.allowed;
+            }
+          : undefined,
     });
     geminiUploadedFileName = result.geminiUploadedFileName;
 

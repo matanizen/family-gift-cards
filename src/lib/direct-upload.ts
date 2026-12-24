@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  releaseStorageUploadAction,
+  reserveStorageUploadAction,
+} from "@/app/actions/storage-quota";
 import { encryptAttachmentBytes } from "@/lib/crypto/e2ee-client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { inferMimeTypeFromName } from "@/types/vault";
@@ -100,102 +104,134 @@ export async function uploadFilesDirectToSupabase(
     return { uploaded: [], failedCount: 0 };
   }
 
+  let reservationId: string | undefined;
+  if (householdId) {
+    const encryptionHeadroomPerFile = e2eeVaultKey ? 64 : 0;
+    const totalIncomingBytes = files.reduce(
+      (sum, f) => sum + Math.max(1, f.size) + encryptionHeadroomPerFile,
+      0
+    );
+    const reservation = await reserveStorageUploadAction({
+      expectedHouseholdId: householdId,
+      totalBytes: totalIncomingBytes,
+      fileCount: files.length,
+      scope: "vault",
+    });
+    if (reservation.error) {
+      return {
+        uploaded: [],
+        failedCount: files.length,
+        errorMessage: reservation.error,
+      };
+    }
+    reservationId = reservation.reservationId;
+  }
+
   const supabase = createSupabaseBrowserClient();
   const uploaded: UploadedFileDescriptor[] = [];
   let failedCount = 0;
   let firstErrorMessage: string | undefined;
 
-  await Promise.all(
-    files.map(async (file) => {
-      const mimeType = inferMimeTypeFromName(file.name, file.type);
-      const ext = sanitizeFileExt(file.name, mimeType);
-      const uniqueToken =
-        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      const folderPrefix = householdId ? `${householdId}/${itemId}` : itemId;
+  try {
+    await Promise.all(
+      files.map(async (file) => {
+        const mimeType = inferMimeTypeFromName(file.name, file.type);
+        const ext = sanitizeFileExt(file.name, mimeType);
+        const uniqueToken =
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        const folderPrefix = householdId ? `${householdId}/${itemId}` : itemId;
 
-      if (e2eeVaultKey && householdId) {
-        try {
-          const plainBuf = await file.arrayBuffer();
-          const { encryptedBytes, ivB64Url } = await encryptAttachmentBytes(
-            plainBuf,
-            e2eeVaultKey,
-            householdId
-          );
-          const storagePath = `${folderPrefix}/${Date.now()}-${uniqueToken}.enc`;
-          const encryptedCopy = new Uint8Array(encryptedBytes.byteLength);
-          encryptedCopy.set(encryptedBytes);
-          const encBlob = new Blob([encryptedCopy], {
-            type: "application/octet-stream",
-          });
-
-          const { error } = await supabase.storage
-            .from(VAULT_BUCKET_NAME)
-            .upload(storagePath, encBlob, {
-              contentType: "application/octet-stream",
-              upsert: false,
+        if (e2eeVaultKey && householdId) {
+          try {
+            const plainBuf = await file.arrayBuffer();
+            const { encryptedBytes, ivB64Url } = await encryptAttachmentBytes(
+              plainBuf,
+              e2eeVaultKey,
+              householdId
+            );
+            const storagePath = `${folderPrefix}/${Date.now()}-${uniqueToken}.enc`;
+            const encryptedCopy = new Uint8Array(encryptedBytes.byteLength);
+            encryptedCopy.set(encryptedBytes);
+            const encBlob = new Blob([encryptedCopy], {
+              type: "application/octet-stream",
             });
 
-          if (error) {
+            const { error } = await supabase.storage
+              .from(VAULT_BUCKET_NAME)
+              .upload(storagePath, encBlob, {
+                contentType: "application/octet-stream",
+                upsert: false,
+              });
+
+            if (error) {
+              console.error(
+                "[uploadFilesDirectToSupabase] Encrypted upload failed:",
+                error
+              );
+              failedCount += 1;
+              if (!firstErrorMessage) {
+                firstErrorMessage = formatUploadErrorHebrew(error.message ?? "");
+              }
+              return;
+            }
+
+            uploaded.push({
+              storagePath,
+              fileName: file.name || `attachment.${ext}`,
+              mimeType,
+              fileSizeBytes: encryptedBytes.byteLength,
+              isEncrypted: true,
+              encIv: ivB64Url,
+            });
+            return;
+          } catch (err) {
             console.error(
-              "[uploadFilesDirectToSupabase] Encrypted upload failed:",
-              error
+              "[uploadFilesDirectToSupabase] Client encryption failed:",
+              err
             );
             failedCount += 1;
             if (!firstErrorMessage) {
-              firstErrorMessage = formatUploadErrorHebrew(error.message ?? "");
+              firstErrorMessage = "הצפנת הקובץ בדפדפן נכשלה. נסה שוב.";
             }
             return;
           }
+        }
 
-          uploaded.push({
-            storagePath,
-            fileName: file.name || `attachment.${ext}`,
-            mimeType,
-            fileSizeBytes: encryptedBytes.byteLength,
-            isEncrypted: true,
-            encIv: ivB64Url,
+        const storagePath = `${folderPrefix}/${Date.now()}-${uniqueToken}.${ext}`;
+        const { error } = await supabase.storage
+          .from(VAULT_BUCKET_NAME)
+          .upload(storagePath, file, {
+            contentType: mimeType,
+            upsert: false,
           });
-          return;
-        } catch (err) {
-          console.error(
-            "[uploadFilesDirectToSupabase] Client encryption failed:",
-            err
-          );
+
+        if (error) {
+          console.error("[uploadFilesDirectToSupabase] Upload failed:", error);
           failedCount += 1;
           if (!firstErrorMessage) {
-            firstErrorMessage = "הצפנת הקובץ בדפדפן נכשלה. נסה שוב.";
+            firstErrorMessage = formatUploadErrorHebrew(error.message ?? "");
           }
           return;
         }
-      }
 
-      const storagePath = `${folderPrefix}/${Date.now()}-${uniqueToken}.${ext}`;
-      const { error } = await supabase.storage
-        .from(VAULT_BUCKET_NAME)
-        .upload(storagePath, file, {
-          contentType: mimeType,
-          upsert: false,
+        uploaded.push({
+          storagePath,
+          fileName: file.name || `attachment.${ext}`,
+          mimeType,
+          fileSizeBytes: file.size,
         });
-
-      if (error) {
-        console.error("[uploadFilesDirectToSupabase] Upload failed:", error);
-        failedCount += 1;
-        if (!firstErrorMessage) {
-          firstErrorMessage = formatUploadErrorHebrew(error.message ?? "");
-        }
-        return;
-      }
-
-      uploaded.push({
-        storagePath,
-        fileName: file.name || `attachment.${ext}`,
-        mimeType,
-        fileSizeBytes: file.size,
+      })
+    );
+  } finally {
+    if (reservationId && householdId) {
+      await releaseStorageUploadAction({
+        expectedHouseholdId: householdId,
+        reservationId,
       });
-    })
-  );
+    }
+  }
 
   return { uploaded, failedCount, errorMessage: firstErrorMessage };
 }
@@ -267,6 +303,20 @@ export async function uploadTempScanFileToSupabase(
     return { error: validationError };
   }
 
+  let reservationId: string | undefined;
+  if (householdId) {
+    const reservation = await reserveStorageUploadAction({
+      expectedHouseholdId: householdId,
+      totalBytes: Math.max(1, file.size),
+      fileCount: 1,
+      scope: "scan_tmp",
+    });
+    if (reservation.error) {
+      return { error: reservation.error };
+    }
+    reservationId = reservation.reservationId;
+  }
+
   const supabase = createSupabaseBrowserClient();
   const mimeType = inferMimeTypeFromName(file.name, file.type);
   const ext = sanitizeFileExt(file.name, mimeType);
@@ -279,19 +329,28 @@ export async function uploadTempScanFileToSupabase(
     : TEMP_SCAN_SEGMENT;
   const storagePath = `${prefix}${Date.now()}-${uniqueToken}.${ext}`;
 
-  const { error } = await supabase.storage
-    .from(VAULT_BUCKET_NAME)
-    .upload(storagePath, file, {
-      contentType: mimeType,
-      upsert: false,
-    });
+  try {
+    const { error } = await supabase.storage
+      .from(VAULT_BUCKET_NAME)
+      .upload(storagePath, file, {
+        contentType: mimeType,
+        upsert: false,
+      });
 
-  if (error) {
-    console.error("[uploadTempScanFileToSupabase] Temp upload failed:", error);
-    return { error: formatUploadErrorHebrew(error.message ?? "") };
+    if (error) {
+      console.error("[uploadTempScanFileToSupabase] Temp upload failed:", error);
+      return { error: formatUploadErrorHebrew(error.message ?? "") };
+    }
+
+    return { storagePath };
+  } finally {
+    if (reservationId && householdId) {
+      await releaseStorageUploadAction({
+        expectedHouseholdId: householdId,
+        reservationId,
+      });
+    }
   }
-
-  return { storagePath };
 }
 
 /**

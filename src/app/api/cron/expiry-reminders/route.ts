@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthorizedFamilyMember } from "@/lib/auth";
+import { drainStaleScanTempObjects } from "@/lib/scan-tmp-cleanup";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { mapDbRowToVaultItem, type VaultItemDbRow } from "@/lib/vault-repository";
 import {
@@ -32,59 +33,79 @@ const APP_URL =
 
 /**
  * Removes orphaned staged scan files (`{householdId}/_scan-tmp/*` and legacy
- * `_scan-tmp/*`) older than 1 hour. Uses Migration 009's single-query
- * `list_stale_scan_temp_objects` RPC to avoid N+1 Storage `.list()` loops,
- * with a bounded legacy fallback if Migration 009 hasn't been applied yet.
+ * `_scan-tmp/*`) older than 1 hour. Loops Migration 009's single-query
+ * `list_stale_scan_temp_objects` RPC across batches until the stale queue is
+ * completely drained (up to 20 x 500 = 10,000 objects per run), with a bounded
+ * legacy fallback if Migration 009 hasn't been applied yet.
  */
 async function cleanupOrphanedScanTempFiles(
   supabase: SupabaseClient
 ): Promise<number> {
-  let stalePaths: string[] = [];
+  let useLegacyFallback = false;
 
-  const rpcRes = await supabase.rpc("list_stale_scan_temp_objects", {
-    p_older_than_minutes: ORPHAN_TEMP_MAX_AGE_MINUTES,
-    p_limit: 500,
+  const drainResult = await drainStaleScanTempObjects({
+    batchSize: 500,
+    deleteChunkSize: 100,
+    maxBatches: 20,
+    listStaleBatch: async (batchSize) => {
+      const rpcRes = await supabase.rpc("list_stale_scan_temp_objects", {
+        p_older_than_minutes: ORPHAN_TEMP_MAX_AGE_MINUTES,
+        p_limit: batchSize,
+      });
+      if (rpcRes.error || !Array.isArray(rpcRes.data)) {
+        useLegacyFallback = true;
+        return [];
+      }
+      return (rpcRes.data as Array<{ object_name?: string }>)
+        .map((r) => r.object_name)
+        .filter((name): name is string => Boolean(name));
+    },
+    removePaths: async (chunk) => {
+      const { error: rmErr } = await supabase.storage
+        .from("vault-files")
+        .remove(chunk);
+      return { removedCount: rmErr ? 0 : chunk.length, error: Boolean(rmErr) };
+    },
   });
 
-  if (!rpcRes.error && Array.isArray(rpcRes.data)) {
-    stalePaths = (rpcRes.data as Array<{ object_name?: string }>)
-      .map((r) => r.object_name)
-      .filter((name): name is string => Boolean(name));
-  } else {
-    // Graceful pre-Migration 009 fallback
-    const cutoffMs = Date.now() - ORPHAN_TEMP_MAX_AGE_MS;
-    const foldersToCheck: string[] = ["_scan-tmp"];
+  if (!useLegacyFallback) {
+    return drainResult.totalRemoved;
+  }
 
+  // Graceful pre-Migration 009 fallback
+  const stalePaths: string[] = [];
+  const cutoffMs = Date.now() - ORPHAN_TEMP_MAX_AGE_MS;
+  const foldersToCheck: string[] = ["_scan-tmp"];
+
+  try {
+    const { data: households } = await supabase
+      .from("households")
+      .select("id")
+      .limit(500);
+    for (const h of (households ?? []) as Array<{ id: string }>) {
+      if (h.id) foldersToCheck.push(`${h.id}/_scan-tmp`);
+    }
+  } catch {
+    // Still clean legacy root folder if households query fails
+  }
+
+  for (const folder of foldersToCheck) {
     try {
-      const { data: households } = await supabase
-        .from("households")
-        .select("id")
-        .limit(500);
-      for (const h of (households ?? []) as Array<{ id: string }>) {
-        if (h.id) foldersToCheck.push(`${h.id}/_scan-tmp`);
+      const { data: files, error } = await supabase.storage
+        .from("vault-files")
+        .list(folder, { limit: 100 });
+      if (error || !files || files.length === 0) continue;
+
+      for (const file of files) {
+        if (!file.name || file.name === ".emptyFolderPlaceholder") continue;
+        const createdIso = file.created_at ?? file.updated_at;
+        const createdMs = createdIso ? Date.parse(createdIso) : 0;
+        if (createdMs > 0 && createdMs < cutoffMs) {
+          stalePaths.push(`${folder}/${file.name}`);
+        }
       }
     } catch {
-      // Still clean legacy root folder if households query fails
-    }
-
-    for (const folder of foldersToCheck) {
-      try {
-        const { data: files, error } = await supabase.storage
-          .from("vault-files")
-          .list(folder, { limit: 100 });
-        if (error || !files || files.length === 0) continue;
-
-        for (const file of files) {
-          if (!file.name || file.name === ".emptyFolderPlaceholder") continue;
-          const createdIso = file.created_at ?? file.updated_at;
-          const createdMs = createdIso ? Date.parse(createdIso) : 0;
-          if (createdMs > 0 && createdMs < cutoffMs) {
-            stalePaths.push(`${folder}/${file.name}`);
-          }
-        }
-      } catch {
-        // Best-effort cleanup per folder
-      }
+      // Best-effort cleanup per folder
     }
   }
 

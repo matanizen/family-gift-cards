@@ -261,8 +261,10 @@ export async function POST(request: NextRequest) {
     return intakeError("יש לשלוח תמונה, קובץ PDF או הודעת טקסט/קישור לשמירה.", 400);
   }
 
-  // Enforce per-household daily AI scan quota before calling Gemini
-  const aiQuota = await consumeHouseholdAiScanQuota(householdId, supabase);
+  // Enforce global, per-user, and per-household daily AI scan quota before calling Gemini
+  const aiQuota = await consumeHouseholdAiScanQuota(householdId, supabase, {
+    memberEmail,
+  });
   if (!aiQuota.allowed) {
     return intakeError(
       aiQuota.errorHebrew ?? "הכספת הגיעה למכסת סריקות ה-AI היומית.",
@@ -292,6 +294,14 @@ export async function POST(request: NextRequest) {
       mimeType,
       text: sharedText || null,
       logPrefix: "[/api/intake]",
+      onBeforeFallbackAttempt: async () => {
+        const fallbackQuota = await consumeHouseholdAiScanQuota(
+          householdId,
+          supabase,
+          { memberEmail }
+        );
+        return fallbackQuota.allowed;
+      },
     });
     geminiFileName = extracted.geminiUploadedFileName;
 

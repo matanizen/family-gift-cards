@@ -208,12 +208,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Enforce per-household daily AI quota before invoking Gemini
+  // Enforce global, per-user, and per-household daily AI quota before invoking Gemini
+  let quotaClient: Awaited<ReturnType<typeof createSupabaseServerClient>> | null =
+    null;
   if (auth.status === "authorized") {
-    const quotaClient = await createSupabaseServerClient();
+    quotaClient = await createSupabaseServerClient();
     const quota = await consumeHouseholdAiScanQuota(
       auth.member.householdId,
-      quotaClient
+      quotaClient,
+      { memberEmail: auth.member.email }
     );
     if (!quota.allowed) {
       if (text && !imageFile) {
@@ -260,13 +263,26 @@ Analyze the provided ${imageFile && text ? "screenshot and text" : imageFile ? "
 
   const ai = new GoogleGenAI({ apiKey });
   const configuredModel = process.env.GEMINI_MODEL?.trim();
-  const modelsToTry = configuredModel
-    ? [configuredModel, ...DEFAULT_MODELS.filter((m) => m !== configuredModel)]
-    : [...DEFAULT_MODELS];
+  const modelsToTry = (
+    configuredModel
+      ? [configuredModel, ...DEFAULT_MODELS.filter((m) => m !== configuredModel)]
+      : [...DEFAULT_MODELS]
+  ).slice(0, 2);
 
   let lastError: unknown = null;
 
-  for (const model of modelsToTry) {
+  for (let idx = 0; idx < modelsToTry.length; idx += 1) {
+    const model = modelsToTry[idx];
+    if (idx > 0 && auth.status === "authorized" && quotaClient) {
+      const fallbackQuota = await consumeHouseholdAiScanQuota(
+        auth.member.householdId,
+        quotaClient,
+        { memberEmail: auth.member.email }
+      );
+      if (!fallbackQuota.allowed) {
+        break;
+      }
+    }
     try {
       const response = await ai.models.generateContent({
         model,
