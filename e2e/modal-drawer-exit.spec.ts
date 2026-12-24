@@ -229,9 +229,9 @@ test.describe("Base UI modal sheets — drag, focus, exit animations (#65, #62)"
     await page.waitForTimeout(400);
     await page.locator("#cashier-copy-code").click();
 
-    const toast = page.locator('[role="status"].toast-motion');
+    const toast = page.locator('[role="status"][data-exiting], [role="status"].animate-toast-in');
     await expect(toast).toBeVisible();
-    await watchAttribute(page, '[role="status"].toast-motion', "data-exiting");
+    await watchAttribute(page, '[role="status"]', "data-exiting");
     // Auto-dismiss after ~2.6s passes through the exiting state.
     await expect.poll(() => sawAttribute(page), { timeout: 8000 }).toBe(true);
     await expect(toast).toHaveCount(0, { timeout: 3000 });
