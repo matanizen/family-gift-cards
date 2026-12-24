@@ -376,7 +376,7 @@ export function SmartBalancePanel({
               type="button"
               onClick={handleOneTapCheckBalance}
               data-url={redeemWebsiteUrl}
-              className="flex w-full items-center justify-between gap-2 rounded-full border border-brand/20 bg-brand-soft px-3.5 py-2 text-xs font-semibold text-brand transition-colors hover:bg-brand hover:text-white"
+              className="flex w-full items-center justify-between gap-2 rounded-full border border-brand/20 bg-brand-soft px-3.5 py-2 text-xs font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white"
             >
               <span className="flex min-w-0 items-center gap-2">
                 {cardCode ? (
@@ -437,7 +437,7 @@ export function SmartBalancePanel({
                   }}
                   className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-colors duration-200 disabled:opacity-40 sm:px-2 sm:text-xs ${
                     effectiveTab === "deduct"
-                      ? "text-brand"
+                      ? "text-brand-text"
                       : "text-ink-secondary hover:text-ink"
                   }`}
                 >
@@ -456,7 +456,7 @@ export function SmartBalancePanel({
                   }}
                   className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-colors duration-200 sm:px-2 sm:text-xs ${
                     effectiveTab === "set"
-                      ? "text-brand"
+                      ? "text-brand-text"
                       : "text-ink-secondary hover:text-ink"
                   }`}
                 >
@@ -475,7 +475,7 @@ export function SmartBalancePanel({
                   }}
                   className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-colors duration-200 sm:px-2 sm:text-xs ${
                     effectiveTab === "ai"
-                      ? "text-brand"
+                      ? "text-brand-text"
                       : "text-ink-secondary hover:text-ink"
                   }`}
                 >
@@ -618,7 +618,7 @@ export function SmartBalancePanel({
                       type="button"
                       disabled={aiAnalyzing}
                       onClick={() => aiFileInputRef.current?.click()}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-hairline bg-card/90 px-3.5 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:text-brand"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-hairline bg-card/90 px-3.5 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:text-brand-text"
                     >
                       <Camera className="h-3.5 w-3.5 shrink-0" />
                       <span>{aiFile ? "החלף צילום מסך" : "צרף צילום מסך"}</span>
@@ -672,7 +672,7 @@ export function SmartBalancePanel({
                     className="rounded-2xl border border-brand/25 bg-brand-soft/65 p-3.5 text-xs"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="font-semibold text-brand">
+                      <div className="font-semibold text-brand-text">
                         {aiSuggestion.summaryHebrew}
                       </div>
                       <span className="shrink-0 rounded-full bg-card/90 px-2.5 py-0.5 text-[10px] font-medium text-ink-muted">
@@ -733,7 +733,7 @@ export function SmartBalancePanel({
             className="flex w-full items-center justify-between gap-2 px-4 py-3 text-xs font-semibold text-ink-secondary hover:text-ink"
           >
             <span className="flex items-center gap-2">
-              <History className="h-3.5 w-3.5 text-brand" />
+              <History className="h-3.5 w-3.5 text-brand-text" />
               <span>היסטוריית שימוש ויתרה ({history.length})</span>
             </span>
             {historyOpen ? (
