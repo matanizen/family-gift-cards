@@ -61,7 +61,7 @@ export function VaultDesktopSidebar({
   onManualRefresh,
 }: VaultDesktopSidebarProps) {
   return (
-    <aside className="liquid-glass hidden lg:sticky lg:top-4 lg:my-4 lg:mr-4 lg:flex lg:h-[calc(100dvh-2rem)] lg:w-68 lg:shrink-0 lg:flex-col lg:justify-between lg:rounded-[30px] lg:p-5">
+    <aside className="glass-nav-rail hidden lg:sticky lg:top-4 lg:my-4 lg:mr-4 lg:flex lg:h-[calc(100dvh-2rem)] lg:w-68 lg:shrink-0 lg:flex-col lg:justify-between lg:rounded-[30px] lg:p-5">
       <div>
         <div className="flex items-center gap-3 px-1">
           <Image
@@ -185,7 +185,7 @@ export function VaultDesktopSidebar({
 
       {/* Account / Security Status Footer */}
       {isLiveMode && currentMember ? (
-        <div className="rounded-[22px] border border-hairline bg-subtle/80 p-3.5 text-xs backdrop-blur-md">
+        <div className="rounded-[22px] border border-hairline bg-card-solid shadow-sm p-3.5 text-xs">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2 font-semibold text-brand">
               <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -197,7 +197,7 @@ export function VaultDesktopSidebar({
               onClick={onManualRefresh}
               aria-label="סנכרן נתונים מהענן"
               title="סנכרן נתונים מהענן"
-              className="liquid-orb flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted hover:text-brand"
+              className="control-orb flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted hover:text-brand"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin text-brand" : ""}`}
@@ -231,7 +231,7 @@ export function VaultDesktopSidebar({
           </div>
         </div>
       ) : (
-        <div className="rounded-[22px] border border-hairline bg-subtle/80 p-3.5 text-xs backdrop-blur-md">
+        <div className="rounded-[22px] border border-hairline bg-card-solid shadow-sm p-3.5 text-xs">
           <div className="flex items-center gap-2 font-semibold text-brand">
             <ShieldCheck className="h-4 w-4" />
             מצב תצוגת דמו מקומית

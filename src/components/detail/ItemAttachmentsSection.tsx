@@ -32,7 +32,7 @@ export function ItemAttachmentsSection({
   onDeleteAttachment,
 }: ItemAttachmentsSectionProps) {
   return (
-    <div className="rounded-[22px] border border-hairline/80 bg-card/60 p-3.5 backdrop-blur-sm">
+    <div className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-3.5">
       <input
         ref={quickFileInputRef}
         id="quick-attach-input"
@@ -108,7 +108,7 @@ export function ItemAttachmentsSection({
                       onError={() => onImageError(att.id)}
                       className="max-h-52 w-full rounded-xl object-contain"
                     />
-                    <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs opacity-90 transition-opacity group-hover:opacity-100">
+                    <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-medium text-white opacity-90 transition-opacity group-hover:opacity-100">
                       <Expand className="h-3 w-3" />
                       הגדל
                     </span>

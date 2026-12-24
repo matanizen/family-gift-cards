@@ -37,7 +37,7 @@ export default function TermsOfServicePage() {
         </p>
 
         <div className="mt-6 space-y-5 text-sm leading-relaxed text-ink-secondary">
-          <section className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
+          <section className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
             <h2 className="text-base font-bold text-ink">1. מטרת השירות</h2>
             <p className="mt-2">
               השירות מיועד לשימוש אישי ומשפחתי לארגון ומעקב אחר שוברי מתנה,
@@ -46,7 +46,7 @@ export default function TermsOfServicePage() {
             </p>
           </section>
 
-          <section className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
+          <section className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
             <h2 className="text-base font-bold text-ink">
               2. אחריות על המידע, השוברים והגיבויים
             </h2>
@@ -65,7 +65,7 @@ export default function TermsOfServicePage() {
             </ul>
           </section>
 
-          <section className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
+          <section className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
             <h2 className="text-base font-bold text-ink">
               3. הזמנת בני משפחה ואבטחת גישה
             </h2>
@@ -76,7 +76,7 @@ export default function TermsOfServicePage() {
             </p>
           </section>
 
-          <section className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
+          <section className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
             <h2 className="text-base font-bold text-ink">
               4. שימוש הוגן ומכסות
             </h2>

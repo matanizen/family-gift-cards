@@ -61,7 +61,7 @@ export function VaultFilterBar({
           {/* Compact Multi-Currency Active Vouchers Summary Strip */}
           <div
             id="vouchers-summary-strip"
-            className="liquid-glass mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[20px] px-3.5 py-2.5"
+            className="surface-card mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[20px] px-3.5 py-2.5"
           >
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-[11px] font-medium text-ink-muted">
@@ -114,7 +114,7 @@ export function VaultFilterBar({
                   className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
                     active
                       ? "liquid-brand-btn text-white"
-                      : "liquid-pill text-ink-secondary hover:text-ink"
+                      : "control-pill text-ink-secondary hover:text-ink"
                   }`}
                 >
                   {pill.label}
@@ -142,7 +142,7 @@ export function VaultFilterBar({
                 className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
                   active
                     ? "liquid-brand-btn text-white"
-                    : "liquid-pill text-ink-secondary hover:text-ink"
+                    : "control-pill text-ink-secondary hover:text-ink"
                 }`}
               >
                 {cat}
@@ -189,7 +189,7 @@ export function VaultFilterBar({
                 className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all active:scale-95 ${
                   active
                     ? "liquid-brand-btn text-white font-semibold"
-                    : "border border-hairline/80 bg-card/60 text-ink-secondary backdrop-blur-sm hover:border-brand/30 hover:text-brand"
+                    : "control-pill text-ink-secondary hover:border-brand/30 hover:text-brand"
                 }`}
               >
                 #{tag}
@@ -239,7 +239,7 @@ export function VaultFilterBar({
               aria-label="מיון פריטים"
               value={effectiveSortBy}
               onChange={(e) => onSortChange(e.target.value as VaultSortOption)}
-              className="liquid-pill h-8 appearance-none rounded-full pr-7.5 pl-3 text-base font-medium text-ink-secondary transition-colors focus:outline-none focus:ring-2 focus:ring-brand/35 sm:text-[11.5px]"
+              className="control-pill h-8 appearance-none rounded-full pr-7.5 pl-3 text-base font-medium text-ink-secondary transition-colors focus:outline-none focus:ring-2 focus:ring-brand/35 sm:text-[11.5px]"
             >
               {VAULT_SORT_OPTIONS.filter(
                 (opt) =>

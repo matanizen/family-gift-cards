@@ -176,7 +176,7 @@ export function ExpiryRemindersModal({
     return (
       <li
         key={item.id}
-        className="flex items-center justify-between gap-2.5 rounded-[22px] border border-hairline/80 bg-card/75 p-3 backdrop-blur-sm transition-colors hover:border-border-strong"
+        className="flex items-center justify-between gap-2.5 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-3 transition-colors hover:border-border-strong"
       >
         <button
           type="button"
@@ -263,7 +263,7 @@ export function ExpiryRemindersModal({
 
       {/* Batch Apple/Google Calendar Export Banner */}
       {allFutureExpiring.length > 0 && (
-        <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
+        <div className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <div className="text-xs font-bold text-brand">
@@ -337,7 +337,7 @@ export function ExpiryRemindersModal({
       )}
 
       {/* Automated Daily Email Reminders Info / Admin Test */}
-      <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
+      <div className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
         <div className="flex items-start gap-2.5">
           <Mail className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
           <div className="min-w-0 flex-1">

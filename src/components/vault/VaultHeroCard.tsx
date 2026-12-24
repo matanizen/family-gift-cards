@@ -14,7 +14,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
     <section
       id="home-balance-hero"
       aria-label="סיכום יתרות"
-      className="liquid-hero mb-4 overflow-hidden rounded-[26px] p-4 text-white sm:mb-5 sm:rounded-[30px] sm:p-6"
+      className="hero-surface mb-4 overflow-hidden rounded-[26px] p-4 text-white sm:mb-5 sm:rounded-[30px] sm:p-6"
     >
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div className="min-w-0">
@@ -33,7 +33,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
                 {summary.secondaryCurrencies.map((curr) => (
                   <span
                     key={curr}
-                    className="rounded-full border border-white/25 bg-white/16 px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-md"
+                    className="rounded-full border border-white/25 bg-white/16 px-2.5 py-0.5 text-[11px] font-semibold"
                   >
                     + {formatMoney(summary.totalsByCurrency[curr], curr)}
                   </span>
@@ -43,8 +43,8 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
           </div>
         </div>
 
-        {/* Unified Frosted Glass Counter Capsule */}
-        <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-white/22 bg-white/14 px-3 py-1.5 text-[11.5px] backdrop-blur-md sm:px-3.5 sm:text-xs">
+        {/* Counter capsule on the opaque hero surface */}
+        <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-white/22 bg-white/14 px-3 py-1.5 text-[11.5px] sm:px-3.5 sm:text-xs">
           <div className="flex items-center gap-1.5">
             <span className="font-bold tabular-nums">
               {summary.activeVouchersCount}
@@ -64,13 +64,13 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
         </div>
       </div>
 
-      {/* Expiring Soon or Expired Frosted Alert Capsule */}
+      {/* Expiring Soon or Expired Alert Capsule */}
       {(summary.expiringSoon.length > 0 || summary.expiredActive.length > 0) && (
         <button
           id="expiring-soon-banner"
           type="button"
           onClick={onOpenExpiry}
-          className="mt-3.5 flex w-full items-center justify-between gap-2.5 rounded-2xl border border-white/22 bg-white/15 px-3.5 py-2 text-right text-xs backdrop-blur-md transition-all hover:bg-white/22 active:scale-[0.99]"
+          className="mt-3.5 flex w-full items-center justify-between gap-2.5 rounded-2xl border border-white/22 bg-white/15 px-3.5 py-2 text-right text-xs transition-all hover:bg-white/22 active:scale-[0.99]"
         >
           <div className="flex min-w-0 items-center gap-2">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#FFE08A]" />

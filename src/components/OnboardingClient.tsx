@@ -317,7 +317,7 @@ export function OnboardingClient({
       )}
 
       {/* Security Assurance Box */}
-      <div className="mt-6 space-y-1.5 rounded-[22px] border border-hairline/80 bg-card/65 p-3.5 text-xs text-ink-secondary backdrop-blur-sm">
+      <div className="mt-6 space-y-1.5 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-3.5 text-xs text-ink-secondary">
         <div className="flex items-center gap-1.5 font-semibold text-brand">
           <ShieldCheck className="h-4 w-4 shrink-0" />
           <span>פרטיות מלאה בין משפחות</span>

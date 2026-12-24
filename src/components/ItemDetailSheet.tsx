@@ -493,7 +493,7 @@ export function ItemDetailSheet({
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-black/45 backdrop-blur-sm sm:items-center sm:p-4"
+        className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-black/45 sm:items-center sm:p-4"
         onClick={() => {
           if (!isBusy) onClose();
         }}
@@ -622,7 +622,7 @@ export function ItemDetailSheet({
           </div>
 
           {/* Pinned Action Footer with Two-Step Delete Confirmation */}
-          <div className="shrink-0 border-t border-hairline/75 bg-card/55 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md sm:px-5">
+          <div className="shrink-0 border-t border-hairline/75 bg-card-solid px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-5">
             {confirmDelete ? (
               <div className="flex items-center justify-between gap-2 rounded-2xl border border-danger/25 bg-danger-soft/75 px-3 py-2">
                 <span className="text-xs font-semibold text-danger">

@@ -88,7 +88,7 @@ export function SignOutButton({
   };
 
   const baseClass = iconOnly
-    ? "liquid-orb inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-ink disabled:opacity-60"
+    ? "control-orb inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:text-ink disabled:opacity-60"
     : variant === "solid"
       ? "liquid-brand-btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold disabled:opacity-60"
       : variant === "menu"

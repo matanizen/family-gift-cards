@@ -57,7 +57,7 @@ export function SmartScanAttachmentPicker({
   onTriggerManualE2eeScan,
 }: SmartScanAttachmentPickerProps) {
   return (
-    <div className="min-w-0 space-y-2.5 rounded-[22px] border border-dashed border-brand/35 bg-brand-soft/55 p-3.5 backdrop-blur-sm">
+    <div className="min-w-0 space-y-2.5 rounded-[22px] border border-dashed border-brand/35 bg-brand-soft/55 p-3.5">
       <input
         ref={fileInputRef}
         id="smart-scan-file-input"

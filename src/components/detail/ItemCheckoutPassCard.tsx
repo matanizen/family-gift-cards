@@ -41,9 +41,9 @@ export function ItemCheckoutPassCard({
 }: ItemCheckoutPassCardProps) {
   return (
     <>
-      {/* Unified Checkout Pass Card (Code + Barcode/QR + PIN in one clean glass surface) */}
+      {/* Unified Checkout Pass Card (Code + Barcode/QR + PIN on one solid, max-contrast surface) */}
       {(cardCode || pinCode) && (
-        <div className="divide-y divide-hairline/70 overflow-hidden rounded-[22px] border border-hairline/80 bg-card/75 backdrop-blur-sm">
+        <div className="divide-y divide-hairline/70 overflow-hidden rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm">
           {cardCode && (
             <div className="flex items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0 flex-1 text-right">
@@ -206,7 +206,7 @@ export function ItemCheckoutPassCard({
 
       {/* Document Reference / Policy Number Box with One-Tap Copy */}
       {docRefNumber && (
-        <div className="flex items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card/75 px-4 py-3 backdrop-blur-sm">
+        <div className="flex items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm px-4 py-3">
           <div className="min-w-0 flex-1 text-right">
             <div className="text-[11px] font-medium text-ink-muted">
               מספר פוליסה / אסמכתא

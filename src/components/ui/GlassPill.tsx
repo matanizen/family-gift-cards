@@ -16,7 +16,7 @@ const VARIANT_CLASSES: Record<GlassPillVariant, string> = {
   warning: "bg-warning-soft text-warning",
   danger: "bg-danger-soft text-danger",
   success: "bg-success-soft text-success",
-  glass: "liquid-pill text-ink",
+  glass: "control-pill text-ink",
 };
 
 const SIZE_CLASSES: Record<GlassPillSize, string> = {

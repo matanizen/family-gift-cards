@@ -17,7 +17,7 @@ export default function GlobalError({
   return (
     <html lang="he" dir="rtl">
       <body className="flex min-h-dvh items-center justify-center bg-[#edf2f8] px-4 py-10 text-[#0f172a] antialiased">
-        <div className="w-full max-w-md rounded-[30px] border border-white/70 bg-white/85 p-8 text-center shadow-xl backdrop-blur-md">
+        <div className="w-full max-w-md rounded-[30px] border border-black/5 bg-white p-8 text-center shadow-xl">
           <h1 className="text-xl font-bold tracking-tight">
             אירעה תקלה בלתי צפויה
           </h1>

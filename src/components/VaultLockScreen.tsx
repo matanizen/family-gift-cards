@@ -127,7 +127,7 @@ export function VaultLockScreen({
       id="vault-lock-screen"
       className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10"
     >
-      <section className="liquid-glass w-full max-w-md rounded-[32px] p-6 sm:p-8">
+      <section className="surface-card w-full max-w-md rounded-[32px] p-6 sm:p-8">
         <div className="flex flex-col items-center text-center">
           <div className="relative">
             <Image

@@ -148,7 +148,7 @@ export function IosShortcutModal({
       bodyClassName="space-y-4"
     >
       {/* Endpoint URL Card */}
-      <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-3.5 backdrop-blur-sm">
+      <div className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-ink-secondary">
             כתובת ה-API לקיצור הדרך
@@ -181,7 +181,7 @@ export function IosShortcutModal({
       </div>
 
       {/* Personal Intake Token Manager */}
-      <div className="rounded-[22px] border border-hairline/80 bg-card/70 p-4 backdrop-blur-sm">
+      <div className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
         <div className="flex items-center gap-2 text-xs font-bold text-ink">
           <KeyRound className="h-4 w-4 text-brand" />
           <span>טוקן אישי מאובטח</span>

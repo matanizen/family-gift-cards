@@ -328,7 +328,7 @@ export function SmartBalancePanel({
   return (
     <div className="space-y-3">
       {/* Main Balance Summary + Interactive Modes */}
-      <div className="rounded-[22px] border border-hairline/80 bg-card/75 p-3.5 backdrop-blur-sm sm:p-4">
+      <div className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-3.5 sm:p-4">
         <div className="flex items-baseline justify-between gap-2">
           <div>
             <span className="text-[11.5px] font-medium text-ink-muted">
@@ -725,7 +725,7 @@ export function SmartBalancePanel({
 
       {/* Collapsible Usage & Balance History Timeline */}
       {history.length > 0 && (
-        <div className="rounded-[22px] border border-hairline/80 bg-card/65 backdrop-blur-sm">
+        <div className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm">
           <button
             id="balance-history-toggle"
             type="button"

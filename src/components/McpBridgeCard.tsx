@@ -146,7 +146,7 @@ export function McpBridgeCard({
   return (
     <section
       id="settings-mcp-bridge-card"
-      className="rounded-[22px] border border-hairline/80 bg-card/70 backdrop-blur-sm"
+      className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm"
     >
       <button
         id="settings-mcp-bridge-toggle"
