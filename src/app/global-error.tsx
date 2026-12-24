@@ -28,7 +28,7 @@ export default function GlobalError({
             <button
               type="button"
               onClick={() => reset()}
-              className="rounded-full bg-[#007aff] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#0066d6]"
+              className="rounded-full bg-[#0062cc] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#0052ad]"
             >
               נסה שוב
             </button>
