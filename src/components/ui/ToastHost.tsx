@@ -1,6 +1,8 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { CheckCircle2, RotateCcw } from "lucide-react";
+import { useExitPresence } from "@/hooks/useExitPresence";
 
 export interface ToastHostProps {
   message: string | null;
@@ -11,6 +13,8 @@ export interface ToastHostProps {
 
 /**
  * Floating Liquid Glass notification toast anchored above CashierCodeModal (`z-[90]`).
+ * Animates in and out (220ms house curve, opacity-only under reduced
+ * motion); a new message mid-exit interrupts and replaces it.
  */
 export function ToastHost({
   message,
@@ -18,18 +22,22 @@ export function ToastHost({
   onUndo,
   id = "vault-toast",
 }: ToastHostProps) {
-  if (!message) return null;
+  const { rendered, exiting } = useExitPresence(message);
+
+  if (!rendered) return null;
 
   return (
     <div
       id={id}
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-24 z-[90] flex justify-center px-4 sm:bottom-6"
+      data-exiting={exiting || undefined}
+      style={{ "--toast-shift": "8px" } as CSSProperties}
+      className="toast-motion pointer-events-none fixed inset-x-0 bottom-24 z-[90] flex justify-center px-4 sm:bottom-6"
     >
       <div className="liquid-dock pointer-events-auto flex max-w-md items-center gap-2.5 rounded-full px-4 py-2.5 text-xs font-semibold text-ink shadow-xl">
         <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
-        <span className="min-w-0 truncate">{message}</span>
+        <span className="min-w-0 truncate">{rendered}</span>
         {onUndo ? (
           <button
             type="button"

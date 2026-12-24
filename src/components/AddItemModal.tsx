@@ -19,7 +19,7 @@ import {
 } from "@/components/forms/SmartScanAttachmentPicker";
 import { TagEditor } from "@/components/forms/TagEditor";
 import { GLASS_INPUT_CLASS } from "@/components/ui";
-import { useModalLayer } from "@/hooks/useModalLayer";
+import { Drawer, SheetShell } from "@/components/ui/ModalShell";
 import {
   DIRECT_SCAN_MAX_BYTES,
   deleteTempScanFileFromSupabase,
@@ -221,7 +221,9 @@ export function AddItemModal({
     setTags((prev) => prev.filter((t) => t !== tagToRemove));
   };
 
-  useModalLayer({ open: true, onClose, canClose: !saving });
+  // Unguarded animated close, filled by SheetShell (save success path,
+  // where canClose is still false because `saving` has not cleared yet).
+  const forceCloseRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const urls = blobUrlsRef.current;
@@ -724,7 +726,11 @@ export function AddItemModal({
           }
         }
       }
-      onClose();
+      if (forceCloseRef.current) {
+        forceCloseRef.current();
+      } else {
+        onClose();
+      }
     } catch {
       setSaveError("שמירת הפריט נכשלה. נסה שוב.");
       setSaving(false);
@@ -741,33 +747,29 @@ export function AddItemModal({
   const typeCfg = VAULT_TYPE_REGISTRY[itemType];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-black/45 sm:items-center sm:p-4"
-      onClick={() => {
-        if (!saving) onClose();
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="add-item-title"
+    <SheetShell
+      ariaLabelledBy="add-item-title"
+      onClose={onClose}
+      canClose={!saving}
+      forceCloseRef={forceCloseRef}
+      popupClassName="liquid-sheet pb-safe flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
     >
-      <div
-        className="liquid-sheet animate-sheet-up pb-safe flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Pinned Header */}
-        <div className="shrink-0">
+      {({ requestClose }) => (
+        <>
+        {/* Pinned Header (drag zone) */}
+        <div className="shrink-0 touch-none select-none">
           <div className="flex justify-center pt-2.5 sm:hidden">
             <div className="h-1 w-10 rounded-full bg-ink-muted/30" />
           </div>
 
           <div className="flex items-center justify-between border-b border-hairline/80 px-5 py-4">
             <div className="flex items-center gap-2.5">
-              <h2
+              <Drawer.Title
                 id="add-item-title"
                 className="text-lg font-bold tracking-tight text-ink"
               >
                 {isEdit ? "עריכת פריט" : "הוספה לכספת"}
-              </h2>
+              </Drawer.Title>
               {isEdit && (
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${typeCfg.accentClass}`}
@@ -780,7 +782,7 @@ export function AddItemModal({
               id="close-add-modal"
               type="button"
               disabled={saving}
-              onClick={onClose}
+              onClick={requestClose}
               aria-label="סגור"
               className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary hover:bg-hairline disabled:opacity-50"
             >
@@ -1105,7 +1107,8 @@ export function AddItemModal({
             </button>
           )}
         </form>
-      </div>
-    </div>
+        </>
+      )}
+    </SheetShell>
   );
 }
