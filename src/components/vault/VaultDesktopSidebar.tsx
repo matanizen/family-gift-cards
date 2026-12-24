@@ -61,7 +61,7 @@ export function VaultDesktopSidebar({
   onManualRefresh,
 }: VaultDesktopSidebarProps) {
   return (
-    <aside className="glass-nav-rail hidden lg:sticky lg:top-4 lg:my-4 lg:mr-4 lg:flex lg:h-[calc(100dvh-2rem)] lg:w-68 lg:shrink-0 lg:flex-col lg:justify-between lg:rounded-[30px] lg:p-5">
+    <aside className="glass-nav-rail hidden lg:sticky lg:top-4 lg:my-4 lg:mr-4 lg:flex lg:h-[calc(100dvh-2rem)] lg:w-68 lg:overflow-y-auto lg:shrink-0 lg:flex-col lg:justify-between lg:rounded-[30px] lg:p-5">
       <div>
         <div className="flex items-center gap-3 px-1">
           <Image

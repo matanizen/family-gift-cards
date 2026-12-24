@@ -100,6 +100,7 @@ export function ItemCheckoutPassCard({
                     <button
                       id="sheet-code-format-barcode"
                       type="button"
+                      aria-pressed={effectiveCodeFormat === "barcode"}
                       disabled={!cardCodeSupportsBarcode}
                       onClick={() => onSelectCodeFormat("barcode")}
                       className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors duration-200 disabled:opacity-40 ${
@@ -114,6 +115,7 @@ export function ItemCheckoutPassCard({
                     <button
                       id="sheet-code-format-qr"
                       type="button"
+                      aria-pressed={effectiveCodeFormat === "qr"}
                       onClick={() => onSelectCodeFormat("qr")}
                       className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors duration-200 ${
                         effectiveCodeFormat === "qr"

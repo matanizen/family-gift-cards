@@ -1,5 +1,18 @@
 @import "tailwindcss";
 
+/* Hover is a fine-pointer affordance only (issue #66): Tailwind v4 already
+ * gates `hover:` behind (hover: hover); adding (pointer: fine) also keeps
+ * hover styles off coarse-pointer devices that report hover capability
+ * (stuck hover after tap on iOS). This redefines the variant for every
+ * `hover:` / `group-hover:` utility in the app at once. */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
 :root {
   /* Apple iOS 26 Liquid Glass — Silver Mist & Ocean Blue (Light Mode) */
   --surface-canvas: #edf2f8;
@@ -20,6 +33,9 @@
   --brand-primary: #007aff; /* accent/fill identity only — not small text */
   --brand-primary-hover: #0062cc;
   --brand-text: #005ec2; /* 4.84:1 on brand-soft/canvas, 5.52:1 on canvas */
+  /* Focus ring (issue #68): ≥3:1 against every adjacent surface it can sit
+     on — white 4.02:1, canvas 3.57:1, black (cashier) 5.23:1. */
+  --focus-ring: #007aff;
   --brand-soft: rgba(0, 122, 255, 0.11);
 
   --accent-gold: #8f5508; /* 4.90:1 on gold-soft/canvas, 5.38:1 on canvas */
@@ -92,6 +108,8 @@
     --brand-primary: #2997ff;
     --brand-primary-hover: #47a6ff;
     --brand-text: #47a6ff; /* 4.87:1 on brand-soft/card; #2997ff was 4.15:1 there */
+    /* Focus ring: white checkout surface 3.02:1, dark card 5.45:1, black 6.96:1. */
+    --focus-ring: #2997ff;
     --brand-soft: rgba(41, 151, 255, 0.18);
 
     --accent-gold: #ffb340;
@@ -150,6 +168,7 @@
   --brand-primary: #2997ff;
   --brand-primary-hover: #47a6ff;
   --brand-text: #47a6ff; /* 4.87:1 on brand-soft/card; #2997ff was 4.15:1 there */
+  --focus-ring: #2997ff;
   --brand-soft: rgba(41, 151, 255, 0.18);
 
   --accent-gold: #ffb340;
@@ -257,6 +276,74 @@ body::before {
   background-image: var(--canvas-mesh);
 }
 
+/* ============================================================================
+ * Interactive floor (issue #68): every tappable element gets a ≥44×44px hit
+ * area and a ≥3:1 focus-visible ring, by default, so a new small button
+ * cannot silently regress below HIG size. In @layer base so utilities still
+ * win for intentional sizing above the floor (h-12, w-full, …); min-height /
+ * min-width compose with height/width utilities instead of replacing them.
+ * Checkbox/radio keep their glyph size — their wrapping <label> is the
+ * 44px target. Hidden file inputs are triggered by 44px buttons.
+ * ============================================================================ */
+@layer base {
+  :where(button, [role="button"], summary, a[href]) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  :where(
+    input:not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="file"],
+        [type="hidden"]
+      ),
+    select,
+    textarea
+  ) {
+    min-height: 44px;
+  }
+
+  /* One consistent keyboard focus ring (≥3:1, see --focus-ring). Text
+   * inputs/selects also match :focus-visible on tap, which is the desired
+   * "where am I typing" cue. Modal popups keep outline-none: they are
+   * containers, not tappable elements, and focus inside them rings. */
+  :where(
+    button,
+    [role="button"],
+    [role="tab"],
+    [role="radio"],
+    [role="menuitem"],
+    summary,
+    a[href],
+    input,
+    select,
+    textarea,
+    [tabindex]
+  ):focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* On the opaque blue hero the blue ring would vanish (1.0–1.6:1);
+   * white is ≥4.5:1 there and against the dark expiry capsule. */
+  .hero-surface :focus-visible {
+    outline-color: #ffffff;
+  }
+
+  /* Anchor jumps / focus scrolling clear the sticky glass header
+   * (mobile: title row + search row; desktop: single row). */
+  html {
+    scroll-padding-top: calc(8rem + env(safe-area-inset-top, 0px));
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-top: 5.5rem;
+    }
+  }
+}
+
 /* Normalize iOS Safari date inputs so they match text/select inputs in width and alignment */
 input[type="date"] {
   -webkit-appearance: none;
@@ -334,12 +421,23 @@ input[type="date"]::-webkit-date-and-time-value {
     border-color 180ms ease;
 }
 
-.vault-card:hover {
-  border-color: var(--border-strong);
-  box-shadow:
-    0 4px 10px var(--glass-shadow-sm),
-    0 16px 34px -16px var(--glass-shadow-hover);
-  transform: translateY(-1px);
+/* Hover-lift only where hover is real (issue #66) — never stuck after a
+ * tap on touch. Press feedback is the touch equivalent: the card scales
+ * on touch-down and springs back on release/cancel via the transition
+ * above. Pressing an inner action (copy / barcode / tag) must not scale
+ * the whole card, hence the :has() guard. */
+@media (hover: hover) and (pointer: fine) {
+  .vault-card:hover {
+    border-color: var(--border-strong);
+    box-shadow:
+      0 4px 10px var(--glass-shadow-sm),
+      0 16px 34px -16px var(--glass-shadow-hover);
+    transform: translateY(-1px);
+  }
+}
+
+.vault-card:active:not(:has(button:active)) {
+  transform: scale(0.98);
 }
 
 /* Solid control pill (search field, filter pills, secondary buttons).
@@ -385,8 +483,10 @@ input[type="date"]::-webkit-date-and-time-value {
     box-shadow 160ms ease;
 }
 
-.control-orb:hover {
-  background-color: var(--surface-card-solid);
+@media (hover: hover) and (pointer: fine) {
+  .control-orb:hover {
+    background-color: var(--surface-card-solid);
+  }
 }
 
 .control-orb:active {
@@ -414,11 +514,13 @@ input[type="date"]::-webkit-date-and-time-value {
     box-shadow 160ms ease;
 }
 
-.liquid-brand-btn:hover {
-  filter: brightness(1.05);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.56),
-    0 14px 28px -8px rgba(0, 122, 255, 0.65);
+@media (hover: hover) and (pointer: fine) {
+  .liquid-brand-btn:hover {
+    filter: brightness(1.05);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.56),
+      0 14px 28px -8px rgba(0, 122, 255, 0.65);
+  }
 }
 
 .liquid-brand-btn:active {
@@ -806,10 +908,32 @@ input[type="date"]::-webkit-date-and-time-value {
     transition: none;
   }
 
-  .vault-card:hover,
+  @media (hover: hover) and (pointer: fine) {
+    .vault-card:hover {
+      transform: none;
+    }
+  }
+
   .control-orb:active,
   .liquid-brand-btn:active {
     transform: none;
+  }
+
+  /* Press feedback without motion (issue #66): no scale anywhere —
+   * including active:scale-* utilities (Tailwind v4 uses the `scale`
+   * property) — opacity dips instead, on the card and on buttons. */
+  .vault-card:active:not(:has(button:active)) {
+    transform: none;
+    opacity: 0.85;
+  }
+
+  .vault-card.opacity-60:active:not(:has(button:active)) {
+    opacity: 0.5;
+  }
+
+  :where(button, [role="button"], a[href]):active {
+    scale: none;
+    opacity: 0.85;
   }
 
   .liquid-tab-indicator,

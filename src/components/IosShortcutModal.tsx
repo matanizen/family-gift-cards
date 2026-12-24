@@ -254,7 +254,7 @@ export function IosShortcutModal({
                 onChange={(e) => setLabelInput(e.target.value)}
                 placeholder="שם המכשיר (למשל: אייפון של מתן)"
                 maxLength={60}
-                className="h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card/90 px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none sm:text-xs"
+                className="h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card/90 px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-xs"
               />
               <GlassButton
                 id="create-intake-token-button"

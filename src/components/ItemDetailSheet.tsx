@@ -648,6 +648,7 @@ export function ItemDetailSheet({
                   <button
                     id="toggle-used-button"
                     type="button"
+                    aria-pressed={isUsed}
                     disabled={isBusy || isOffline}
                     title={
                       isOffline

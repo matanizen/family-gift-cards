@@ -41,16 +41,16 @@ export function TagEditor({
           {tags.map((tag) => (
             <span
               key={tag}
-              className="inline-flex items-center gap-1 rounded-full bg-brand-soft py-1 pr-2.5 pl-1.5 text-xs font-semibold text-brand-text"
+              className="inline-flex items-center gap-0.5 rounded-full bg-brand-soft py-0.5 pr-3 pl-0.5 text-xs font-semibold text-brand-text"
             >
               <span>#{tag}</span>
               <button
                 type="button"
                 aria-label={`הסר תגית ${tag}`}
                 onClick={() => onRemoveTag(tag)}
-                className="flex h-4 w-4 items-center justify-center rounded-full hover:bg-brand-solid hover:text-white"
+                className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-brand-solid hover:text-white"
               >
-                <X className="h-3 w-3" />
+                <X className="h-3.5 w-3.5" />
               </button>
             </span>
           ))}
@@ -98,7 +98,7 @@ export function TagEditor({
               key={suggestion}
               type="button"
               onClick={() => onAddTags(suggestion)}
-              className="rounded-full border border-hairline bg-card/75 px-3 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:bg-brand-soft hover:text-brand-text"
+              className="min-h-11 rounded-full border border-hairline bg-card/75 px-3 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:bg-brand-soft hover:text-brand-text"
             >
               + {suggestion}
             </button>

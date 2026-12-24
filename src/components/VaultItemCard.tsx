@@ -76,6 +76,9 @@ export const VaultItemCard = memo(function VaultItemCard({
     <article
       id={`vault-card-${item.id}`}
       onClick={() => onSelect(item)}
+      // iOS Safari only applies :active (the press scale, #66) to
+      // non-button elements that carry a touchstart listener.
+      onTouchStart={() => {}}
       className={`vault-card group relative cursor-pointer rounded-[22px] p-3.5 sm:rounded-[24px] sm:p-4 ${
         isUsedOrArchived ? "opacity-60" : ""
       }`}
@@ -89,7 +92,7 @@ export const VaultItemCard = memo(function VaultItemCard({
             onSelect(item);
           }
         }}
-        className="rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+        className="rounded-xl"
       >
         {/* Top Row: Icon + Brand/Title + Balance / Category */}
         <div className="flex items-start justify-between gap-3">
@@ -231,13 +234,14 @@ export const VaultItemCard = memo(function VaultItemCard({
               <button
                 key={tag}
                 type="button"
+                aria-pressed={isActiveTag}
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectTag?.(tag);
                 }}
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium transition-all ${
+                className={`inline-flex min-h-11 items-center rounded-full px-3 py-0.5 text-[11px] font-medium transition-all ${
                   isActiveTag
-                    ? "liquid-pill-active"
+                    ? "liquid-pill-active font-semibold underline decoration-2 underline-offset-4"
                     : "bg-subtle/65 text-ink-muted hover:bg-brand-soft hover:text-brand-text"
                 }`}
               >
@@ -273,7 +277,7 @@ export const VaultItemCard = memo(function VaultItemCard({
                   e.stopPropagation();
                   onShowCashierCode(item);
                 }}
-                className="inline-flex h-7.5 w-7.5 items-center justify-center rounded-full bg-brand-soft text-brand-text transition-all hover:bg-brand-solid hover:text-white active:scale-95"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-brand-soft text-brand-text transition-all hover:bg-brand-solid hover:text-white active:scale-95"
               >
                 <ScanBarcode className="h-3.5 w-3.5" />
               </button>
@@ -285,7 +289,7 @@ export const VaultItemCard = memo(function VaultItemCard({
                 e.stopPropagation();
                 onCopyCode(item.id, code);
               }}
-              className={`inline-flex h-7.5 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-semibold transition-all active:scale-95 ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[11.5px] font-semibold transition-all active:scale-95 ${
                 isCopied
                   ? "bg-success-soft text-success"
                   : "bg-subtle/85 text-ink-secondary hover:bg-brand-soft hover:text-brand-text"

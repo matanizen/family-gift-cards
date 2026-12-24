@@ -784,7 +784,7 @@ export function AddItemModal({
               disabled={saving}
               onClick={requestClose}
               aria-label="סגור"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary hover:bg-hairline disabled:opacity-50"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary hover:bg-hairline disabled:opacity-50"
             >
               <X className="h-4 w-4" />
             </button>
@@ -844,6 +844,7 @@ export function AddItemModal({
                       key={type}
                       id={`pick-type-${type}`}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => {
                         dirtyFieldsRef.current.add("itemType");
                         setItemType(type);
@@ -1007,7 +1008,7 @@ export function AddItemModal({
                   setNotes(e.target.value);
                 }}
                 placeholder="איפה מממשים, פרטים נוספים..."
-                className="block w-full min-w-0 max-w-full rounded-2xl border border-hairline bg-card/75 px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none sm:text-sm"
+                className="block w-full min-w-0 max-w-full rounded-2xl border border-hairline bg-card/75 px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card sm:text-sm"
               />
             </div>
           </div>

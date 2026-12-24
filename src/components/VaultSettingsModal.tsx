@@ -75,7 +75,7 @@ const THEME_OPTIONS: {
 ];
 
 const INPUT_CLASS =
-  "block h-10 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/85 px-3 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none sm:text-xs";
+  "block h-10 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/85 px-3 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card sm:text-xs";
 
 function formatMbLabel(bytes: number): string {
   const mb = Math.max(0, bytes) / (1024 * 1024);
@@ -383,6 +383,7 @@ export function VaultSettingsModal({
                       <button
                         key={vault.id}
                         type="button"
+                        aria-pressed={isActive}
                         disabled={isBusy || isActive}
                         onClick={() => handleSwitchHousehold(vault)}
                         className={`flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 text-right transition-colors ${

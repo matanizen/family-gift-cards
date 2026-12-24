@@ -38,7 +38,7 @@ interface VaultLockScreenProps {
 }
 
 const INPUT_CLASS =
-  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/85 px-3.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none sm:text-sm";
+  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/85 px-3.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card sm:text-sm";
 
 export function VaultLockScreen({
   currentMember,
@@ -223,13 +223,14 @@ export function VaultLockScreen({
                   value={passphrase}
                   onChange={(e) => setPassphrase(e.target.value)}
                   placeholder="הזן סיסמת כספת..."
-                  className={`${INPUT_CLASS} pl-10`}
+                  className={`${INPUT_CLASS} pl-11`}
                 />
                 <button
                   type="button"
+                  aria-pressed={showPassphrase}
                   onClick={() => setShowPassphrase((v) => !v)}
                   aria-label={showPassphrase ? "הסתר סיסמה" : "הצג סיסמה"}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+                  className="absolute left-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted hover:text-ink"
                 >
                   {showPassphrase ? (
                     <EyeOff className="h-4 w-4" />
@@ -260,7 +261,7 @@ export function VaultLockScreen({
             </div>
           )}
 
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-secondary">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs text-ink-secondary">
             <input
               type="checkbox"
               checked={rememberDevice}

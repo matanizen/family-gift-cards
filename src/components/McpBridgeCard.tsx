@@ -276,7 +276,7 @@ export function McpBridgeCard({
               onChange={(e) => setLabel(e.target.value)}
               maxLength={60}
               placeholder="שם הטוקן (למשל AI Chief of Staff)"
-              className="block h-10 min-w-0 flex-1 appearance-none rounded-2xl border border-hairline bg-card/85 px-3 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card focus:outline-none sm:text-xs"
+              className="block h-10 min-w-0 flex-1 appearance-none rounded-2xl border border-hairline bg-card/85 px-3 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card sm:text-xs"
             />
             <GlassButton
               id="mcp-bridge-create-button"

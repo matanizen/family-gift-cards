@@ -10,10 +10,10 @@ import type {
  * Always uses `text-base sm:text-sm` (16px on mobile) to prevent iOS Safari focus auto-zoom.
  */
 export const GLASS_INPUT_CLASS =
-  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/80 px-3.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none sm:text-sm";
+  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/80 px-3.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card sm:text-sm";
 
 export const GLASS_TEXTAREA_CLASS =
-  "block w-full min-w-0 max-w-full rounded-2xl border border-hairline bg-card/80 p-3.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card focus:outline-none sm:text-sm";
+  "block w-full min-w-0 max-w-full rounded-2xl border border-hairline bg-card/80 p-3.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card sm:text-sm";
 
 export interface FormFieldProps {
   label: ReactNode;
