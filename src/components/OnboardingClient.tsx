@@ -189,7 +189,7 @@ export function OnboardingClient({
             }}
             className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold transition-colors ${
               mode === "create"
-                ? "text-brand"
+                ? "text-brand-text"
                 : "text-ink-secondary hover:text-ink"
             }`}
           >
@@ -207,7 +207,7 @@ export function OnboardingClient({
             }}
             className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold transition-colors ${
               mode === "join"
-                ? "text-brand"
+                ? "text-brand-text"
                 : "text-ink-secondary hover:text-ink"
             }`}
           >
@@ -318,7 +318,7 @@ export function OnboardingClient({
 
       {/* Security Assurance Box */}
       <div className="mt-6 space-y-1.5 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-3.5 text-xs text-ink-secondary">
-        <div className="flex items-center gap-1.5 font-semibold text-brand">
+        <div className="flex items-center gap-1.5 font-semibold text-brand-text">
           <ShieldCheck className="h-4 w-4 shrink-0" />
           <span>פרטיות מלאה בין משפחות</span>
         </div>
@@ -330,10 +330,10 @@ export function OnboardingClient({
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-hairline/70 pt-4 text-xs text-ink-muted">
         <div className="flex items-center gap-3">
-          <Link href="/privacy" className="hover:text-brand hover:underline">
+          <Link href="/privacy" className="hover:text-brand-text hover:underline">
             פרטיות
           </Link>
-          <Link href="/terms" className="hover:text-brand hover:underline">
+          <Link href="/terms" className="hover:text-brand-text hover:underline">
             תנאי שימוש
           </Link>
         </div>
@@ -343,7 +343,7 @@ export function OnboardingClient({
         {!isLiveMode && (
           <Link
             href="/"
-            className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
+            className="inline-flex items-center gap-1 font-semibold text-brand-text hover:underline"
           >
             <Lock className="h-3.5 w-3.5" />
             <span>חזרה לדמו</span>
