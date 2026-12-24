@@ -93,7 +93,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-full bg-canvas text-ink selection:bg-brand-soft selection:text-brand">
+      <body className="min-h-full bg-canvas text-ink selection:bg-brand-soft selection:text-brand-text">
         {children}
         {IS_VERCEL_DEPLOYMENT && (
           <>

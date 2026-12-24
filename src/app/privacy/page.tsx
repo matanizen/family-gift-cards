@@ -41,7 +41,7 @@ export default function PrivacyPolicyPage() {
         <div className="mt-6 space-y-5 text-sm leading-relaxed text-ink-secondary">
           <section className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
             <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-              <Lock className="h-4 w-4 text-brand" />
+              <Lock className="h-4 w-4 text-brand-text" />
               1. איזה מידע אנחנו אוספים
             </h2>
             <ul className="mt-2 list-disc space-y-1.5 pr-5">
@@ -133,7 +133,7 @@ export default function PrivacyPolicyPage() {
         </div>
 
         <footer className="mt-6 flex items-center justify-between border-t border-hairline/70 pt-4 text-xs text-ink-muted">
-          <Link href="/terms" className="font-semibold text-brand hover:underline">
+          <Link href="/terms" className="font-semibold text-brand-text hover:underline">
             מעבר לתנאי השימוש
           </Link>
           <Link href="/login" className="hover:text-ink hover:underline">
