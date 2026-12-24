@@ -12,6 +12,10 @@ import {
   loadOfflineVaultSnapshot,
   saveOfflineVaultSnapshot,
 } from "@/lib/offline-cache";
+import {
+  SNAPSHOT_DEBOUNCE_MS,
+  createDebouncedController,
+} from "@/lib/vault-pagination";
 import type { VaultItem } from "@/types/vault";
 
 export interface UseOfflineVaultOptions {
@@ -152,9 +156,13 @@ export function useOfflineVault({
     };
   }, [isOnline]);
 
+  const hasSavedInitialSnapshotRef = useRef(false);
+
   // Persist sanitized vault items to IndexedDB whenever genuinely online so
   // offline reloads always recover the latest codes, PINs, and balances.
-  // In Zero-Knowledge E2EE mode, snapshots are AES-256-GCM encrypted with `e2eeVaultKey`.
+  // First snapshot writes immediately for instant offline readiness; subsequent
+  // bursts (rapid edits, pagination loads, realtime patches, E2EE decryption)
+  // are debounced (800ms) and flushed immediately if the tab hides.
   useEffect(() => {
     if (!isOnline || (typeof navigator !== "undefined" && !navigator.onLine)) {
       return;
@@ -166,16 +174,43 @@ export function useOfflineVault({
       return;
     }
     let cancelled = false;
-    void saveOfflineVaultSnapshot(ownerKey, items, {
-      isE2eeMode,
-      e2eeVaultKey,
-    }).then((savedAt) => {
-      if (!cancelled && savedAt) {
-        setLastSyncedAt(savedAt);
+    const persistNow = () => {
+      hasSavedInitialSnapshotRef.current = true;
+      void saveOfflineVaultSnapshot(ownerKey, items, {
+        isE2eeMode,
+        e2eeVaultKey,
+      }).then((savedAt) => {
+        if (!cancelled && savedAt) {
+          setLastSyncedAt(savedAt);
+        }
+      });
+    };
+
+    if (!hasSavedInitialSnapshotRef.current) {
+      persistNow();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const debouncer = createDebouncedController(SNAPSHOT_DEBOUNCE_MS);
+    debouncer.schedule(persistNow);
+
+    const handleVisibilityHide = () => {
+      if (document.visibilityState === "hidden") {
+        debouncer.flush();
       }
-    });
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityHide);
+    }
+
     return () => {
       cancelled = true;
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityHide);
+      }
+      debouncer.cancel();
     };
   }, [isOnline, isE2eeMode, e2eeVaultKey, ownerKey, items]);
 

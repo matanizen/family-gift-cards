@@ -4,7 +4,11 @@ import { VaultWorkspace } from "@/components/VaultWorkspace";
 import { DEMO_VAULT_ITEMS } from "@/data/demo-items";
 import { getAuthorizedFamilyMember } from "@/lib/auth";
 import { resolveHouseholdDek } from "@/lib/crypto/household-dek";
-import { listFamilyMembers, listVaultItems } from "@/lib/vault-repository";
+import {
+  getHouseholdVaultAggregates,
+  listFamilyMembers,
+  listVaultItemsPage,
+} from "@/lib/vault-repository";
 
 /**
  * Authenticated server loader wrapped in <Suspense> per Next.js 16 Cache Components:
@@ -31,8 +35,9 @@ async function AuthenticatedVaultLoader() {
     createIfMissing: false,
   });
 
-  const [items, familyMembers] = await Promise.all([
-    listVaultItems(auth.member.householdId, dek),
+  const [page, aggregates, familyMembers] = await Promise.all([
+    listVaultItemsPage(auth.member.householdId, dek),
+    getHouseholdVaultAggregates(auth.member.householdId),
     auth.member.role === "admin"
       ? listFamilyMembers(
           auth.member.householdId,
@@ -45,7 +50,9 @@ async function AuthenticatedVaultLoader() {
   return (
     <VaultWorkspace
       key={auth.member.householdId}
-      initialItems={items}
+      initialItems={page.items}
+      initialTotalCount={page.totalCount}
+      initialAggregates={aggregates}
       isLiveMode={true}
       currentMember={auth.member}
       households={auth.households}

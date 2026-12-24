@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import type { VaultAggregatesSnapshot } from "@/lib/vault-pagination";
 import { sortVaultItems, type VaultSortOption } from "@/lib/vault-sort";
 import {
   DOCUMENT_CATEGORIES,
@@ -34,6 +35,8 @@ export interface UseVaultFiltersOptions {
   activeTagFilter: string | null;
   searchQuery: string;
   sortBy: VaultSortOption;
+  serverAggregates?: VaultAggregatesSnapshot | null;
+  isTruncated?: boolean;
 }
 
 export function useVaultFilters({
@@ -45,6 +48,8 @@ export function useVaultFilters({
   activeTagFilter,
   searchQuery,
   sortBy,
+  serverAggregates = null,
+  isTruncated = false,
 }: UseVaultFiltersOptions) {
   // Merge default document categories with any user-defined custom categories present in items
   const allDocumentCategories = useMemo(() => {
@@ -123,21 +128,40 @@ export function useVaultFilters({
       (a.expiresAt ?? "9999").localeCompare(b.expiresAt ?? "9999")
     );
 
+    // When only a page of a large standard-mode vault is loaded, use exact
+    // SQL-computed aggregates so hero balances & counts always cover 100% of items.
+    const useSqlTotals = Boolean(
+      isTruncated && serverAggregates && serverAggregates.e2eeCount === 0
+    );
+    const effectiveTotals: Record<CurrencyCode, number> = useSqlTotals
+      ? {
+          ILS: serverAggregates!.totalsByCurrency.ILS,
+          USD: serverAggregates!.totalsByCurrency.USD,
+          EUR: serverAggregates!.totalsByCurrency.EUR,
+        }
+      : totalsByCurrency;
+    const effectiveActiveVouchers = useSqlTotals
+      ? serverAggregates!.activeVouchersCount
+      : activeVouchersCount;
+    const effectiveDocuments = useSqlTotals
+      ? serverAggregates!.documentsCount
+      : documentsCount;
+
     const secondaryCurrencies = (["USD", "EUR"] as CurrencyCode[]).filter(
-      (c) => totalsByCurrency[c] > 0
+      (c) => effectiveTotals[c] > 0
     );
 
     return {
-      totalBalanceIls: totalsByCurrency.ILS,
-      totalsByCurrency,
+      totalBalanceIls: effectiveTotals.ILS,
+      totalsByCurrency: effectiveTotals,
       secondaryCurrencies,
-      activeVouchersCount,
-      documentsCount,
+      activeVouchersCount: effectiveActiveVouchers,
+      documentsCount: effectiveDocuments,
       expiringSoon,
       expiringVouchersSoon,
       expiredActive,
     };
-  }, [items, todayIso]);
+  }, [items, todayIso, isTruncated, serverAggregates]);
 
   // Auto-recover if the last document under a custom category was deleted or recategorized
   const effectiveDocCategoryFilter = useMemo(() => {

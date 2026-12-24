@@ -17,6 +17,8 @@ export interface UseVaultRealtimeOptions {
   isFormOpenRef: MutableRefObject<boolean>;
   lastLocalMutationAtRef: MutableRefObject<number>;
   onRefresh: () => void;
+  onItemDeleted?: (itemId: string) => void;
+  onItemUpserted?: (itemId: string) => Promise<void> | void;
   showToast: (message: string) => void;
 }
 
@@ -28,6 +30,8 @@ export function useVaultRealtime({
   isFormOpenRef,
   lastLocalMutationAtRef,
   onRefresh,
+  onItemDeleted,
+  onItemUpserted,
   showToast,
 }: UseVaultRealtimeOptions) {
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -38,9 +42,13 @@ export function useVaultRealtime({
   const realtimeStatusRef = useRef<string>("INIT");
   const realtimeRetryAttemptRef = useRef<number>(0);
   const onRefreshRef = useRef(onRefresh);
+  const onItemDeletedRef = useRef(onItemDeleted);
+  const onItemUpsertedRef = useRef(onItemUpserted);
 
   useEffect(() => {
     onRefreshRef.current = onRefresh;
+    onItemDeletedRef.current = onItemDeleted;
+    onItemUpsertedRef.current = onItemUpserted;
   });
 
   // Auto-sync when iPhone PWA resumes from background (>=5s away or dropped Realtime socket)
@@ -90,8 +98,9 @@ export function useVaultRealtime({
     };
   }, [isLiveMode, isOnline, isFormOpenRef]);
 
-  // Lightweight Supabase Realtime sync with bounded exponential backoff reconnect
-  // so edits/spends/deletes on a partner's phone stay live even after iOS suspension.
+  // Targeted Supabase Realtime sync with bounded exponential backoff reconnect:
+  // applies single-row DELETE/INSERT/UPDATE patches directly without full-vault
+  // `router.refresh()` reloads, falling back to full refresh only on bulk bursts.
   useEffect(() => {
     if (!isLiveMode || !isOnline || !activeHouseholdId) {
       realtimeStatusRef.current = "OFFLINE";
@@ -101,6 +110,10 @@ export function useVaultRealtime({
     let cancelled = false;
     let debounceTimer: number | null = null;
     let reconnectTimer: number | null = null;
+    const pendingUpsertIds = new Set<string>();
+    const pendingDeleteIds = new Set<string>();
+    let needsFullRefresh = false;
+
     let supabase: ReturnType<typeof createSupabaseBrowserClient> | null = null;
     try {
       supabase = createSupabaseBrowserClient();
@@ -110,20 +123,110 @@ export function useVaultRealtime({
 
     realtimeStatusRef.current = "CONNECTING";
 
-    const scheduleRemoteRefresh = () => {
+    const flushPendingRealtimeChanges = () => {
+      debounceTimer = null;
+      if (cancelled || isFormOpenRef.current) return;
+
+      const deleteIds = Array.from(pendingDeleteIds);
+      const upsertIds = Array.from(pendingUpsertIds);
+      const shouldFullRefresh =
+        needsFullRefresh || deleteIds.length + upsertIds.length > 5;
+
+      pendingDeleteIds.clear();
+      pendingUpsertIds.clear();
+      needsFullRefresh = false;
+
+      if (shouldFullRefresh) {
+        onRefreshRef.current();
+        showToast("הכספת עודכנה ממכשיר אחר");
+        return;
+      }
+
+      if (deleteIds.length > 0 && onItemDeletedRef.current) {
+        for (const id of deleteIds) {
+          onItemDeletedRef.current(id);
+        }
+      }
+
+      if (upsertIds.length > 0) {
+        if (onItemUpsertedRef.current) {
+          void Promise.allSettled(
+            upsertIds.map((id) => onItemUpsertedRef.current?.(id))
+          );
+        } else {
+          onRefreshRef.current();
+        }
+      }
+
+      if (deleteIds.length > 0 || upsertIds.length > 0) {
+        showToast("הכספת עודכנה ממכשיר אחר");
+      }
+    };
+
+    const scheduleRealtimeFlush = () => {
+      if (debounceTimer !== null) {
+        window.clearTimeout(debounceTimer);
+      }
+      debounceTimer = window.setTimeout(flushPendingRealtimeChanges, 400);
+    };
+
+    const handleVaultItemChange = (payload: {
+      eventType?: string;
+      new?: Record<string, unknown> | null;
+      old?: Record<string, unknown> | null;
+    }) => {
       if (new Date().getTime() - lastLocalMutationAtRef.current < 2500) {
         return;
       }
       if (isFormOpenRef.current) return;
-      if (debounceTimer !== null) {
-        window.clearTimeout(debounceTimer);
+
+      const eventType = payload.eventType;
+      if (eventType === "DELETE") {
+        const deletedId =
+          typeof payload.old?.id === "string" ? payload.old.id : null;
+        if (deletedId && onItemDeletedRef.current) {
+          pendingUpsertIds.delete(deletedId);
+          pendingDeleteIds.add(deletedId);
+        } else {
+          needsFullRefresh = true;
+        }
+      } else if (eventType === "INSERT" || eventType === "UPDATE") {
+        const changedId =
+          typeof payload.new?.id === "string" ? payload.new.id : null;
+        if (changedId && onItemUpsertedRef.current) {
+          pendingDeleteIds.delete(changedId);
+          pendingUpsertIds.add(changedId);
+        } else {
+          needsFullRefresh = true;
+        }
+      } else {
+        needsFullRefresh = true;
       }
-      debounceTimer = window.setTimeout(() => {
-        debounceTimer = null;
-        if (isFormOpenRef.current) return;
-        onRefreshRef.current();
-        showToast("הכספת עודכנה ממכשיר אחר");
-      }, 600);
+
+      scheduleRealtimeFlush();
+    };
+
+    const handleAttachmentChange = (payload: {
+      new?: Record<string, unknown> | null;
+      old?: Record<string, unknown> | null;
+    }) => {
+      if (new Date().getTime() - lastLocalMutationAtRef.current < 2500) {
+        return;
+      }
+      if (isFormOpenRef.current) return;
+
+      const itemId =
+        typeof payload.new?.item_id === "string"
+          ? payload.new.item_id
+          : typeof payload.old?.item_id === "string"
+            ? payload.old.item_id
+            : null;
+      if (itemId && onItemUpsertedRef.current) {
+        pendingUpsertIds.add(itemId);
+      } else {
+        needsFullRefresh = true;
+      }
+      scheduleRealtimeFlush();
     };
 
     const scheduleReconnect = () => {
@@ -159,7 +262,7 @@ export function useVaultRealtime({
           table: "vault_items",
           filter: householdFilter,
         },
-        scheduleRemoteRefresh
+        handleVaultItemChange
       )
       .on(
         "postgres_changes",
@@ -169,7 +272,7 @@ export function useVaultRealtime({
           table: "item_attachments",
           filter: householdFilter,
         },
-        scheduleRemoteRefresh
+        handleAttachmentChange
       )
       .subscribe((status) => {
         if (cancelled) return;
