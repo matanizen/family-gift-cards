@@ -353,7 +353,7 @@ export function SmartBalancePanel({
           </span>
         </div>
 
-        <div className="mt-1.5 text-balance font-bold leading-none tracking-tight text-ink tabular-nums">
+        <div className="mt-1.5 text-balance font-semibold leading-none tracking-tight text-ink tabular-nums">
           {formatMoney(remainingBalance, currency)}
         </div>
 
