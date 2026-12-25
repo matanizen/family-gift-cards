@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { renderLogo } from "@/lib/logo";
 import {
   DARK_CANVAS_COLOR,
   LIGHT_CANVAS_COLOR,
@@ -25,9 +26,7 @@ import {
 
 const srcDir = new URL("../../", import.meta.url).pathname;
 const read = (rel: string) => readFileSync(join(srcDir, rel), "utf8");
-const iconPng = readFileSync(
-  join(srcDir, "../public/icons/icon-512.png"),
-);
+const iconPng = encodePng(renderLogo(512));
 
 function pixel(image: ReturnType<typeof decodePng>, x: number, y: number) {
   const i = (y * image.width + x) * 4;

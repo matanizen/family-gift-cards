@@ -22,8 +22,8 @@ export {
  * has no flash) with the app icon centered as a rounded square.
  *
  * PNG encode/decode is implemented here (8-bit RGB/RGBA, no
- * interlace) to avoid a new dependency for one image. The icon source
- * is the existing public/icons/icon-512.png.
+ * interlace) to avoid a new dependency for one image. The icon is
+ * rendered in code by src/lib/logo.ts.
  */
 
 /* ------------------------------------------------------------------ */
