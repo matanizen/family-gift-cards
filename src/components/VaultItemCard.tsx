@@ -332,13 +332,17 @@ export const VaultItemCard = memo(function VaultItemCard({
                   e.stopPropagation();
                   onSelectTag?.(tag);
                 }}
-                className={`relative z-10 inline-flex min-h-11 items-center rounded-full px-3 py-0.5 text-caption font-medium transition-control ${
-                  isActiveTag
-                    ? "liquid-pill-active font-semibold underline decoration-2 underline-offset-4"
-                    : "bg-subtle/65 text-ink-muted hover:bg-brand-soft hover:text-brand-text"
-                }`}
+                className="compact-hit relative z-10 inline-flex min-h-11 items-center text-caption font-medium"
               >
-                #{tag}
+                <span
+                  className={`compact-visual inline-flex h-8 items-center rounded-full px-3 transition-control ${
+                    isActiveTag
+                      ? "liquid-pill-active font-semibold underline decoration-2 underline-offset-4"
+                      : "bg-subtle/65 text-ink-muted hover:bg-brand-soft hover:text-brand-text"
+                  }`}
+                >
+                  #{tag}
+                </span>
               </button>
             );
           })}
@@ -370,9 +374,11 @@ export const VaultItemCard = memo(function VaultItemCard({
                   e.stopPropagation();
                   onShowCashierCode(item);
                 }}
-                className="relative z-10 inline-flex h-11 w-11 items-center justify-center rounded-full bg-brand-soft text-brand-text transition-control hover:bg-brand-solid hover:text-white active:scale-95"
+                className="compact-hit relative z-10 inline-flex h-11 w-11 items-center justify-center text-brand-text active:scale-95"
               >
-                <ScanBarcode className="h-3.5 w-3.5" />
+                <span className="compact-visual inline-flex h-9 w-9 items-center justify-center rounded-full bg-brand-soft transition-control hover:bg-brand-solid hover:text-white">
+                  <ScanBarcode className="h-3.5 w-3.5" />
+                </span>
               </button>
             )}
             <button
@@ -382,23 +388,27 @@ export const VaultItemCard = memo(function VaultItemCard({
                 e.stopPropagation();
                 onCopyCode(item.id, code);
               }}
-              className={`relative z-10 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold transition-control active:scale-95 ${
-                isCopied
-                  ? "bg-success-soft text-success"
-                  : "bg-subtle/85 text-ink-secondary hover:bg-brand-soft hover:text-brand-text"
-              }`}
+              className="compact-hit relative z-10 inline-flex min-h-11 shrink-0 items-center text-xs font-semibold active:scale-95"
             >
-              {isCopied ? (
-                <>
-                  <Check className="h-3 w-3" />
-                  הועתק
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3 w-3" />
-                  העתק קוד
-                </>
-              )}
+              <span
+                className={`compact-visual inline-flex h-9 items-center gap-1 rounded-full px-3 transition-control ${
+                  isCopied
+                    ? "bg-success-soft text-success"
+                    : "bg-subtle/85 text-ink-secondary hover:bg-brand-soft hover:text-brand-text"
+                }`}
+              >
+                {isCopied ? (
+                  <>
+                    <Check className="h-3 w-3" />
+                    הועתק
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" />
+                    העתק קוד
+                  </>
+                )}
+              </span>
             </button>
           </div>
         </div>

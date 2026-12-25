@@ -124,14 +124,16 @@ function SortMenu({
             });
           }
         }}
-        className="control-pill inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-base font-medium text-ink-secondary transition-colors duration-fast ease-house hover:text-ink sm:text-xs"
+        className="compact-hit inline-flex h-11 items-center text-base font-medium text-ink-secondary transition-colors duration-fast ease-house hover:text-ink sm:text-xs"
       >
-        <ArrowUpDown className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
-        <span>{activeLabel}</span>
-        <ChevronDown
-          aria-hidden="true"
-          className={`h-3.5 w-3.5 text-ink-muted transition-transform duration-base ease-house ${open ? "rotate-180" : ""}`}
-        />
+        <span className="compact-visual control-pill inline-flex h-9 items-center gap-1.5 rounded-full px-3">
+          <ArrowUpDown className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+          <span>{activeLabel}</span>
+          <ChevronDown
+            aria-hidden="true"
+            className={`h-3.5 w-3.5 text-ink-muted transition-transform duration-base ease-house ${open ? "rotate-180" : ""}`}
+          />
+        </span>
       </button>
 
       {open && (
@@ -225,13 +227,15 @@ export function VaultFilterBar({
               <button
                 type="button"
                 onClick={onOpenExpiry}
-                className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-caption font-semibold text-warning transition-colors duration-fast ease-house hover:bg-warning-solid hover:text-white"
+                className="compact-hit -my-1.5 inline-flex items-center text-caption font-semibold text-warning transition-colors duration-fast ease-house"
               >
-                <AlertTriangle className="h-3 w-3 shrink-0" />
-                <span>
-                  {summary.expiringVouchersSoon.length === 1
-                    ? "שובר 1 פג תוקף בקרוב"
-                    : `${summary.expiringVouchersSoon.length} פגי תוקף בקרוב`}
+                <span className="compact-visual inline-flex h-8 items-center gap-1 rounded-full bg-warning-soft px-2.5 hover:bg-warning-solid hover:text-white">
+                  <AlertTriangle className="h-3 w-3 shrink-0" />
+                  <span>
+                    {summary.expiringVouchersSoon.length === 1
+                      ? "שובר 1 פג תוקף בקרוב"
+                      : `${summary.expiringVouchersSoon.length} פגי תוקף בקרוב`}
+                  </span>
                 </span>
               </button>
             )}
@@ -250,13 +254,17 @@ export function VaultFilterBar({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onVoucherFilterChange(pill.id)}
-                  className={`min-h-11 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-control focus-visible:outline-offset-[-3px] active:scale-95 ${
-                    active
-                      ? "pill-active underline decoration-2 underline-offset-4"
-                      : "control-pill text-ink-secondary hover:text-ink"
-                  }`}
+                  className="compact-hit min-h-11 shrink-0 text-xs font-semibold active:scale-95"
                 >
-                  {pill.label}
+                  <span
+                    className={`compact-visual inline-flex h-9 items-center rounded-full px-3.5 transition-control ${
+                      active
+                        ? "pill-active underline decoration-2 underline-offset-4"
+                        : "control-pill text-ink-secondary hover:text-ink"
+                    }`}
+                  >
+                    {pill.label}
+                  </span>
                 </button>
               );
             })}
@@ -279,13 +287,17 @@ export function VaultFilterBar({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onDocCategoryFilterChange(cat)}
-                className={`min-h-11 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-control focus-visible:outline-offset-[-3px] active:scale-95 ${
-                  active
-                    ? "pill-active underline decoration-2 underline-offset-4"
-                    : "control-pill text-ink-secondary hover:text-ink"
-                }`}
+                className="compact-hit min-h-11 shrink-0 text-xs font-semibold active:scale-95"
               >
-                {cat}
+                <span
+                  className={`compact-visual inline-flex h-9 items-center rounded-full px-3.5 transition-control ${
+                    active
+                      ? "pill-active underline decoration-2 underline-offset-4"
+                      : "control-pill text-ink-secondary hover:text-ink"
+                  }`}
+                >
+                  {cat}
+                </span>
               </button>
             );
           })}
@@ -316,13 +328,17 @@ export function VaultFilterBar({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onToggleTagFilter(tag)}
-                className={`min-h-11 shrink-0 rounded-full px-3 py-1 text-caption font-medium transition-control focus-visible:outline-offset-[-3px] active:scale-95 ${
-                  active
-                    ? "pill-active underline decoration-2 underline-offset-4"
-                    : "control-pill text-ink-secondary hover:border-brand/30 hover:text-brand-text"
-                }`}
+                className="compact-hit min-h-11 shrink-0 text-caption font-medium active:scale-95"
               >
-                #{tag}
+                <span
+                  className={`compact-visual inline-flex h-8 items-center rounded-full px-3 transition-control ${
+                    active
+                      ? "pill-active underline decoration-2 underline-offset-4"
+                      : "control-pill text-ink-secondary hover:border-brand/30 hover:text-brand-text"
+                  }`}
+                >
+                  #{tag}
+                </span>
               </button>
             );
           })}
@@ -334,10 +350,12 @@ export function VaultFilterBar({
               id="clear-tag-filter"
               type="button"
               onClick={onClearTagFilter}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-caption font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white"
+              className="compact-hit inline-flex shrink-0 items-center text-caption font-semibold text-brand-text"
             >
-              <X className="h-3 w-3" />
-              נקה
+              <span className="compact-visual inline-flex h-8 items-center gap-1 rounded-full bg-brand-soft px-2.5 transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white">
+                <X className="h-3 w-3" />
+                נקה
+              </span>
             </button>
           )}
         </div>

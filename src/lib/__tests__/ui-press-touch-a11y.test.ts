@@ -138,11 +138,15 @@ describe("touch targets ≥44px (issue #68)", () => {
     assert.match(css, /input:not\(\s*\[type="checkbox"\]/);
   });
 
-  it("GlassButton size scale no longer builds 32/36px heights", () => {
+  it("GlassButton xs/sm: 36px visual pill inside a 44px hit area", () => {
     const button = readSrc("components/ui/GlassButton.tsx");
-    assert.doesNotMatch(button, /"(?:h-8|h-9) /);
-    assert.match(button, /xs: "h-11 /);
-    assert.match(button, /sm: "h-11 /);
+    // Visual height may be 36px only because the button box (hit area)
+    // stays 44px via HIT_HEIGHT + compact-hit/compact-visual.
+    assert.match(button, /xs: "h-9 /);
+    assert.match(button, /sm: "h-9 /);
+    assert.match(button, /HIT_HEIGHT[\s\S]*xs: "h-11"/);
+    assert.match(button, /compact-hit/);
+    assert.match(button, /compact-visual/);
   });
 
   it("named small targets are explicitly 44px: modal close, clear-search, remove-tag, filters, sort", () => {
@@ -151,10 +155,14 @@ describe("touch targets ≥44px (issue #68)", () => {
     assert.match(header, /absolute left-0 top-1\/2 flex h-11 w-11/);
     assert.match(readSrc("components/forms/TagEditor.tsx"), /h-11 w-11/);
     const filters = readSrc("components/vault/VaultFilterBar.tsx");
-    assert.equal(filters.match(/min-h-11 shrink-0 rounded-full/g)?.length, 3);
-    // Sort is a popover-menu button (not a native select): 44px pill
-    // trigger, 44px menu rows.
-    assert.match(filters, /control-pill inline-flex h-11/);
+    // Filter/tag chips: 44px hit box, slimmer visual pill inside.
+    assert.equal(filters.match(/compact-hit min-h-11 shrink-0/g)?.length, 3);
+    assert.ok((filters.match(/compact-visual inline-flex h-9/g)?.length ?? 0) >= 2);
+    assert.ok((filters.match(/compact-visual inline-flex h-8/g)?.length ?? 0) >= 1);
+    // Sort is a popover-menu button (not a native select): 44px hit
+    // trigger with a 36px visual pill, 44px menu rows.
+    assert.match(filters, /compact-hit inline-flex h-11/);
+    assert.match(filters, /compact-visual control-pill inline-flex h-9/);
     assert.match(filters, /role="menuitemradio"/);
     assert.match(filters, /flex min-h-11 w-full items-center justify-between/);
   });
@@ -195,7 +203,10 @@ describe("aria-pressed + non-color cue (issue #68)", () => {
 
   it("filter pills ring inset so their scroll container cannot clip focus", () => {
     const filters = readSrc("components/vault/VaultFilterBar.tsx");
-    assert.equal(filters.match(/outline-offset-\[-3px\]/g)?.length, 3);
+    // Compact visuals: ring hugs the inner pill with 1px offset, inside
+    // the 44px hit box, so the scroll container cannot clip it.
+    assert.ok((filters.match(/compact-hit/g)?.length ?? 0) >= 5);
+    assert.match(css, /\.compact-hit:focus-visible > \.compact-visual \{[^}]*outline-offset: 1px;/);
     // #72: active pills are a soft tint now, so the default ≥3:1 focus
     // ring applies — the white outline was only for the opaque blue pill.
     assert.doesNotMatch(filters, /focus-visible:outline-white/);

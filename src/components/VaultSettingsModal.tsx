@@ -612,10 +612,12 @@ export function VaultSettingsModal({
                 type="button"
                 disabled={items.length === 0}
                 onClick={() => handleExport("csv")}
-                className="flex items-center justify-center gap-2 rounded-full border border-hairline bg-card/90 px-4 py-2.5 text-xs font-semibold text-ink transition-control hover:border-brand hover:bg-brand-soft hover:text-brand-text active:scale-[0.98] disabled:opacity-50"
+                className="compact-hit flex items-center justify-center text-xs font-semibold text-ink active:scale-[0.98] disabled:opacity-50"
               >
-                <FileSpreadsheet className="h-4 w-4 shrink-0 text-brand-text" />
-                <span>ייצוא לאקסל (CSV)</span>
+                <span className="compact-visual inline-flex h-9 items-center justify-center gap-2 rounded-full border border-hairline bg-card/90 px-4 transition-control hover:border-brand hover:bg-brand-soft hover:text-brand-text">
+                  <FileSpreadsheet className="h-4 w-4 shrink-0 text-brand-text" />
+                  <span>ייצוא לאקסל (CSV)</span>
+                </span>
               </button>
 
               <button
@@ -623,10 +625,12 @@ export function VaultSettingsModal({
                 type="button"
                 disabled={items.length === 0}
                 onClick={() => handleExport("json")}
-                className="flex items-center justify-center gap-2 rounded-full border border-hairline bg-card/90 px-4 py-2.5 text-xs font-semibold text-ink transition-control hover:border-brand hover:bg-brand-soft hover:text-brand-text active:scale-[0.98] disabled:opacity-50"
+                className="compact-hit flex items-center justify-center text-xs font-semibold text-ink active:scale-[0.98] disabled:opacity-50"
               >
-                <FileJson className="h-4 w-4 shrink-0 text-brand-text" />
-                <span>גיבוי מלא (JSON)</span>
+                <span className="compact-visual inline-flex h-9 items-center justify-center gap-2 rounded-full border border-hairline bg-card/90 px-4 transition-control hover:border-brand hover:bg-brand-soft hover:text-brand-text">
+                  <FileJson className="h-4 w-4 shrink-0 text-brand-text" />
+                  <span>גיבוי מלא (JSON)</span>
+                </span>
               </button>
             </div>
           </section>

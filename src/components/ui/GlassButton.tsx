@@ -27,11 +27,19 @@ const VARIANT_CLASSES: Record<GlassButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<GlassButtonSize, string> = {
-  // xs/sm differ in padding/type only: height stays at the 44px floor (#68).
-  xs: "h-11 px-3 text-xs gap-1.5",
-  sm: "h-11 px-3.5 text-xs gap-1.5",
+  // xs/sm render a 36px visual pill inside the 44px hit area (#68):
+  // full-height small buttons looked inflated next to their text.
+  xs: "h-9 px-3 text-xs gap-1.5",
+  sm: "h-9 px-3.5 text-xs gap-1.5",
   md: "h-11 px-4 text-sm gap-2",
   lg: "h-12 px-5 text-sm gap-2",
+};
+
+const HIT_HEIGHT: Record<GlassButtonSize, string> = {
+  xs: "h-11",
+  sm: "h-11",
+  md: "h-11",
+  lg: "h-12",
 };
 
 export function glassButtonClassName({
@@ -48,7 +56,9 @@ export function glassButtonClassName({
   return [
     "inline-flex items-center justify-center rounded-full transition-control active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60",
     VARIANT_CLASSES[variant],
-    SIZE_CLASSES[size],
+    // Direct className use (links) keeps the 44px floor height.
+    size === "xs" || size === "sm" ? "h-11" : SIZE_CLASSES[size],
+    size === "xs" ? "px-3 text-xs gap-1.5" : size === "sm" ? "px-3.5 text-xs gap-1.5" : "",
     fullWidth ? "w-full" : "",
     className,
   ]
@@ -81,11 +91,27 @@ export function GlassButton({
     <button
       type={type}
       disabled={disabled || loading}
-      className={glassButtonClassName({ variant, size, fullWidth, className })}
+      className={[
+        "compact-hit inline-flex items-center justify-center active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60",
+        HIT_HEIGHT[size],
+        fullWidth ? "w-full" : "",
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
       {...rest}
     >
-      {loading ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : icon}
-      {children}
+      <span
+        className={[
+          "compact-visual inline-flex items-center justify-center rounded-full transition-control",
+          VARIANT_CLASSES[variant],
+          SIZE_CLASSES[size],
+          fullWidth ? "w-full" : "",
+        ].join(" ")}
+      >
+        {loading ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : icon}
+        {children}
+      </span>
     </button>
   );
 }
