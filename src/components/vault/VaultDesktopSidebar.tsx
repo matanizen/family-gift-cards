@@ -117,6 +117,7 @@ export function VaultDesktopSidebar({
                   }`}
                 >
                   <Icon
+                    fill={active ? "currentColor" : "none"}
                     className={`h-4.5 w-4.5 transition-transform duration-base ease-house ${
                       active ? "scale-110" : "scale-100"
                     }`}

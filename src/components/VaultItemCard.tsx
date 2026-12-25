@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -16,6 +16,8 @@ import {
   vaultCardTransitionClass,
   vaultCardTransitionName,
 } from "@/lib/view-transitions";
+import { cardSwipeAction, swipeOffset } from "@/lib/gestures";
+import { hapticTick } from "@/lib/haptics";
 import {
   VAULT_TYPE_REGISTRY,
   formatHebrewDate,
@@ -76,6 +78,22 @@ export const VaultItemCard = memo(function VaultItemCard({
         )
       : 0;
 
+  // Card swipe (issue #76): horizontal drag with axis lock; left =
+  // cashier barcode (forward in RTL), right = copy code. Vertical
+  // movement stays native scroll (touch-action: pan-y). A completed
+  // swipe suppresses the click that would open the detail sheet.
+  const [swipeX, setSwipeX] = useState(0);
+  const [swipeDragging, setSwipeDragging] = useState(false);
+  const swipeRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    locked: "x" | "y" | null;
+    ticked: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+  const swipeEnabled = Boolean(code && balanceItem && !isUsedOrArchived);
+
   const visibleTags = item.tags.slice(0, 2);
   const hiddenTagsCount = Math.max(0, item.tags.length - visibleTags.length);
 
@@ -88,8 +106,75 @@ export const VaultItemCard = memo(function VaultItemCard({
       style={{
         viewTransitionName: vaultCardTransitionName(item.id),
         viewTransitionClass: vaultCardTransitionClass(index),
+        transform: swipeX ? `translateX(${swipeX}px)` : undefined,
+        transition: swipeDragging
+          ? "none"
+          : swipeX
+            ? "transform 340ms var(--ease-spring)"
+            : undefined,
+        touchAction: "pan-y",
       }}
-      onClick={() => onSelect(item)}
+      data-swipe-action={cardSwipeAction(swipeX) ?? undefined}
+      onPointerDown={(e) => {
+        if (!swipeEnabled || e.pointerType === "mouse") return;
+        if ((e.target as HTMLElement).closest("button:not(.card-open)")) return;
+        swipeRef.current = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          locked: null,
+          ticked: false,
+        };
+      }}
+      onPointerMove={(e) => {
+        const swipe = swipeRef.current;
+        if (!swipe || swipe.pointerId !== e.pointerId) return;
+        const dx = e.clientX - swipe.startX;
+        const dy = e.clientY - swipe.startY;
+        if (!swipe.locked && Math.hypot(dx, dy) > 10) {
+          swipe.locked = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+          if (swipe.locked === "x") {
+            setSwipeDragging(true);
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }
+        }
+        if (swipe.locked !== "x") return;
+        setSwipeX(swipeOffset(dx));
+        if (!swipe.ticked && cardSwipeAction(dx)) {
+          swipe.ticked = true;
+          hapticTick();
+        }
+      }}
+      onPointerUp={(e) => {
+        const swipe = swipeRef.current;
+        swipeRef.current = null;
+        setSwipeDragging(false);
+        if (!swipe || swipe.locked !== "x") {
+          setSwipeX(0);
+          return;
+        }
+        const action = cardSwipeAction(e.clientX - swipe.startX);
+        setSwipeX(0);
+        if (!action || !code || !balanceItem) return;
+        suppressClickRef.current = true;
+        if (action === "cashier" && onShowCashierCode) {
+          onShowCashierCode(item);
+        } else if (action === "copy") {
+          onCopyCode(item.id, code);
+        }
+      }}
+      onPointerCancel={() => {
+        swipeRef.current = null;
+        setSwipeDragging(false);
+        setSwipeX(0);
+      }}
+      onClick={() => {
+        if (suppressClickRef.current) {
+          suppressClickRef.current = false;
+          return;
+        }
+        onSelect(item);
+      }}
       // iOS Safari only applies :active (the press scale, #66) to
       // non-button elements that carry a touchstart listener.
       onTouchStart={() => {}}
