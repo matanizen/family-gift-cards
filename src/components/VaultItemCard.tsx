@@ -101,11 +101,13 @@ export const VaultItemCard = memo(function VaultItemCard({
           role-button wrapper that swallowed the h3/meta into one
           giant button name. It covers the card (the ≥44px target),
           while tag/copy/barcode actions sit above it (relative z-10).
-          Click bubbles to the article onClick. */}
+          pointer-events-none: mouse/touch clicks land on the article
+          onClick and text stays selectable; keyboard/AT activation
+          clicks the button itself and bubbles to the same handler. */}
       <button
         type="button"
         aria-label={`פתח את ${item.title}`}
-        className="card-open absolute inset-0 rounded-card"
+        className="card-open pointer-events-none absolute inset-0 rounded-card"
       />
       <div>
         {/* Top Row: Icon + Brand/Title + Balance / Category */}
