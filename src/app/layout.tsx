@@ -6,6 +6,7 @@ import {
   DARK_CANVAS_COLOR,
   LIGHT_CANVAS_COLOR,
 } from "@/lib/manifest-colors";
+import { splashStartupImages } from "@/lib/splash-sizes";
 import "./globals.css";
 
 /**
@@ -71,7 +72,11 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "הכספת",
-    statusBarStyle: "default",
+    // Translucent: the glass header chrome extends under the status
+    // bar (safe-area padding keeps controls clear). Splash images
+    // match the launch canvas color in both modes — no flash (#75).
+    statusBarStyle: "black-translucent",
+    startupImage: splashStartupImages(),
   },
   icons: {
     icon: [

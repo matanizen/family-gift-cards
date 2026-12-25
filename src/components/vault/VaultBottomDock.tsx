@@ -49,7 +49,7 @@ export function VaultBottomDock({
           setFocusWithin(false);
         }
       }}
-      className="bottom-safe-float pointer-events-none fixed inset-x-0 z-40 px-4 lg:hidden"
+      className="bottom-safe-float safe-inline-4 pointer-events-none fixed inset-x-0 z-40 lg:hidden"
     >
       <DockRefraction />
       <div

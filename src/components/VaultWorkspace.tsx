@@ -1923,7 +1923,7 @@ export function VaultWorkspace({
   if (isE2eeMode && !e2eeVaultKey && currentMember && e2eeMetadata) {
     if (e2eeCheckingKeystore) {
       return (
-        <main id="main-content" tabIndex={-1} className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10 outline-none">
+        <main id="main-content" tabIndex={-1} className="pt-safe pb-safe flex min-h-dvh items-center justify-center safe-inline-4 py-10 outline-none">
           <div className="surface-card flex w-full max-w-sm flex-col items-center gap-3 rounded-sheet p-8 text-center">
             <div className="h-9 w-9 animate-spin rounded-full border-3 border-brand/25 border-t-brand" />
             <p className="text-xs font-medium text-ink-secondary">
@@ -1998,7 +1998,7 @@ export function VaultWorkspace({
         />
 
         {/* Scrollable Workspace Content */}
-        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-4xl flex-1 px-4 pb-32 pt-3.5 outline-none lg:px-8 lg:pb-12 lg:pt-5">
+        <main id="main-content" tabIndex={-1} className="main-safe-inline mx-auto w-full max-w-4xl flex-1 pb-32 pt-3.5 outline-none lg:pb-12 lg:pt-5">
           {isOffline && (
             <div
               id="offline-mode-banner"

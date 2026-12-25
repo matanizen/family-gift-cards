@@ -429,6 +429,40 @@ input[type="date"]::-webkit-date-and-time-value {
   bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
 }
 
+/* Inline safe areas (issue #75): landscape notch / home indicator.
+ * Each utility is max(design padding, physical insets) so portrait is
+ * unchanged and landscape content clears both sides. Physical left/
+ * right on purpose — the notch is physical, not logical. */
+.safe-inline-4 {
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+
+.main-safe-inline {
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+
+.header-safe-inline {
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+@media (min-width: 1024px) {
+  .main-safe-inline,
+  .header-safe-inline {
+    padding-left: max(2rem, env(safe-area-inset-left, 0px));
+    padding-right: max(2rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+/* Bottom sheets span the full width; in landscape their content must
+ * clear the notch/home indicator on both sides. */
+.sheet-popup {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
 /* ============================================================================
  * Material primitives — Liquid Glass is reserved for the floating
  * navigation/control layer (header bar, bottom dock, sheet,
