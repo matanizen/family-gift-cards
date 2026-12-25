@@ -223,7 +223,7 @@ export const VaultItemCard = memo(function VaultItemCard({
           ) : balanceItem ? (
             <div className="shrink-0 text-left">
               <div
-                className={`text-lg font-bold leading-tight tracking-tight tabular-nums ${
+                className={`text-headline font-semibold leading-tight tracking-tight tabular-nums ${
                   isUsedOrArchived ? "text-ink-muted line-through" : "text-ink"
                 }`}
               >
