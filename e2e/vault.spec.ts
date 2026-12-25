@@ -920,15 +920,37 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
             if (!("serviceWorker" in navigator) || !("caches" in window)) {
               return false;
             }
-            const reg = await navigator.serviceWorker.ready;
-            if (!reg.active || !navigator.serviceWorker.controller) {
+            // Wait for activation as a state, not a duration: a
+            // registration exists before its worker activates, and
+            // `serviceWorker.ready` alone does not prove this page
+            // is controlled yet.
+            const reg = await navigator.serviceWorker.getRegistration();
+            if (
+              !reg?.active ||
+              reg.active.state !== "activated" ||
+              !navigator.serviceWorker.controller
+            ) {
               return false;
             }
-            const pagesCache = await caches.open("family-vault-pages-v1");
+            // Discover caches by prefix, never by exact versioned
+            // name: the static cache version bumps whenever icons
+            // change (v1 -> v2 for the V-monogram logo), and opening
+            // a stale name creates an empty cache that never fills,
+            // so the poll timed out deterministically.
+            const cacheNames = await caches.keys();
+            const pagesName = cacheNames.find((name) =>
+              name.startsWith("family-vault-pages-")
+            );
+            const staticName = cacheNames.find((name) =>
+              name.startsWith("family-vault-static-")
+            );
+            if (!pagesName || !staticName) return false;
+
+            const pagesCache = await caches.open(pagesName);
             const hasShell = Boolean(await pagesCache.match("/"));
             if (!hasShell) return false;
 
-            const staticCache = await caches.open("family-vault-static-v1");
+            const staticCache = await caches.open(staticName);
             const staticKeys = await staticCache.keys();
             if (staticKeys.length < 3) return false;
 
