@@ -25,7 +25,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
           </div>
 
           <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <div className="text-hero font-bold leading-none tracking-tight tabular-nums sm:text-hero-lg">
+            <div className="text-hero font-semibold leading-none tracking-tight tabular-nums sm:text-hero-lg">
               {formatMoney(summary.totalBalanceIls, "ILS")}
             </div>
             {summary.secondaryCurrencies.length > 0 && (
