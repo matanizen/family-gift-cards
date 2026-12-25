@@ -2,6 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Heebo, Rubik } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import {
+  DARK_CANVAS_COLOR,
+  LIGHT_CANVAS_COLOR,
+} from "@/lib/manifest-colors";
 import "./globals.css";
 
 /**
@@ -88,12 +92,18 @@ export const viewport: Viewport = {
   // while our safe-area classes pad interactive controls cleanly inside.
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#edf2f8" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a1018" },
+    { media: "(prefers-color-scheme: light)", color: LIGHT_CANVAS_COLOR },
+    { media: "(prefers-color-scheme: dark)", color: DARK_CANVAS_COLOR },
   ],
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("family-vault-theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
+// Runs before first paint: pins a manual theme choice on <html> (drives
+// every light-dark() token + dark: utility), mirrors it into the cookie
+// the manifest route reads for launch colors, and overrides the
+// media-scoped theme-color metas so the status bar matches the manual
+// choice instead of the OS scheme (issue #69). System choice leaves the
+// metas to their media queries.
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("family-vault-theme");var pref=(t==="dark"||t==="light")?t:"system";document.cookie="family-vault-theme="+pref+"; path=/; max-age=31536000; samesite=lax"+(location.protocol==="https:"?"; secure":"");if(pref!=="system"){document.documentElement.dataset.theme=pref;var c=pref==="dark"?"${DARK_CANVAS_COLOR}":"${LIGHT_CANVAS_COLOR}";var metas=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<metas.length;i++){metas[i].content=c;}}}catch(e){}})();`;
 
 const IS_VERCEL_DEPLOYMENT = process.env.VERCEL === "1";
 

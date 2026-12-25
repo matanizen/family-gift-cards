@@ -36,6 +36,25 @@ const nextConfig: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(self), microphone=(), geolocation=()",
           },
+          {
+            // Lets the manifest route serve dark launch colors to
+            // System-theme users (issue #69).
+            key: "Accept-CH",
+            value: "Sec-CH-Prefers-Color-Scheme",
+          },
+        ],
+      },
+      {
+        source: "/manifest.webmanifest",
+        headers: [
+          {
+            key: "Vary",
+            value: "Cookie, Sec-CH-Prefers-Color-Scheme",
+          },
+          {
+            key: "Cache-Control",
+            value: "no-cache",
+          },
         ],
       },
       {

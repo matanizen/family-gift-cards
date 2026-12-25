@@ -13,7 +13,9 @@ const css = readFileSync(
   new URL("../../app/globals.css", import.meta.url),
   "utf8",
 );
-const darkCss = css.slice(css.indexOf(':root[data-theme="dark"]'));
+// Tokens are single light-dark(light, dark) declarations (issue #69):
+// plain token()/rgbaToken() read the light value, the dark* variants the
+// dark one.
 
 type Rgb = [number, number, number];
 
@@ -27,18 +29,42 @@ function hex(value: string): Rgb {
 }
 
 function token(source: string, name: string): Rgb {
-  const match = source.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`));
+  const match = source.match(new RegExp(`${name}:\\s*(?:light-dark\\()?\\s*(#[0-9a-fA-F]{6})`));
   assert.ok(match, `token ${name} not found`);
+  return hex(match[1]);
+}
+
+function darkToken(source: string, name: string): Rgb {
+  const match = source.match(
+    new RegExp(`${name}:\\s*light-dark\\([^,]+,\\s*(#[0-9a-fA-F]{6})\\)`),
+  );
+  assert.ok(match, `dark token ${name} not found`);
   return hex(match[1]);
 }
 
 function rgbaToken(source: string, name: string): { rgb: Rgb; alpha: number } {
   const match = source.match(
     new RegExp(
-      `${name}:\\s*rgba\\(\\s*(\\d+),\\s*(\\d+),\\s*(\\d+),\\s*([0-9.]+)\\)`,
+      `${name}:\\s*(?:light-dark\\()?\\s*rgba\\(\\s*(\\d+),\\s*(\\d+),\\s*(\\d+),\\s*([0-9.]+)\\)`,
     ),
   );
   assert.ok(match, `rgba token ${name} not found`);
+  return {
+    rgb: [Number(match[1]), Number(match[2]), Number(match[3])],
+    alpha: Number(match[4]),
+  };
+}
+
+function darkRgbaToken(
+  source: string,
+  name: string,
+): { rgb: Rgb; alpha: number } {
+  const match = source.match(
+    new RegExp(
+      `${name}:\\s*light-dark\\(rgba\\([^)]+\\),\\s*rgba\\(\\s*(\\d+),\\s*(\\d+),\\s*(\\d+),\\s*([0-9.]+)\\)\\)`,
+    ),
+  );
+  assert.ok(match, `dark rgba token ${name} not found`);
   return {
     rgb: [Number(match[1]), Number(match[2]), Number(match[3])],
     alpha: Number(match[4]),
@@ -132,12 +158,12 @@ describe("solid fills carrying white text (both modes)", () => {
 });
 
 describe("dark-mode text tokens do not regress", () => {
-  const card = token(darkCss, "--surface-card-solid");
+  const card = darkToken(css, "--surface-card-solid");
 
   it("brand-text passes on brand-soft over the dark card", () => {
-    const soft = rgbaToken(darkCss, "--brand-soft");
+    const soft = darkRgbaToken(css, "--brand-soft");
     const bg = composite(soft.rgb, soft.alpha, card);
-    assert.ok(ratio(token(darkCss, "--brand-text"), bg) >= AA);
+    assert.ok(ratio(darkToken(css, "--brand-text"), bg) >= AA);
   });
 
   for (const name of [
@@ -148,7 +174,7 @@ describe("dark-mode text tokens do not regress", () => {
     "--status-danger",
   ]) {
     it(`${name} is ≥ ${AA}:1 on the dark card`, () => {
-      assert.ok(ratio(token(darkCss, name), card) >= AA);
+      assert.ok(ratio(darkToken(css, name), card) >= AA);
     });
   }
 });
