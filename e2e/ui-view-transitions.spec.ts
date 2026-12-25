@@ -1,13 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * Issue #71: list layout animation + card→detail shared element.
- * Measured in a real browser at iPhone size against the demo vault:
- * view-transition group animations (duration/delay), DOM node identity
- * across filter/sort (no remount), the identity morph pairing on first
- * detail open, and the reduced-motion / unsupported fallbacks.
- * Pure naming/stagger/gate logic is pinned in
- * src/lib/__tests__/view-transitions.test.ts.
+ * Issue #71 card→detail shared element, after the list layout morph
+ * was removed: on device it read as slow ghosting (~0.5s of overlapping
+ * card snapshots) and the root snapshot flattened the glass dock, so
+ * the dock appeared to vanish and return on every filter tap. Filter /
+ * sort / tag now apply instantly with a short entering-card fade.
+ * Measured here at iPhone size against the demo vault: no view
+ * transition runs for filter/sort, the dock's box and opacity are
+ * static across the change, DOM node identity is preserved, the
+ * identity morph still pairs on first detail open, and the
+ * reduced-motion / unsupported fallbacks hold. Pure naming/gate logic
+ * is pinned in src/lib/__tests__/view-transitions.test.ts.
  */
 
 interface VtAnimationSample {
@@ -74,7 +78,7 @@ async function cardOrder(page: Page): Promise<string[]> {
 }
 
 test.describe("view transitions (#71)", () => {
-  test("filter animates surviving cards to new positions without remount", async ({
+  test("filter applies instantly, dock stays put, nodes preserved", async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -92,29 +96,65 @@ test.describe("view transitions (#71)", () => {
       if (card) card.__vtMarker = "same-node";
     });
 
+    // Sample the dock every frame across the filter change: it must
+    // never move, shrink, or fade (the old root snapshot flattened
+    // its glass, so it appeared to vanish and return).
+    await page.evaluate(() => {
+      const w = window as unknown as {
+        __dockSamples: Array<{ x: number; y: number; w: number; h: number; o: string }>;
+      };
+      w.__dockSamples = [];
+      const dock = document.querySelector('nav[aria-label="ניווט תחתון"]');
+      const sample = () => {
+        if (dock) {
+          const r = dock.getBoundingClientRect();
+          w.__dockSamples.push({
+            x: r.x,
+            y: r.y,
+            w: r.width,
+            h: r.height,
+            o: getComputedStyle(dock).opacity,
+          });
+        }
+        if (w.__dockSamples.length < 40) requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+
+    const startedAt = Date.now();
     await page.locator("#voucher-filter-gift_card").click();
-    // The pressed state is urgent (flushSync), not deferred by the VT.
     await expect(page.locator("#voucher-filter-gift_card")).toHaveAttribute(
       "aria-pressed",
       "true"
     );
-    await expect
-      .poll(async () => (await vtAnimations(page)).length, { timeout: 2000 })
-      .toBeGreaterThan(0);
-    const animations = await vtAnimations(page);
-    const groups = animations.filter((a) =>
-      a.pseudo.startsWith("::view-transition-group(vault-card-")
-    );
-    expect(groups.length).toBeGreaterThanOrEqual(2);
-    expect(groups.every((a) => a.duration === 320)).toBe(true);
-    // Stagger: some card waits a step, none waits past the 8-item cap.
-    const delays = animations.map((a) => a.delay);
-    expect(Math.max(...delays)).toBeLessThanOrEqual(168);
-    expect(delays.some((d) => d > 0)).toBe(true);
-    expect(await vtKind(page)).toBe("list");
-
     await expect(page.locator(".vault-card")).toHaveCount(2);
-    await expect.poll(() => vtKind(page), { timeout: 3000 }).toBeNull();
+    // Instant: settled well under the old ~490ms morph+stagger.
+    expect(Date.now() - startedAt).toBeLessThan(400);
+    await page.waitForTimeout(500);
+
+    // No view transition ran for the filter, and none is tagged.
+    expect(await vtCount(page)).toBe(0);
+    expect(await vtKind(page)).toBeNull();
+    expect(await vtAnimations(page)).toEqual([]);
+
+    const samples = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __dockSamples: Array<{ x: number; y: number; w: number; h: number; o: string }>;
+          }
+        ).__dockSamples
+    );
+    expect(samples.length).toBeGreaterThan(10);
+    const first = samples[0];
+    for (const sample of samples) {
+      expect(Math.abs(sample.x - first.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(sample.y - first.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(sample.w - first.w)).toBeLessThanOrEqual(1);
+      expect(Math.abs(sample.h - first.h)).toBeLessThanOrEqual(1);
+      expect(sample.o).toBe("1");
+    }
+
     const marker = await page.evaluate(
       () =>
         (
@@ -127,7 +167,7 @@ test.describe("view transitions (#71)", () => {
     expect(errors).toEqual([]);
   });
 
-  test("sort reorders with staggered group animations, nodes preserved", async ({
+  test("sort reorders instantly, nodes preserved, no transition", async ({
     page,
   }) => {
     await countViewTransitions(page);
@@ -145,26 +185,12 @@ test.describe("view transitions (#71)", () => {
     await page.locator("#vault-sort-select").click();
     await page.locator('[data-sort-option="title_asc"]').click();
     await expect
-      .poll(
-        async () =>
-          (await vtAnimations(page)).filter((a) =>
-            a.pseudo.startsWith("::view-transition-group(vault-card-")
-          ).length,
-        { timeout: 2000 }
-      )
-      .toBe(4);
-    const groups = (await vtAnimations(page)).filter((a) =>
-      a.pseudo.startsWith("::view-transition-group(vault-card-")
-    );
-    // Destination-index stagger for 4 cards: 0/24/48/72ms.
-    expect(groups.map((a) => a.delay).sort((x, y) => x - y)).toEqual([
-      0, 24, 48, 72,
-    ]);
-
-    await expect.poll(() => vtKind(page), { timeout: 3000 }).toBeNull();
+      .poll(() => cardOrder(page), { timeout: 2000 })
+      .not.toEqual(before);
     const after = await cardOrder(page);
-    expect(after).not.toEqual(before);
     expect([...after].sort()).toEqual([...before].sort());
+    expect(await vtCount(page)).toBe(0);
+    expect(await vtKind(page)).toBeNull();
     const markers = await page.evaluate(() =>
       [...document.querySelectorAll(".vault-card")].map(
         (c) => (c as Element & { __vtMarker?: string }).__vtMarker ?? null
@@ -309,7 +335,7 @@ test.describe("view transitions (#71)", () => {
     await expect.poll(() => vtKind(page), { timeout: 3000 }).toBeNull();
   });
 
-  test("rapid filter taps interrupt cleanly and settle consistent", async ({
+  test("rapid filter taps settle consistent with no transition", async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -325,7 +351,8 @@ test.describe("view transitions (#71)", () => {
     await expect(
       page.locator("#voucher-filter-store_credit")
     ).toHaveAttribute("aria-pressed", "true");
-    await expect.poll(() => vtKind(page), { timeout: 3000 }).toBeNull();
+    expect(await vtCount(page)).toBe(0);
+    expect(await vtKind(page)).toBeNull();
     expect(errors).toEqual([]);
   });
 });
