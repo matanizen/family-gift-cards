@@ -121,16 +121,55 @@ test.describe("view transitions (#71)", () => {
       requestAnimationFrame(sample);
     });
 
-    const startedAt = Date.now();
-    await page.locator("#voucher-filter-gift_card").click();
+    // Measure inside the page: wall-clock around a Playwright click
+    // includes CDP round-trips and runner scheduling, which alone can
+    // exceed the budget on a loaded CI machine (observed 671ms) even
+    // though the filter itself applied in one frame. In-page timing
+    // from click dispatch to the settled DOM is the actual product
+    // behavior under test.
+    const settleMs = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const button = document.querySelector<HTMLElement>(
+            "#voucher-filter-gift_card"
+          );
+          if (!button) return resolve(Number.POSITIVE_INFINITY);
+          const startedAt = performance.now();
+          const check = () => {
+            const settled =
+              button.getAttribute("aria-pressed") === "true" &&
+              document.querySelectorAll(".vault-card").length === 2;
+            if (settled) {
+              resolve(performance.now() - startedAt);
+            } else if (performance.now() - startedAt > 5000) {
+              resolve(Number.POSITIVE_INFINITY);
+            } else {
+              requestAnimationFrame(check);
+            }
+          };
+          button.click();
+          requestAnimationFrame(check);
+        })
+    );
     await expect(page.locator("#voucher-filter-gift_card")).toHaveAttribute(
       "aria-pressed",
       "true"
     );
     await expect(page.locator(".vault-card")).toHaveCount(2);
     // Instant: settled well under the old ~490ms morph+stagger.
-    expect(Date.now() - startedAt).toBeLessThan(400);
-    await page.waitForTimeout(500);
+    expect(settleMs).toBeLessThan(400);
+    // Let the dock sampler collect its full window.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              (window as unknown as { __dockSamples: unknown[] })
+                .__dockSamples.length
+          ),
+        { timeout: 5000 }
+      )
+      .toBeGreaterThanOrEqual(40);
 
     // No view transition ran for the filter, and none is tagged.
     expect(await vtCount(page)).toBe(0);

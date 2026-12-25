@@ -24,6 +24,63 @@ async function dragSheet(page: Page, fromY: number, deltaY: number, steps = 16, 
   await page.mouse.up();
 }
 
+/**
+ * Deterministic fast flick: real mouse input in headless CI arrives at
+ * whatever rate the runner schedules CDP messages, so the release
+ * velocity Base UI computes from event timestamps is a coin flip.
+ * Dispatch pointer events with controlled timestamps instead — the
+ * gesture is 480px in 80ms (6px/ms, far above the 0.5px/ms fast-swipe
+ * threshold) on every run, fast or slow machine alike.
+ */
+async function flickSheet(page: Page, fromY: number, deltaY: number) {
+  await page.evaluate(
+    ([startY, delta]) => {
+      const target = document.elementFromPoint(195, startY);
+      if (!target) throw new Error("no element at flick start point");
+      const base = performance.now();
+      const fire = (type: string, y: number, atMs: number, buttons: number) => {
+        const event = new PointerEvent(type, {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          clientX: 195,
+          clientY: y,
+          pointerId: 1,
+          pointerType: "mouse",
+          isPrimary: true,
+          buttons,
+        });
+        Object.defineProperty(event, "timeStamp", { value: base + atMs });
+        target.dispatchEvent(event);
+      };
+      fire("pointerdown", startY, 0, 1);
+      const steps = 5;
+      for (let i = 1; i <= steps; i++) {
+        fire("pointermove", startY + (delta * i) / steps, i * 16, 1);
+      }
+      fire("pointerup", startY + delta, steps * 16, 0);
+    },
+    [fromY, deltaY] as const
+  );
+}
+
+/** Poll until the sheet's top edge stops moving (entry/snap animation
+ *  settled), instead of sleeping a fixed duration that CI load can
+ *  stretch past. */
+async function waitForSheetSettled(page: Page, selector: string) {
+  await expect
+    .poll(
+      async () => {
+        const y1 = (await page.locator(selector).boundingBox())?.y;
+        await page.waitForTimeout(120);
+        const y2 = (await page.locator(selector).boundingBox())?.y;
+        return y1 !== undefined && y2 !== undefined && Math.abs(y2 - y1) < 1;
+      },
+      { timeout: 5000 }
+    )
+    .toBe(true);
+}
+
 /** Record whether `selector` ever gains `attr` (exit windows are ~250ms,
  *  shorter than expect.poll intervals under load). */
 async function watchAttribute(page: Page, selector: string, attr: string) {
@@ -108,25 +165,34 @@ test.describe("Base UI modal sheets — drag, focus, exit animations (#65, #62)"
     await page.locator("#mobile-settings-button").click();
     const modal = page.locator("#vault-settings-modal");
     await expect(modal).toBeVisible();
-    await page.waitForTimeout(450);
+    await waitForSheetSettled(page, "#vault-settings-modal");
 
     const full = await modal.boundingBox();
     expect(full).not.toBeNull();
 
     // Slow drag down past the midpoint: snaps to the 0.55 peek detent.
     await dragSheet(page, full!.y + 30, 260);
-    await page.waitForTimeout(600);
+    await expect
+      .poll(async () => (await modal.boundingBox())?.y, { timeout: 5000 })
+      .toBeGreaterThan(full!.y + 200);
+    await waitForSheetSettled(page, "#vault-settings-modal");
     const peek = await modal.boundingBox();
     expect(peek).not.toBeNull();
-    expect(peek!.y).toBeGreaterThan(full!.y + 200);
     expect(peek!.y).toBeLessThan(844 * 0.55);
 
     // Drag back up: returns to the full detent.
     await dragSheet(page, peek!.y + 30, -260);
-    await page.waitForTimeout(600);
+    await expect
+      .poll(
+        async () => {
+          const y = (await modal.boundingBox())?.y;
+          return y === undefined ? Number.POSITIVE_INFINITY : Math.abs(y - full!.y);
+        },
+        { timeout: 5000 }
+      )
+      .toBeLessThan(4);
     const restored = await modal.boundingBox();
     expect(restored).not.toBeNull();
-    expect(Math.abs(restored!.y - full!.y)).toBeLessThan(4);
 
     // Rubber-band: dragging up past the top is damped, not 1:1.
     await page.mouse.move(195, restored!.y + 30);
@@ -141,11 +207,11 @@ test.describe("Base UI modal sheets — drag, focus, exit animations (#65, #62)"
     expect(rubberBandY).toBeLessThan(0);
     expect(rubberBandY).toBeGreaterThan(-40);
     await page.mouse.up();
-    await page.waitForTimeout(450);
+    await waitForSheetSettled(page, "#vault-settings-modal");
 
     // Fast flick down dismisses with the exit animation.
     const box = await modal.boundingBox();
-    await dragSheet(page, box!.y + 30, 480, 4, 0);
+    await flickSheet(page, box!.y + 30, 480);
     await expect(modal).toHaveCount(0, { timeout: 3000 });
     expect(
       await page.evaluate(() => document.documentElement.style.overflow)
