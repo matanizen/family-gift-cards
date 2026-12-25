@@ -12,10 +12,6 @@ import {
   ReceiptText,
   ScanBarcode,
 } from "lucide-react";
-import {
-  vaultCardTransitionClass,
-  vaultCardTransitionName,
-} from "@/lib/view-transitions";
 import { cardSwipeAction, swipeOffset } from "@/lib/gestures";
 import { hapticTick } from "@/lib/haptics";
 import {
@@ -30,8 +26,6 @@ import {
 
 interface VaultItemCardProps {
   item: VaultItem;
-  /** Position in the visible list; drives the capped VT stagger (#71). */
-  index?: number;
   todayIso: string | null;
   isCopied: boolean;
   activeTagFilter?: string | null;
@@ -43,7 +37,6 @@ interface VaultItemCardProps {
 
 export const VaultItemCard = memo(function VaultItemCard({
   item,
-  index = 0,
   todayIso,
   isCopied,
   activeTagFilter = null,
@@ -100,12 +93,7 @@ export const VaultItemCard = memo(function VaultItemCard({
   return (
     <article
       id={`vault-card-${item.id}`}
-      // Named for list layout animation (#71): filter/sort transitions
-      // morph this card to its new grid position instead of jumping.
-      // Inert when no transition runs or the API is unsupported.
       style={{
-        viewTransitionName: vaultCardTransitionName(item.id),
-        viewTransitionClass: vaultCardTransitionClass(index),
         transform: swipeX ? `translateX(${swipeX}px)` : undefined,
         transition: swipeDragging
           ? "none"
@@ -178,7 +166,7 @@ export const VaultItemCard = memo(function VaultItemCard({
       // iOS Safari only applies :active (the press scale, #66) to
       // non-button elements that carry a touchstart listener.
       onTouchStart={() => {}}
-      className={`vault-card group relative cursor-pointer rounded-card p-3.5 sm:p-4 ${
+      className={`vault-card vault-card-enter group relative cursor-pointer rounded-card p-3.5 sm:p-4 ${
         isUsedOrArchived ? "opacity-60" : ""
       }`}
     >
