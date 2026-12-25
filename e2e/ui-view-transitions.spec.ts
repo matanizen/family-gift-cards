@@ -141,7 +141,9 @@ test.describe("view transitions (#71)", () => {
         .forEach((c) => ((c as Element & { __vtMarker?: string }).__vtMarker = c.id));
     });
 
-    await page.locator("#vault-sort-select").selectOption("title_asc");
+    // Sort is a popover menu since #93, not a native <select>.
+    await page.locator("#vault-sort-select").click();
+    await page.locator('[data-sort-option="title_asc"]').click();
     await expect
       .poll(
         async () =>
