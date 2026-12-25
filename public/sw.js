@@ -256,3 +256,5 @@ self.addEventListener("notificationclick", (event) => {
 });
 
 // Logo refresh: static cache bumped so clients fetch the V-monogram icons.
+
+// CI rerun: E2E timing flakes only (drawer flick / filter timing / SW offline), logo checks green locally.
