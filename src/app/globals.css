@@ -1358,8 +1358,10 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
 }
 
 /* ============================================================================
- * View Transitions (issue #71): list layout animation + card→detail
- * shared element. Orchestration and the feature/reduced-motion gate live
+ * View Transitions (issue #71): card→detail shared element only.
+ * Filter / sort / tag apply instantly (the list layout morph read as
+ * slow ghosting on device and flattened the glass dock in its root
+ * snapshot); entering cards get the short .vault-card-enter fade. Orchestration and the feature/reduced-motion gate live
  * in src/lib/view-transitions.ts; `<html data-vt-kind>` (set only while a
  * transition runs) tells the two kinds apart. Snapshots are the real
  * pixels, so dark mode and RTL need no rules here — the morph follows
@@ -1374,72 +1376,11 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
 }
 
 /* Unnamed content (header, dock, filter bar, page canvas) swaps
- * instantly: only named cards / identity / sheet animate, never a
+ * instantly: only the named identity / sheet animate, never a
  * whole-page crossfade. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
-}
-
-/* --- List: filter / sort / tag -------------------------------------------
- * Named cards interpolate position+size (the group), entering cards fade
- * in and leaving cards fade out (old/new), staggered by destination
- * index, capped at the first 8 items (see vaultCardTransitionClass).
- * Browsers without view-transition-class ignore the classes and still
- * morph by name, just without stagger. */
-html[data-vt-kind="list"]::view-transition-group(.vault-card-vt) {
-  animation-duration: 320ms;
-  animation-timing-function: var(--ease-house);
-}
-
-/* Enter/exit crossfade finishes before the move does, so card text
- * ghosts only briefly while positions interpolate. */
-html[data-vt-kind="list"]::view-transition-old(.vault-card-vt),
-html[data-vt-kind="list"]::view-transition-new(.vault-card-vt) {
-  animation-duration: 220ms;
-  animation-timing-function: var(--ease-house);
-}
-
-html[data-vt-kind="list"]::view-transition-group(.vt-stagger-1),
-html[data-vt-kind="list"]::view-transition-old(.vt-stagger-1),
-html[data-vt-kind="list"]::view-transition-new(.vt-stagger-1) {
-  animation-delay: 24ms;
-}
-
-html[data-vt-kind="list"]::view-transition-group(.vt-stagger-2),
-html[data-vt-kind="list"]::view-transition-old(.vt-stagger-2),
-html[data-vt-kind="list"]::view-transition-new(.vt-stagger-2) {
-  animation-delay: 48ms;
-}
-
-html[data-vt-kind="list"]::view-transition-group(.vt-stagger-3),
-html[data-vt-kind="list"]::view-transition-old(.vt-stagger-3),
-html[data-vt-kind="list"]::view-transition-new(.vt-stagger-3) {
-  animation-delay: 72ms;
-}
-
-html[data-vt-kind="list"]::view-transition-group(.vt-stagger-4),
-html[data-vt-kind="list"]::view-transition-old(.vt-stagger-4),
-html[data-vt-kind="list"]::view-transition-new(.vt-stagger-4) {
-  animation-delay: 96ms;
-}
-
-html[data-vt-kind="list"]::view-transition-group(.vt-stagger-5),
-html[data-vt-kind="list"]::view-transition-old(.vt-stagger-5),
-html[data-vt-kind="list"]::view-transition-new(.vt-stagger-5) {
-  animation-delay: 120ms;
-}
-
-html[data-vt-kind="list"]::view-transition-group(.vt-stagger-6),
-html[data-vt-kind="list"]::view-transition-old(.vt-stagger-6),
-html[data-vt-kind="list"]::view-transition-new(.vt-stagger-6) {
-  animation-delay: 144ms;
-}
-
-html[data-vt-kind="list"]::view-transition-group(.vt-stagger-7),
-html[data-vt-kind="list"]::view-transition-old(.vt-stagger-7),
-html[data-vt-kind="list"]::view-transition-new(.vt-stagger-7) {
-  animation-delay: 168ms;
 }
 
 /* --- Detail: card identity → sheet header ---------------------------------
@@ -1448,12 +1389,6 @@ html[data-vt-kind="list"]::view-transition-new(.vt-stagger-7) {
  * morphs, the sheet surface rises in under it, the backdrop fades.
  * Closing keeps the Drawer slide-down exit — no reverse morph, matching
  * iOS sheet dismissal. */
-html[data-vt-kind="detail"]::view-transition-group(.vault-card-vt),
-html[data-vt-kind="detail"]::view-transition-old(.vault-card-vt),
-html[data-vt-kind="detail"]::view-transition-new(.vault-card-vt) {
-  animation: none;
-}
-
 html[data-vt-kind="detail"]::view-transition-group(.vault-identity-vt) {
   animation-duration: 340ms;
   animation-timing-function: var(--ease-house);
@@ -1541,5 +1476,27 @@ html[data-vt-kind="detail"]::view-transition-new(.vault-detail-backdrop-vt) {
   ::view-transition-new(*),
   ::view-transition-group(*) {
     animation: none !important;
+  }
+}
+
+/* Entering vault cards (filter/sort/tag change, undo restore): a short
+ * opacity-only fade so the instant list swap does not pop. Surviving
+ * cards keep their DOM node and never replay it. No transform: layout
+ * is final from the first frame, nothing overlaps or ghosts. */
+@keyframes vault-card-enter {
+  /* No `to`: animates to the card's natural opacity, so used/archived
+   * cards (opacity-60) do not snap at the end of the fade. */
+  from {
+    opacity: 0;
+  }
+}
+
+.vault-card-enter {
+  animation: vault-card-enter 140ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vault-card-enter {
+    animation: none;
   }
 }

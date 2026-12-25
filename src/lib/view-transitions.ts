@@ -16,17 +16,9 @@
  * Fallback contract: where `startViewTransition` is missing (Safari < 18,
  * older Firefox) or the user prefers reduced motion, the update runs
  * immediately with no animation — the same end state, no remount flash.
- * `view-transition-class` (stagger grouping) is progressive enhancement:
- * browsers without it still morph/fade by name, just without stagger.
  */
 
-/** First 8 items stagger (indices 0..7); the rest move together. */
-export const VT_STAGGER_CAP = 7;
-
-/** Per-step stagger delay. Mirrored by `.vt-stagger-*` in globals.css. */
-export const VT_STAGGER_STEP_MS = 24;
-
-export type VaultViewTransitionKind = "list" | "detail";
+export type VaultViewTransitionKind = "detail";
 
 /**
  * `view-transition-name` must be a valid custom-ident: it cannot start
@@ -44,11 +36,6 @@ function transitionNameSuffix(itemId: string): string {
   return `${sanitized}-${hash.toString(36)}`;
 }
 
-/** Shared-element name for a list card (layout animation on filter/sort). */
-export function vaultCardTransitionName(itemId: string): string {
-  return `vault-card-${transitionNameSuffix(itemId)}`;
-}
-
 /**
  * Shared-element name for the card's identity block (icon + merchant +
  * title) morphing into the detail sheet header. Assigned imperatively to
@@ -58,17 +45,6 @@ export function vaultCardTransitionName(itemId: string): string {
  */
 export function vaultIdentityTransitionName(itemId: string): string {
   return `vault-identity-${transitionNameSuffix(itemId)}`;
-}
-
-/**
- * `view-transition-class` list for a card at `index` in the *new* list:
- * the group class (duration/easing in globals.css) plus a capped stagger
- * step. Index beyond the cap shares the last step, so a 50-item list
- * never cascades for seconds.
- */
-export function vaultCardTransitionClass(index: number): string {
-  const step = Math.min(Math.max(index, 0), VT_STAGGER_CAP);
-  return `vault-card-vt vt-stagger-${step}`;
 }
 
 export interface ViewTransitionGate {

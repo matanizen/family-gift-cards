@@ -1769,59 +1769,50 @@ export function VaultWorkspace({
   };
 
   /**
-   * Discrete list-shape changes (filter / sort / tag) animate items to
-   * their new positions via View Transitions (#71). flushSync makes the
-   * DOM reflect the new list before the browser snapshots it, and keeps
-   * the pressed pill / sort select updating urgently. Search typing,
-   * tab switches (own directional animation), realtime refresh and
-   * delete/undo deliberately stay instant. Unsupported browsers and
-   * reduced-motion run the same update with no animation.
+   * Discrete list-shape changes (filter / sort / tag) apply instantly.
+   * The #71 layout view transition read as slow and sloppy on device:
+   * 320ms card morphs plus a 24ms-per-card stagger kept ghosting,
+   * overlapping card snapshots on screen for ~0.5s, and the root
+   * snapshot flattened the glass dock (no backdrop blur in a snapshot),
+   * so the dock appeared to vanish and return on every filter tap.
+   * Instant swap + a short fade on entering cards only (see
+   * .vault-card-enter) is the sharp, native-feeling behaviour; the
+   * card->detail morph below keeps its view transition.
    */
-  const runListTransition = useCallback((update: () => void) => {
-    runVaultViewTransition("list", () => flushSync(update));
-  }, []);
-
   const handleVoucherFilterChange = useCallback(
     (filter: VoucherFilter) => {
       if (filter === voucherFilter) return;
-      runListTransition(() => setVoucherFilter(filter));
+      setVoucherFilter(filter);
     },
-    [runListTransition, voucherFilter]
+    [voucherFilter]
   );
 
   const handleDocCategoryChange = useCallback(
     (category: DocumentCategory | "הכל") => {
       if (category === docCategoryFilter) return;
-      runListTransition(() => setDocCategoryFilter(category));
+      setDocCategoryFilter(category);
     },
-    [runListTransition, docCategoryFilter]
+    [docCategoryFilter]
   );
 
   const handleSortChange = useCallback(
     (sort: VaultSortOption) => {
       if (sort === sortBy) return;
-      runListTransition(() => setSortBy(sort));
+      setSortBy(sort);
     },
-    [runListTransition, sortBy]
+    [sortBy]
   );
 
-  const handleToggleTagFilter = useCallback(
-    (tag: string) => {
-      runListTransition(() =>
-        setActiveTagFilter((prev) =>
-          prev !== null && prev.toLowerCase() === tag.toLowerCase()
-            ? null
-            : tag
-        )
-      );
-    },
-    [runListTransition]
-  );
+  const handleToggleTagFilter = useCallback((tag: string) => {
+    setActiveTagFilter((prev) =>
+      prev !== null && prev.toLowerCase() === tag.toLowerCase() ? null : tag
+    );
+  }, []);
 
   const handleClearTagFilter = useCallback(() => {
     if (activeTagFilter === null) return;
-    runListTransition(() => setActiveTagFilter(null));
-  }, [runListTransition, activeTagFilter]);
+    setActiveTagFilter(null);
+  }, [activeTagFilter]);
 
   const handleSelectTagFromSheet = useCallback((tag: string) => {
     // The sheet is closing over the list; animating cards behind its
@@ -2082,17 +2073,16 @@ export function VaultWorkspace({
               onOpenExpiry={() => setIsExpiryOpen(true)}
             />
 
-            {/* Vault Items Grid. No filter-keyed remount (#71): cards
-                keep their DOM identity across filter/sort so view
-                transitions can morph them to their new positions. */}
+            {/* Vault Items Grid. No filter-keyed remount: surviving
+                cards keep their DOM identity across filter/sort, so
+                only genuinely entering cards mount (and fade in). */}
             <div>
               {visibleItems.length > 0 ? (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
-                  {visibleItems.map((item, index) => (
+                  {visibleItems.map((item) => (
                     <VaultItemCard
                       key={item.id}
                       item={item}
-                      index={index}
                       todayIso={todayIso}
                       isCopied={copiedId === item.id}
                       activeTagFilter={activeTagFilter}

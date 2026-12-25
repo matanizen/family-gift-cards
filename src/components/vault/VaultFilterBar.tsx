@@ -305,17 +305,6 @@ export function VaultFilterBar({
             <Tag className="h-3.5 w-3.5" />
             <span className="sr-only">תגיות:</span>
           </span>
-          {activeTagFilter && (
-            <button
-              id="clear-tag-filter"
-              type="button"
-              onClick={onClearTagFilter}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-caption font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white"
-            >
-              <X className="h-3 w-3" />
-              נקה
-            </button>
-          )}
           {tabScopedTags.map((tag) => {
             const active =
               activeTagFilter !== null &&
@@ -329,7 +318,7 @@ export function VaultFilterBar({
                 onClick={() => onToggleTagFilter(tag)}
                 className={`min-h-11 shrink-0 rounded-full px-3 py-1 text-caption font-medium transition-control focus-visible:outline-offset-[-3px] active:scale-95 ${
                   active
-                    ? "pill-active font-semibold underline decoration-2 underline-offset-4"
+                    ? "pill-active underline decoration-2 underline-offset-4"
                     : "control-pill text-ink-secondary hover:border-brand/30 hover:text-brand-text"
                 }`}
               >
@@ -337,6 +326,20 @@ export function VaultFilterBar({
               </button>
             );
           })}
+          {/* Clear chip renders after the tags, not before them:
+              appearing at the row start shifted every tag chip
+              sideways on each filter tap. */}
+          {activeTagFilter && (
+            <button
+              id="clear-tag-filter"
+              type="button"
+              onClick={onClearTagFilter}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-caption font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white"
+            >
+              <X className="h-3 w-3" />
+              נקה
+            </button>
+          )}
         </div>
       )}
 
