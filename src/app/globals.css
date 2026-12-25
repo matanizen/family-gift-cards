@@ -83,23 +83,52 @@
   --gold-solid: #8f5508;
   --whatsapp-solid: #0b6e35;
 
-  /* Liquid Glass Optical Primitives */
-  --glass-bg: light-dark(rgba(255, 255, 255, 0.68), rgba(22, 32, 46, 0.64));
-  --glass-bg-elevated: light-dark(rgba(255, 255, 255, 0.86), rgba(24, 36, 52, 0.86));
-  --glass-bg-sheet: light-dark(rgba(246, 250, 255, 0.88), rgba(18, 27, 39, 0.9));
+  /* Liquid Glass Optical Primitives (issue #72: sharper blur + continuous
+     specular rim carries the material, so fills stay opaque enough that
+     chrome text keeps ≥4.5:1 even over black/white content scrolling
+     beneath; issue #69: single light-dark() token per primitive, manual
+     theme choice pins color-scheme). Guarded in ui-glass-material.test. */
+  --glass-bg: light-dark(rgba(255, 255, 255, 0.72), rgba(22, 32, 46, 0.7));
+  --glass-bg-elevated: light-dark(rgba(255, 255, 255, 0.88), rgba(24, 36, 52, 0.92));
+  --glass-bg-sheet: light-dark(rgba(246, 250, 255, 0.92), rgba(18, 27, 39, 0.94));
   --glass-bg-active: light-dark(rgba(255, 255, 255, 0.96), rgba(41, 151, 255, 0.22));
   --glass-border: light-dark(rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.14));
-  --glass-border-outer: light-dark(rgba(15, 35, 66, 0.07), rgba(0, 0, 0, 0.35));
+  --glass-border-outer: light-dark(rgba(15, 35, 66, 0.14), rgba(0, 0, 0, 0.35));
   --glass-specular: light-dark(rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.24));
   --glass-shadow-sm: light-dark(rgba(15, 35, 66, 0.06), rgba(0, 0, 0, 0.32));
   --glass-shadow-lg: light-dark(rgba(15, 45, 92, 0.11), rgba(0, 0, 0, 0.52));
   --glass-shadow-hover: light-dark(rgba(0, 102, 224, 0.14), rgba(41, 151, 255, 0.2));
-  --glass-surface: light-dark(rgba(237, 242, 248, 0.72), rgba(10, 16, 24, 0.72));
-  /* Gradient/shadow tokens: light-dark() resolves per color stop. */  /* Floating chrome tint (issue #70): opaque enough that every chrome
+  --glass-surface: light-dark(rgba(255, 255, 255, 0.92), rgba(18, 27, 39, 0.95));
+  /* Floating chrome tint (issue #70): opaque enough that every chrome
      text token stays ≥4.5:1 even over opposite-luminance content
      scrolling beneath (worst case ink-muted 4.71:1). Guarded by
      src/lib/__tests__/ui-scroll-chrome.test.ts. */
   --chrome-bg: light-dark(rgba(255, 255, 255, 0.92), rgba(18, 27, 39, 0.95));
+  /* Continuous specular rim: one gradient around the whole edge (bright
+     where the fixed light source hits, outer hairline tone opposite),
+     replacing the repeated one-sided `inset 0 1px 0`. Built from the
+     specular/outer tokens so it adapts to dark without a second copy.
+     The 150deg angle is a light source, not layout direction — it does
+     not flip in RTL. */
+  --glass-rim: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--glass-specular) 95%, transparent) 0%,
+    color-mix(in srgb, var(--glass-specular) 42%, transparent) 30%,
+    var(--glass-border-outer) 55%,
+    color-mix(in srgb, var(--glass-specular) 58%, transparent) 82%,
+    var(--glass-border-outer) 100%
+  );
+  /* Sharper blur than the old 26–34px frost: the rim + saturate read as
+     glass over the pale mesh, and a smaller radius costs less GPU.
+     The primitives below spell these out as literals and write the
+     standard backdrop-filter alone: LightningCSS drops var() inside
+     saturate()/blur(), and dedups an identical -webkit- pair down to
+     only the prefixed form Chromium ignores (both verified via built
+     CSS + Chromium computed style, issue #72). */
+  --glass-blur-nav: 16px;
+  --glass-blur-dock: 18px;
+  --glass-blur-sheet: 20px;
+  --glass-saturate: 180%;
   --tab-indicator-bg: linear-gradient(
     180deg,
     light-dark(rgba(255, 255, 255, 0.98), rgba(52, 156, 255, 0.28)) 0%,
@@ -332,14 +361,24 @@ input[type="date"]::-webkit-date-and-time-value {
  * backdrop-filter, and never put it behind content (issue #64).
  * ============================================================================ */
 
-/* Glass navigation rail (desktop sidebar only — navigation layer) */
+/* Glass navigation rail (desktop sidebar only — navigation layer).
+ * Each glass primitive names its fill in --glass-fill; the @supports
+ * @supports block below paints the continuous specular rim into the
+ * 1px border (gradient border-box, fill padding-box — follows the
+ * radius) where color-mix exists, and the plain border below is the
+ * fallback everywhere else. The outer hairline ring (0 0 0 1px
+ * --glass-border-outer) is what separates glass from a solid white
+ * card on the pale canvas in light mode. */
 .glass-nav-rail {
+  --glass-fill: var(--glass-bg);
   background-color: var(--glass-bg);
-  backdrop-filter: saturate(190%) blur(28px);
-  -webkit-backdrop-filter: saturate(190%) blur(28px);
+  backdrop-filter: saturate(180%) blur(16px);
   border: 1px solid var(--glass-border);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
+    inset 0 -1px 0
+      color-mix(in srgb, var(--glass-specular) 35%, transparent),
+    0 0 0 1px var(--glass-border-outer),
     0 1px 2px var(--glass-shadow-sm),
     0 14px 36px -14px var(--glass-shadow-lg);
 }
@@ -398,27 +437,48 @@ input[type="date"]::-webkit-date-and-time-value {
   box-shadow: 0 1px 2px var(--glass-shadow-sm);
 }
 
+/* Selected filter/tag pill (issue #72 tint restraint): the opaque blue
+ * gradient is reserved for the one primary CTA per screen (the dock +
+ * orb on the vault screen), so selection reads as a soft brand tint +
+ * underline + aria-pressed instead of a second blue surface.
+ * brand-text on brand-soft is ≥4.5:1 over canvas and white, both modes. */
+.pill-active {
+  background-color: var(--brand-soft);
+  color: var(--brand-text);
+  border: 1px solid var(--tab-indicator-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    0 1px 2px var(--glass-shadow-sm);
+}
+
 /* Frosted glass dock capsule (floating mobile bottom tab bar — navigation
- * layer). Chrome tint (issue #70), not glass-bg-elevated: dock labels must
- * stay ≥4.5:1 over the darkest/lightest content scrolling beneath. */
+ * layer; the toast capsule reuses it). Chrome tint (issue #70), not
+ * glass-bg-elevated: dock labels must stay ≥4.5:1 over the darkest/
+ * lightest content scrolling beneath. Sharper blur (issue #72);
+ * Chromium may add edge refraction on top — see the gated rule below. */
 .liquid-dock {
+  --glass-fill: var(--chrome-bg);
   background-color: var(--chrome-bg);
-  backdrop-filter: saturate(210%) blur(32px);
-  -webkit-backdrop-filter: saturate(210%) blur(32px);
+  backdrop-filter: saturate(180%) blur(18px);
   border: 1px solid var(--glass-border);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
+    inset 0 -1px 0
+      color-mix(in srgb, var(--glass-specular) 35%, transparent),
+    0 0 0 1px var(--glass-border-outer),
     0 4px 12px -2px var(--glass-shadow-sm),
     0 16px 36px -10px var(--glass-shadow-hover);
 }
 
 /* Luminous active bubble inside floating tab bar, segmented controls & desktop nav rail */
 .liquid-pill-active {
+  --glass-fill: var(--glass-bg-active);
   background-color: var(--glass-bg-active);
   color: var(--brand-text);
   border: 1px solid var(--glass-border);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
+    0 0 0 1px var(--glass-border-outer),
     0 4px 14px -4px var(--glass-shadow-lg);
 }
 
@@ -500,12 +560,13 @@ input[type="date"]::-webkit-date-and-time-value {
 /* Frosted glass sheet / modal chrome (control layer). The dimming
  * overlay behind it carries no blur, so glass never nests. */
 .liquid-sheet {
+  --glass-fill: var(--glass-bg-sheet);
   background-color: var(--glass-bg-sheet);
-  backdrop-filter: saturate(200%) blur(34px);
-  -webkit-backdrop-filter: saturate(200%) blur(34px);
+  backdrop-filter: saturate(180%) blur(20px);
   border: 1px solid var(--glass-border);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
+    0 0 0 1px var(--glass-border-outer),
     0 24px 60px -16px rgba(10, 24, 48, 0.32);
 }
 
@@ -515,12 +576,15 @@ input[type="date"]::-webkit-date-and-time-value {
  * height in flow (see .vault-header), so shrinking the capsule overlays
  * the freed space and content never jumps. */
 .chrome-capsule {
+  --glass-fill: var(--chrome-bg);
   background-color: var(--chrome-bg);
-  backdrop-filter: saturate(190%) blur(26px);
-  -webkit-backdrop-filter: saturate(190%) blur(26px);
+  backdrop-filter: saturate(180%) blur(16px);
   border: 1px solid var(--glass-border);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
+    inset 0 -1px 0
+      color-mix(in srgb, var(--glass-specular) 35%, transparent),
+    0 0 0 1px var(--glass-border-outer),
     0 1px 2px var(--glass-shadow-sm),
     0 16px 36px -14px var(--glass-shadow-lg);
   transition:
@@ -588,6 +652,39 @@ input[type="date"]::-webkit-date-and-time-value {
   transition: opacity 200ms ease !important;
 }
 
+/* Continuous specular rim (issue #72) where color-mix exists: the fill
+ * paints the padding box, --glass-rim paints the 1px border box, so the
+ * highlight runs unbroken around corners in light and dark. Without
+ * color-mix the plain --glass-border above remains. */
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+  .glass-nav-rail,
+  .liquid-dock,
+  .liquid-sheet,
+  .chrome-capsule,
+  .liquid-pill-active {
+    border-color: transparent;
+    background:
+      linear-gradient(var(--glass-fill), var(--glass-fill)) padding-box,
+      var(--glass-rim) border-box;
+  }
+
+  .liquid-tab-indicator {
+    border-color: transparent;
+    background:
+      var(--tab-indicator-bg) padding-box,
+      var(--glass-rim) border-box;
+  }
+}
+
+/* Chromium-only dock refraction (issue #72): DockRefraction sets
+ * data-glass-refraction only after engine detection (never WebKit or
+ * Firefox), so this selector cannot match on iPhone. Displacement
+ * first, then a light blur/saturate so the lensed rim stays glassy;
+ * the dock's own labels are not filtered, only the backdrop. */
+html[data-glass-refraction="on"] nav .liquid-dock {
+  backdrop-filter: url("#glass-dock-refraction") saturate(180%) blur(8px);
+}
+
 /* ============================================================================
  * Modal motion (Base UI Drawer/Dialog shells + toast)
  * House curve cubic-bezier(0.22,1,0.36,1); exits 200-280ms, interruptible
@@ -598,7 +695,6 @@ input[type="date"]::-webkit-date-and-time-value {
 .modal-backdrop {
   background-color: rgb(0 0 0 / 0.45);
   backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
   /* Fades as the sheet is dragged toward dismissal. */
   opacity: calc(1 - var(--drawer-swipe-progress, 0));
   transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -607,13 +703,11 @@ input[type="date"]::-webkit-date-and-time-value {
 .modal-backdrop--strong {
   background-color: rgb(0 0 0 / 0.8);
   backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
 }
 
 .modal-backdrop--lightbox {
   background-color: rgb(0 0 0 / 0.92);
   backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
 }
 
 .modal-backdrop[data-starting-style],
@@ -887,8 +981,11 @@ input[type="date"]::-webkit-date-and-time-value {
  * card/canvas — guarded by ui-reduced-transparency-dark.test). Token
  * overrides cover utility surfaces (bg-card, bg-subtle, glass tokens);
  * class rules cover the chrome primitives and modal dimming blur.
+ * Issue #72: the rim gradient layers and Chromium refraction fall back
+ * to solid too, and forced-colors gets the same treatment so the rim
+ * cannot paint over system colors.
  * ============================================================================ */
-@media (prefers-reduced-transparency: reduce) {
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   :root {
     --surface-card: var(--surface-card-solid);
     --surface-subtle: var(--surface-control);
@@ -919,7 +1016,10 @@ input[type="date"]::-webkit-date-and-time-value {
   .modal-backdrop--strong,
   .modal-backdrop--lightbox {
     backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+  }
+
+  html[data-glass-refraction="on"] nav .liquid-dock {
+    backdrop-filter: none;
   }
 
   .glass-nav-rail,
@@ -927,10 +1027,13 @@ input[type="date"]::-webkit-date-and-time-value {
   .liquid-sheet,
   .chrome-capsule {
     background-color: var(--surface-card-solid);
+    background-image: none;
+    border-color: var(--border-strong);
   }
 
   .glass-bar {
     background-color: var(--surface-canvas);
+    background-image: none;
   }
 
   .liquid-pill-active,
