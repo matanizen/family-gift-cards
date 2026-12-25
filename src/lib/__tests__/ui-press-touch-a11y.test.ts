@@ -243,7 +243,9 @@ describe("focus-visible ≥3:1 + scroll margin (issue #68)", () => {
   });
 
   it("scroll padding clears the sticky header", () => {
-    assert.match(css, /scroll-padding-top: calc\(8rem/);
+    // 8.5rem since #70: the floating capsule reserves its expanded
+    // height plus the floating inset (see .vault-header).
+    assert.match(css, /scroll-padding-top: calc\(8\.5rem/);
     assert.match(css, /scroll-padding-top: 5\.5rem;/);
   });
 });

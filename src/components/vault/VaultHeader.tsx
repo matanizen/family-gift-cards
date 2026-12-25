@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import { Bell, Search, X } from "lucide-react";
 import { MobileHeaderMenu } from "@/components/MobileHeaderMenu";
+import { useScrollChrome } from "@/hooks/useScrollChrome";
 import type { VaultNavTab } from "@/hooks/useVaultFilters";
 import type { FamilyMember, HouseholdSummary } from "@/lib/auth";
 
@@ -45,9 +47,37 @@ export function VaultHeader({
   onOpenMembers,
   onOpenSettings,
 }: VaultHeaderProps) {
+  // Issue #70: floating capsule that shrinks on scroll down and restores
+  // on scroll up. Focus anywhere inside (search, bell, menu) holds it
+  // expanded so it never shrinks under the user's hands / keyboard.
+  const [focusWithin, setFocusWithin] = useState(false);
+  const { compact, scrolled } = useScrollChrome(focusWithin);
+
   return (
-    <header className="glass-bar header-safe-top sticky top-0 z-[45] border-b border-hairline/60 px-4 pb-2.5 lg:px-8 lg:py-3.5">
-      <div className="mx-auto flex max-w-4xl flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+    <header
+      data-scroll-chrome={compact ? "compact" : "expanded"}
+      onFocus={() => setFocusWithin(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setFocusWithin(false);
+        }
+      }}
+      className="vault-header sticky top-0 z-[45] px-3 lg:px-8"
+    >
+      <div
+        className={`chrome-capsule relative mx-auto flex max-w-4xl flex-col rounded-[28px] px-4 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:rounded-full ${
+          compact
+            ? "gap-1.5 py-1.5 lg:py-1.5"
+            : "gap-2.5 py-2.5 lg:py-3"
+        }`}
+      >
+        {/* Scroll-edge fade under the capsule, replacing the old hard
+            border-b. Decorative only; follows the capsule as it shrinks. */}
+        <div
+          aria-hidden="true"
+          data-visible={scrolled}
+          className="scroll-edge-fade scroll-edge-fade--top absolute inset-x-6 -bottom-9 -z-10 h-9"
+        />
         {/* Top Row: Brand/Title + Clean 2-Orb Action Cluster (Mobile) */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -56,12 +86,16 @@ export function VaultHeader({
               alt="הכספת המשפחתית"
               width={34}
               height={34}
-              className="shrink-0 rounded-2xl shadow-sm ring-1 ring-white/50 lg:hidden"
+              className={`shrink-0 rounded-2xl shadow-sm ring-1 ring-white/50 transition-all duration-300 lg:hidden ${
+                compact ? "h-7 w-7" : "h-[34px] w-[34px]"
+              }`}
             />
             <div className="min-w-0">
               <h1
                 key={searchQuery ? "search" : activeTab}
-                className={`truncate text-lg font-bold leading-tight tracking-tight text-ink lg:text-2xl ${
+                className={`truncate font-bold leading-tight tracking-tight text-ink transition-[font-size] duration-300 lg:text-2xl ${
+                  compact ? "text-base" : "text-lg"
+                } ${
                   tabTransitionDir !== "none" || searchQuery
                     ? "animate-tab-panel-in"
                     : ""
@@ -69,7 +103,11 @@ export function VaultHeader({
               >
                 {pageTitle}
               </h1>
-              <p className="truncate text-caption text-ink-muted lg:hidden">
+              <p
+                className={`chrome-collapse truncate text-caption text-ink-muted lg:hidden ${
+                  compact ? "max-h-0 opacity-0" : "max-h-4 opacity-100"
+                }`}
+              >
                 {isLiveMode && currentMember
                   ? `${currentMember.householdName} • ${currentMember.displayName}`
                   : "תצוגת דמו"}
