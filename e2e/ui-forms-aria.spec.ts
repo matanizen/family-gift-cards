@@ -127,3 +127,5 @@ test.describe("forms & ARIA (#74)", () => {
     await expect(pin).toHaveAttribute("inputmode", "numeric");
   });
 });
+
+// CI retrigger: previous run failed in 27s before tests (infra/audit step).
