@@ -73,7 +73,8 @@ test.describe("glass material refinement (#72)", () => {
     const activePill = await page.evaluate(() => {
       const el = document.querySelector("#voucher-filter-all");
       if (!el) return null;
-      const style = getComputedStyle(el);
+      // Tint lives on the compact visual pill inside the hit box.
+      const style = getComputedStyle(el.querySelector(".compact-visual") ?? el);
       return {
         backgroundImage: style.backgroundImage,
         color: style.color,
