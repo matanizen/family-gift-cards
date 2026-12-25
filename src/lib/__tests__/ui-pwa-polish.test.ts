@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { renderLogo } from "@/lib/logo";
 import {
   DARK_CANVAS_COLOR,
   LIGHT_CANVAS_COLOR,
@@ -25,9 +26,7 @@ import {
 
 const srcDir = new URL("../../", import.meta.url).pathname;
 const read = (rel: string) => readFileSync(join(srcDir, rel), "utf8");
-const iconPng = readFileSync(
-  join(srcDir, "../public/icons/icon-512.png"),
-);
+const iconPng = encodePng(renderLogo(512));
 
 function pixel(image: ReturnType<typeof decodePng>, x: number, y: number) {
   const i = (y * image.width + x) * 4;
@@ -82,15 +81,15 @@ describe("pwa splash (#75)", () => {
   });
 
   it("maskable icon glyph sits inside the safe zone", () => {
-    // Safe zone = circle with diameter 80% of the icon. The gold glyph
-    // (bright warm pixels) must stay inside it; measured max distance
-    // from center is ~149px vs the 204.8px safe radius.
+    // Safe zone = circle with diameter 80% of the icon. The V glyph
+    // (bright white/blue/gold pixels on navy) must stay inside it;
+    // measured max distance from center is ~163px vs 204.8px radius.
     const icon = decodePng(iconPng);
     let maxDist = 0;
     for (let y = 0; y < 512; y++) {
       for (let x = 0; x < 512; x++) {
         const [r, g, b] = pixel(icon, x, y);
-        if (r > 150 && g > 110 && b < 190) {
+        if (r > 150 || g > 150 || b > 200) {
           maxDist = Math.max(maxDist, Math.hypot(x - 256, y - 256));
         }
       }

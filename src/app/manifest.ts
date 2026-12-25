@@ -47,8 +47,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
         purpose: "any",
       },
       {
-        // Glyph verified inside the maskable safe zone (issue #75:
-        // max glyph distance ~149px vs 204.8px safe radius).
+        // V-monogram glyph verified inside the maskable safe zone
+        // (max glyph distance ~163px vs 204.8px safe radius).
         src: "/icons/icon-512.png",
         sizes: "512x512",
         type: "image/png",

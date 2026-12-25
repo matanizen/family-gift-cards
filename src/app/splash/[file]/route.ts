@@ -1,11 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import {
-  decodePng,
-  parseSplashFile,
-  renderSplash,
-  type RgbaImage,
-} from "@/lib/splash";
+import { renderLogo } from "@/lib/logo";
+import { parseSplashFile, renderSplash } from "@/lib/splash";
 
 /**
  * iOS splash screens (issue #75): /splash/<w>x<h>-<light|dark>.png
@@ -14,14 +8,6 @@ import {
  * determines the bytes.
  */
 
-let iconCache: Promise<RgbaImage> | null = null;
-
-function loadIcon(): Promise<RgbaImage> {
-  iconCache ??= readFile(
-    join(process.cwd(), "public", "icons", "icon-512.png"),
-  ).then(decodePng);
-  return iconCache;
-}
 
 export async function GET(
   _request: Request,
@@ -32,7 +18,7 @@ export async function GET(
   if (!parsed) {
     return new Response("Not found", { status: 404 });
   }
-  const icon = await loadIcon();
+  const icon = renderLogo(512);
   const png = renderSplash(parsed.width, parsed.height, parsed.mode, icon);
   return new Response(new Uint8Array(png), {
     headers: {
