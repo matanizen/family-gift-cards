@@ -110,14 +110,14 @@ export function VaultDesktopSidebar({
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => onNavigateTab(id)}
-                  className={`relative z-10 flex h-11 w-full items-center gap-3 rounded-full px-4 text-sm transition-colors duration-fast ease-house duration-base ease-house ${
+                  className={`relative z-10 flex h-11 w-full items-center gap-3 rounded-full px-4 text-sm transition-colors duration-base ease-house ${
                     active
                       ? "font-semibold text-brand-text"
                       : "font-medium text-ink-secondary hover:bg-subtle/60 hover:text-ink"
                   }`}
                 >
                   <Icon
-                    className={`h-4.5 w-4.5 transition-transform duration-fast ease-house duration-base ease-house ${
+                    className={`h-4.5 w-4.5 transition-transform duration-base ease-house ${
                       active ? "scale-110" : "scale-100"
                     }`}
                   />

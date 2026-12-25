@@ -202,6 +202,9 @@ export function BalanceItemFields({
             <input
               id="input-pin"
               type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="off"
               dir="ltr"
               value={pinCode}
               onChange={(e) => {

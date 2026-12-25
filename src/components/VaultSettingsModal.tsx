@@ -568,7 +568,7 @@ export function VaultSettingsModal({
                       role="radio"
                       aria-checked={active}
                       onClick={() => setPreference(id)}
-                      className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-colors duration-fast ease-house duration-base ease-house ${
+                      className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-colors duration-base ease-house ${
                         active
                           ? "text-brand-text"
                           : "text-ink-secondary hover:text-ink"

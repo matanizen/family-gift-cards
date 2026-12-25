@@ -119,6 +119,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full bg-canvas text-ink selection:bg-brand-soft selection:text-brand-text">
+        {/* Skip link (issue #74): first focusable element, visible only
+            on keyboard focus, jumps past the glass header/dock chrome
+            to the screen's <main id="main-content">. */}
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[90] focus:rounded-full focus:bg-card-solid focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-brand-text focus:shadow-overlay"
+        >
+          דלג לתוכן
+        </a>
         {children}
         {IS_VERCEL_DEPLOYMENT && (
           <>

@@ -44,3 +44,8 @@ export {
   type ToastEntry,
   type ToastHostProps,
 } from "./ToastHost";
+export {
+  focusMenuItem,
+  onMenuKeyDown,
+  onTabListKeyDown,
+} from "./keyboardPatterns";

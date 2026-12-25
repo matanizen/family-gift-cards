@@ -103,7 +103,7 @@ export function ItemCheckoutPassCard({
                       aria-pressed={effectiveCodeFormat === "barcode"}
                       disabled={!cardCodeSupportsBarcode}
                       onClick={() => onSelectCodeFormat("barcode")}
-                      className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-caption font-semibold transition-colors duration-fast ease-house duration-base ease-house disabled:opacity-40 ${
+                      className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-caption font-semibold transition-colors duration-base ease-house disabled:opacity-40 ${
                         effectiveCodeFormat === "barcode"
                           ? "text-brand-text"
                           : "text-ink-muted hover:text-ink"
@@ -117,7 +117,7 @@ export function ItemCheckoutPassCard({
                       type="button"
                       aria-pressed={effectiveCodeFormat === "qr"}
                       onClick={() => onSelectCodeFormat("qr")}
-                      className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-caption font-semibold transition-colors duration-fast ease-house duration-base ease-house ${
+                      className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-caption font-semibold transition-colors duration-base ease-house ${
                         effectiveCodeFormat === "qr"
                           ? "text-brand-text"
                           : "text-ink-muted hover:text-ink"

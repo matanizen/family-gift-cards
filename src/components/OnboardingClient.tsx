@@ -23,6 +23,7 @@ import {
   GlassInput,
   GlassPill,
   GlassTextarea,
+  onTabListKeyDown,
   PageShell,
 } from "@/components/ui";
 import { extractInviteDestination } from "@/lib/invite-utils";
@@ -167,6 +168,7 @@ export function OnboardingClient({
       {/* Smooth Liquid Glass Segmented Mode Switcher */}
       <div
         role="tablist"
+        onKeyDown={onTabListKeyDown}
         aria-label="בחירת פעולה"
         className="mt-6 rounded-full bg-subtle/85 p-1"
       >
@@ -183,6 +185,7 @@ export function OnboardingClient({
             type="button"
             role="tab"
             aria-selected={mode === "create"}
+            tabIndex={mode === "create" ? 0 : -1}
             onClick={() => {
               setMode("create");
               setError(null);
@@ -201,6 +204,7 @@ export function OnboardingClient({
             type="button"
             role="tab"
             aria-selected={mode === "join"}
+            tabIndex={mode === "join" ? 0 : -1}
             onClick={() => {
               setMode("join");
               setError(null);

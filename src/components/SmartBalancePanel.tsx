@@ -18,7 +18,7 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { GlassButton } from "@/components/ui";
+import { GlassButton, onTabListKeyDown } from "@/components/ui";
 import {
   parseBalanceTextLocally,
   type BalanceSyncSuggestion,
@@ -408,6 +408,7 @@ export function SmartBalancePanel({
             {/* 3-Tab Smart Balance Pill Switcher with Gliding Liquid Glass Indicator */}
             <div
               role="tablist"
+              onKeyDown={onTabListKeyDown}
               aria-label="אפשרויות עדכון יתרה"
               className="mt-3 rounded-full bg-subtle/85 p-0.5"
             >
@@ -430,12 +431,13 @@ export function SmartBalancePanel({
                   type="button"
                   role="tab"
                   aria-selected={effectiveTab === "deduct"}
+                  tabIndex={effectiveTab === "deduct" ? 0 : -1}
                   disabled={isUsed}
                   onClick={() => {
                     setActiveTab("deduct");
                     setDeductError(null);
                   }}
-                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-fast ease-house duration-base ease-house disabled:opacity-40 sm:px-2 sm:text-xs ${
+                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-base ease-house disabled:opacity-40 sm:px-2 sm:text-xs ${
                     effectiveTab === "deduct"
                       ? "text-brand-text"
                       : "text-ink-secondary hover:text-ink"
@@ -450,11 +452,12 @@ export function SmartBalancePanel({
                   type="button"
                   role="tab"
                   aria-selected={effectiveTab === "set"}
+                  tabIndex={effectiveTab === "set" ? 0 : -1}
                   onClick={() => {
                     setActiveTab("set");
                     setSetError(null);
                   }}
-                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-fast ease-house duration-base ease-house sm:px-2 sm:text-xs ${
+                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-base ease-house sm:px-2 sm:text-xs ${
                     effectiveTab === "set"
                       ? "text-brand-text"
                       : "text-ink-secondary hover:text-ink"
@@ -469,11 +472,12 @@ export function SmartBalancePanel({
                   type="button"
                   role="tab"
                   aria-selected={effectiveTab === "ai"}
+                  tabIndex={effectiveTab === "ai" ? 0 : -1}
                   onClick={() => {
                     setActiveTab("ai");
                     setAiError(null);
                   }}
-                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-fast ease-house duration-base ease-house sm:px-2 sm:text-xs ${
+                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-base ease-house sm:px-2 sm:text-xs ${
                     effectiveTab === "ai"
                       ? "text-brand-text"
                       : "text-ink-secondary hover:text-ink"
@@ -503,6 +507,9 @@ export function SmartBalancePanel({
                         setSpendInput(e.target.value);
                         if (deductError) setDeductError(null);
                       }}
+                      aria-label="סכום השימוש"
+                      aria-invalid={deductError ? true : undefined}
+                      aria-describedby={deductError ? "deduct-balance-error" : undefined}
                       placeholder={`כמה השתמשת? (${symbol})`}
                       className="h-10 w-full rounded-full border border-hairline bg-card/90 px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-sm"
                     />
@@ -548,6 +555,9 @@ export function SmartBalancePanel({
                       setSetInput(e.target.value);
                       if (setError) setSetError(null);
                     }}
+                    aria-label="יתרה נוכחית"
+                    aria-invalid={setError ? true : undefined}
+                    aria-describedby={setError ? "set-balance-error" : undefined}
                     placeholder={`יתרה נוכחית (${symbol})`}
                     className="h-10 min-w-0 flex-1 rounded-full border border-hairline bg-card/90 px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-sm"
                   />
@@ -570,6 +580,7 @@ export function SmartBalancePanel({
                   maxLength={120}
                   value={setNote}
                   onChange={(e) => setSetNote(e.target.value)}
+                  aria-label="הערה אופציונלית"
                   placeholder="הערה אופציונלית (למשל: אתר BUYME)"
                   className="h-9 w-full rounded-full border border-hairline bg-card/90 px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-xs"
                 />
@@ -607,6 +618,9 @@ export function SmartBalancePanel({
                     setAiText(e.target.value);
                     if (aiError) setAiError(null);
                   }}
+                  aria-label="הודעת יתרה או חיוב"
+                  aria-invalid={aiError ? true : undefined}
+                  aria-describedby={aiError ? "ai-sync-error" : undefined}
                   placeholder="הדבק הודעת SMS/וואטסאפ עם יתרה או חיוב..."
                   className="block w-full resize-none rounded-control border border-hairline bg-card/90 px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-xs"
                 />

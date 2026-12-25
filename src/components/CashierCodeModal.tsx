@@ -23,6 +23,7 @@ import {
   stripCodeSeparators,
 } from "@/lib/checkout-codes";
 import { Dialog, DialogShell } from "@/components/ui/ModalShell";
+import { onTabListKeyDown } from "@/components/ui/keyboardPatterns";
 import { formatMoney, type BalanceVaultItem } from "@/types/vault";
 
 interface CashierCodeModalProps {
@@ -167,6 +168,7 @@ export function CashierCodeModal({
           {/* Format Toggle: Barcode vs QR with Gliding Pill Indicator */}
           <div
             role="tablist"
+            onKeyDown={onTabListKeyDown}
             aria-label="פורמט סריקה"
             className="rounded-full bg-neutral-100 p-1"
           >
@@ -185,9 +187,10 @@ export function CashierCodeModal({
                 type="button"
                 role="tab"
                 aria-selected={effectiveFormat === "barcode"}
+                tabIndex={effectiveFormat === "barcode" ? 0 : -1}
                 disabled={!activeSupportsBarcode}
                 onClick={() => setFormat("barcode")}
-                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors duration-fast ease-house duration-base ease-house disabled:opacity-40 ${
+                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors duration-base ease-house disabled:opacity-40 ${
                   effectiveFormat === "barcode"
                     ? "text-neutral-950"
                     : "text-neutral-600 hover:text-neutral-900"
@@ -201,8 +204,9 @@ export function CashierCodeModal({
                 type="button"
                 role="tab"
                 aria-selected={effectiveFormat === "qr"}
+                tabIndex={effectiveFormat === "qr" ? 0 : -1}
                 onClick={() => setFormat("qr")}
-                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors duration-fast ease-house duration-base ease-house ${
+                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors duration-base ease-house ${
                   effectiveFormat === "qr"
                     ? "text-neutral-950"
                     : "text-neutral-600 hover:text-neutral-900"

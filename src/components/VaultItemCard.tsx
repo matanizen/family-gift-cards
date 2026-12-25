@@ -93,21 +93,23 @@ export const VaultItemCard = memo(function VaultItemCard({
       // iOS Safari only applies :active (the press scale, #66) to
       // non-button elements that carry a touchstart listener.
       onTouchStart={() => {}}
-      className={`vault-card group relative cursor-pointer rounded-card p-3.5 sm:rounded-card sm:p-4 ${
+      className={`vault-card group relative cursor-pointer rounded-card p-3.5 sm:p-4 ${
         isUsedOrArchived ? "opacity-60" : ""
       }`}
     >
-      <div
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onSelect(item);
-          }
-        }}
-        className="rounded-control"
-      >
+      {/* Stretched open-button (issue #74): replaces the old
+          role-button wrapper that swallowed the h3/meta into one
+          giant button name. It covers the card (the ≥44px target),
+          while tag/copy/barcode actions sit above it (relative z-10).
+          pointer-events-none: mouse/touch clicks land on the article
+          onClick and text stays selectable; keyboard/AT activation
+          clicks the button itself and bubbles to the same handler. */}
+      <button
+        type="button"
+        aria-label={`פתח את ${item.title}`}
+        className="card-open pointer-events-none absolute inset-0 rounded-card"
+      />
+      <div>
         {/* Top Row: Icon + Brand/Title + Balance / Category */}
         <div className="flex items-start justify-between gap-3">
           {/* Identity block: morphs into the detail sheet header (#71).
@@ -257,7 +259,7 @@ export const VaultItemCard = memo(function VaultItemCard({
                   e.stopPropagation();
                   onSelectTag?.(tag);
                 }}
-                className={`inline-flex min-h-11 items-center rounded-full px-3 py-0.5 text-caption font-medium transition-control ${
+                className={`relative z-10 inline-flex min-h-11 items-center rounded-full px-3 py-0.5 text-caption font-medium transition-control ${
                   isActiveTag
                     ? "liquid-pill-active font-semibold underline decoration-2 underline-offset-4"
                     : "bg-subtle/65 text-ink-muted hover:bg-brand-soft hover:text-brand-text"
@@ -295,7 +297,7 @@ export const VaultItemCard = memo(function VaultItemCard({
                   e.stopPropagation();
                   onShowCashierCode(item);
                 }}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-brand-soft text-brand-text transition-control hover:bg-brand-solid hover:text-white active:scale-95"
+                className="relative z-10 inline-flex h-11 w-11 items-center justify-center rounded-full bg-brand-soft text-brand-text transition-control hover:bg-brand-solid hover:text-white active:scale-95"
               >
                 <ScanBarcode className="h-3.5 w-3.5" />
               </button>
@@ -307,7 +309,7 @@ export const VaultItemCard = memo(function VaultItemCard({
                 e.stopPropagation();
                 onCopyCode(item.id, code);
               }}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold transition-control active:scale-95 ${
+              className={`relative z-10 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold transition-control active:scale-95 ${
                 isCopied
                   ? "bg-success-soft text-success"
                   : "bg-subtle/85 text-ink-secondary hover:bg-brand-soft hover:text-brand-text"

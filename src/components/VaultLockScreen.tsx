@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { switchHouseholdAction } from "@/app/actions/household";
 import { SignOutButton } from "@/components/SignOutButton";
+import { onTabListKeyDown } from "@/components/ui/keyboardPatterns";
 import type {
   FamilyMember,
   HouseholdE2eeMetadata,
@@ -124,8 +125,9 @@ export function VaultLockScreen({
 
   return (
     <main
-      id="vault-lock-screen"
-      className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10"
+      id="main-content"
+      tabIndex={-1}
+      className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10 outline-none"
     >
       <section className="surface-card w-full max-w-md rounded-sheet p-6 sm:p-8">
         <div className="flex flex-col items-center text-center">
@@ -155,6 +157,7 @@ export function VaultLockScreen({
         {/* Mode Switcher: Passphrase vs Recovery Key */}
         <div
           role="tablist"
+          onKeyDown={onTabListKeyDown}
           aria-label="שיטת פתיחת הכספת"
           className="mt-5 rounded-full bg-subtle/85 p-1"
         >
@@ -171,6 +174,7 @@ export function VaultLockScreen({
               type="button"
               role="tab"
               aria-selected={mode === "passphrase"}
+              tabIndex={mode === "passphrase" ? 0 : -1}
               onClick={() => {
                 setMode("passphrase");
                 setError(null);
@@ -189,6 +193,7 @@ export function VaultLockScreen({
               type="button"
               role="tab"
               aria-selected={mode === "recovery"}
+              tabIndex={mode === "recovery" ? 0 : -1}
               onClick={() => {
                 setMode("recovery");
                 setError(null);
@@ -222,6 +227,8 @@ export function VaultLockScreen({
                   required
                   value={passphrase}
                   onChange={(e) => setPassphrase(e.target.value)}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? "vault-unlock-error" : undefined}
                   placeholder="הזן סיסמת כספת..."
                   className={`${INPUT_CLASS} pl-11`}
                 />
@@ -255,6 +262,9 @@ export function VaultLockScreen({
                 required
                 value={recoveryKey}
                 onChange={(e) => setRecoveryKey(e.target.value)}
+                autoComplete="off"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "vault-unlock-error" : undefined}
                 placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
                 className={`${INPUT_CLASS} font-mono text-left uppercase`}
               />

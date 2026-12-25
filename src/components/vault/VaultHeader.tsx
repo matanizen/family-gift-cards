@@ -154,6 +154,7 @@ export function VaultHeader({
           <input
             id="global-search-input"
             type="search"
+            aria-label="חיפוש בכספת"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="חיפוש חנות, ביטוח, קוד, סניף..."
