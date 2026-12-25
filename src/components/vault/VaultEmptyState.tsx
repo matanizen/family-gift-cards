@@ -20,7 +20,7 @@ export function VaultEmptyState({
   onAddNew,
 }: VaultEmptyStateProps) {
   return (
-    <div className="surface-card rounded-[30px] px-6 py-12 text-center">
+    <div className="surface-card rounded-sheet px-6 py-12 text-center">
       <p className="text-sm font-semibold text-ink">
         {totalItemsCount === 0
           ? "הכספת המשפחתית עדיין ריקה"

@@ -75,7 +75,7 @@ export default function LoginPage({
           width={76}
           height={76}
           priority
-          className="rounded-3xl shadow-lg ring-1 ring-white/50"
+          className="rounded-card shadow-raised ring-1 ring-white/50"
         />
 
         <h1 className="mt-5 text-2xl font-bold tracking-tight text-ink">
@@ -97,7 +97,7 @@ export default function LoginPage({
         <LoginActions searchParams={searchParams} />
       </Suspense>
 
-      <div className="mt-6 space-y-2.5 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4 text-xs text-ink-secondary">
+      <div className="mt-6 space-y-2.5 rounded-card border border-hairline/80 bg-card-solid shadow-card p-4 text-xs text-ink-secondary">
         <div className="flex items-center gap-2 font-semibold text-brand-text">
           <ShieldCheck className="h-4 w-4 shrink-0" />
           <span>כספת משפחתית מבודדת ומוצפנת</span>
@@ -128,14 +128,14 @@ export default function LoginPage({
       <footer className="mt-5 flex items-center justify-center gap-4 text-xs text-ink-muted">
         <Link
           href="/privacy"
-          className="transition-colors hover:text-brand-text hover:underline"
+          className="transition-colors duration-fast ease-house hover:text-brand-text hover:underline"
         >
           מדיניות פרטיות
         </Link>
         <span aria-hidden="true">•</span>
         <Link
           href="/terms"
-          className="transition-colors hover:text-brand-text hover:underline"
+          className="transition-colors duration-fast ease-house hover:text-brand-text hover:underline"
         >
           תנאי שימוש
         </Link>

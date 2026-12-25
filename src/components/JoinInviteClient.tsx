@@ -149,7 +149,7 @@ export function JoinInviteClient({
           width={68}
           height={68}
           priority
-          className="rounded-3xl shadow-lg ring-1 ring-white/50"
+          className="rounded-card shadow-raised ring-1 ring-white/50"
         />
 
         <GlassPill variant="brand" size="sm" className="mt-4">
@@ -213,7 +213,7 @@ export function JoinInviteClient({
       ) : (
         <form onSubmit={handleJoin} className="mt-6 space-y-4">
           {userEmail && (
-            <div className="rounded-2xl border border-hairline/80 bg-card/70 px-3.5 py-2.5 text-center text-xs text-ink-secondary">
+            <div className="rounded-control border border-hairline/80 bg-card/80 px-3.5 py-2.5 text-center text-xs text-ink-secondary">
               <span>מתחבר כחשבון: </span>
               <span dir="ltr" className="font-mono font-semibold text-ink">
                 {userEmail}

@@ -30,7 +30,7 @@ export function PageShell({
       <Tag
         className={`surface-card w-full ${maxWidthClass} ${
           centered ? "" : "mx-auto"
-        } rounded-[32px] p-6 sm:p-8 ${cardClassName}`.trim()}
+        } rounded-sheet p-6 sm:p-8 ${cardClassName}`.trim()}
       >
         {children}
       </Tag>
@@ -49,7 +49,7 @@ export function PageShellSkeleton({
   return (
     <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
       <div
-        className={`surface-card ${heightClass} w-full ${maxWidthClass} animate-pulse rounded-[32px]`}
+        className={`surface-card ${heightClass} w-full ${maxWidthClass} animate-pulse rounded-sheet`}
       />
     </main>
   );

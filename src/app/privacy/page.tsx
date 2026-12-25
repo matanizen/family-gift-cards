@@ -39,7 +39,7 @@ export default function PrivacyPolicyPage() {
         </p>
 
         <div className="mt-6 space-y-5 text-sm leading-relaxed text-ink-secondary">
-          <section className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
+          <section className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
             <h2 className="flex items-center gap-2 text-base font-bold text-ink">
               <Lock className="h-4 w-4 text-brand-text" />
               1. איזה מידע אנחנו אוספים
@@ -67,7 +67,7 @@ export default function PrivacyPolicyPage() {
             </ul>
           </section>
 
-          <section className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
+          <section className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
             <h2 className="text-base font-bold text-ink">
               2. בידוד מלא בין משפחות והצפנת נתונים
             </h2>
@@ -92,7 +92,7 @@ export default function PrivacyPolicyPage() {
             </ul>
           </section>
 
-          <section className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
+          <section className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
             <h2 className="text-base font-bold text-ink">
               3. סריקה חכמה עם בינה מלאכותית (Gemini AI)
             </h2>
@@ -104,7 +104,7 @@ export default function PrivacyPolicyPage() {
             </p>
           </section>
 
-          <section className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
+          <section className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
             <h2 className="text-base font-bold text-ink">
               4. מצב לא מקוון (Offline) וגיבוי מקומי
             </h2>
@@ -116,7 +116,7 @@ export default function PrivacyPolicyPage() {
             </p>
           </section>
 
-          <section className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
+          <section className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
             <h2 className="text-base font-bold text-ink">
               5. שליטה מלאה ומחיקת נתונים לצמיתות
             </h2>

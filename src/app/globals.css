@@ -218,6 +218,78 @@
   --text-hero--line-height: 1;
   --text-hero-lg: 2.65rem;
   --text-hero-lg--line-height: 1;
+
+  /* Radius scale (issue #73) — exactly three steps plus `rounded-full`
+   * for pills/orbs (a shape, not a step). Migration rule was proximity:
+   * ≤16px → control, 20–24px → card, ≥26px → sheet. Arbitrary
+   * rounded-[…px] and the stock xl/2xl/3xl steps are banned by
+   * src/lib/__tests__/ui-design-tokens.test.ts. */
+  --radius-control: 0.875rem; /* 14px — inputs, icon tiles, banners, rows */
+  --radius-card: 1.375rem; /* 22px — vault cards, popovers, panels */
+  --radius-sheet: 1.875rem; /* 30px — sheets, page shells, hero */
+
+  /* Shadow scale (issue #73) — three elevations built from the glass
+   * shadow tokens so they adapt to dark mode. Stock shadow-sm/lg/xl…
+   * are banned in components by the same test. */
+  --shadow-card:
+    0 1px 2px var(--glass-shadow-sm),
+    0 6px 16px -8px var(--glass-shadow-lg);
+  --shadow-raised:
+    0 4px 14px -4px var(--glass-shadow-lg),
+    0 1px 2px var(--glass-shadow-sm);
+  --shadow-overlay:
+    0 24px 60px -16px var(--glass-shadow-lg),
+    0 4px 14px -2px var(--glass-shadow-sm);
+
+  /* Motion curves (issue #73). --ease-house is the curve every
+   * transition/animation in this file used to spell out as
+   * cubic-bezier(0.22, 1, 0.36, 1); --ease-spring is the slight
+   * overshoot reserved for the tab indicator, popovers and toasts.
+   * Issue #76 may swap --ease-spring for a linear() spring. */
+  --ease-house: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.28, 1.06, 0.36, 1);
+}
+
+/* Motion durations (issue #73): three steps. Choreographed sequences
+ * (modal exit mirroring src/lib/modal-motion.ts, scroll-chrome 280ms,
+ * view-transition stagger) keep their tuned literals — they are
+ * sequences, not component transitions. */
+:root {
+  --motion-fast: 160ms; /* press feedback, color changes */
+  --motion-base: 240ms; /* segmented/tab indicator, dialog fade */
+  --motion-slow: 320ms; /* tab enter, progress, chrome resize */
+}
+
+@utility duration-fast {
+  transition-duration: var(--motion-fast);
+}
+
+@utility duration-base {
+  transition-duration: var(--motion-base);
+}
+
+@utility duration-slow {
+  transition-duration: var(--motion-slow);
+}
+
+/* Explicit-property replacement for `transition-all` (issue #73):
+ * everything a control actually animates — press scale, colors,
+ * border, shadow, opacity — and nothing else (never width/height/
+ * padding, which would fight layout). */
+@utility transition-control {
+  transition-property:
+    transform, scale, background-color, color, border-color, box-shadow,
+    opacity, filter;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-house);
+}
+
+/* Progress bars: width is the one layout property that must animate;
+ * background-color rides along for the used/remaining tint swap. */
+@utility transition-progress {
+  transition-property: width, background-color;
+  transition-duration: var(--motion-slow);
+  transition-timing-function: var(--ease-house);
 }
 
 /* True tabular figures (issue #67): every existing `tabular-nums` amount,
@@ -403,10 +475,10 @@ input[type="date"]::-webkit-date-and-time-value {
     0 1px 3px var(--glass-shadow-sm),
     0 10px 28px -16px var(--glass-shadow-lg);
   transition:
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 180ms ease,
-    border-color 180ms ease;
+    transform var(--motion-base) var(--ease-house),
+    box-shadow var(--motion-base) var(--ease-house),
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease;
 }
 
 /* Hover-lift only where hover is real (issue #66) — never stuck after a
@@ -489,9 +561,9 @@ input[type="date"]::-webkit-date-and-time-value {
   border: 1px solid var(--border-hairline);
   box-shadow: 0 1px 2px var(--glass-shadow-sm);
   transition:
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 160ms ease,
-    box-shadow 160ms ease;
+    transform var(--motion-fast) var(--ease-house),
+    background-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -520,11 +592,11 @@ input[type="date"]::-webkit-date-and-time-value {
     inset 0 1px 0 rgba(255, 255, 255, 0.5),
     0 10px 24px -8px rgba(0, 122, 255, 0.55);
   transition:
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    filter 160ms ease,
-    box-shadow 160ms ease,
-    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    height 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform var(--motion-fast) var(--ease-house),
+    filter var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease,
+    width var(--motion-slow) var(--ease-house),
+    height var(--motion-slow) var(--ease-house);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -588,9 +660,9 @@ input[type="date"]::-webkit-date-and-time-value {
     0 1px 2px var(--glass-shadow-sm),
     0 16px 36px -14px var(--glass-shadow-lg);
   transition:
-    padding 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    gap 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    padding 280ms var(--ease-house),
+    gap 280ms var(--ease-house),
+    border-radius 280ms var(--ease-house);
 }
 
 /* Reserved in-flow height = expanded capsule + floating inset + safe
@@ -617,21 +689,21 @@ input[type="date"]::-webkit-date-and-time-value {
 .chrome-collapse {
   overflow: hidden;
   transition:
-    max-height 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-height 280ms var(--ease-house),
     opacity 200ms ease,
-    margin 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    margin 280ms var(--ease-house);
 }
 
 /* Dock shrink (issue #70): the capsule narrows and its padding tightens;
  * buttons keep the 44px floor from @layer base, labels collapse. */
 .dock-shrink {
   transition:
-    max-width 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    padding 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    max-width 280ms var(--ease-house),
+    padding 280ms var(--ease-house);
 }
 
 .liquid-dock {
-  transition: padding 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: padding 280ms var(--ease-house);
 }
 
 /* Instant chrome expansion on tab switch: the hook expands header/dock
@@ -705,7 +777,7 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
   backdrop-filter: blur(4px);
   /* Fades as the sheet is dragged toward dismissal. */
   opacity: calc(1 - var(--drawer-swipe-progress, 0));
-  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 260ms var(--ease-house);
 }
 
 .modal-backdrop--strong {
@@ -755,8 +827,8 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
     )
   );
   transition:
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 280ms var(--ease-house),
+    opacity 240ms var(--ease-house);
   will-change: transform;
 }
 
@@ -789,7 +861,7 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
 /* Dialog popup (cashier/lightbox): opacity only — no transform over the
    checkout code, and fixed overlays inside keep viewport positioning. */
 .dialog-popup {
-  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 240ms var(--ease-house);
 }
 
 .dialog-popup[data-starting-style],
@@ -821,11 +893,11 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
 }
 
 .toast-motion {
-  animation: toast-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: toast-in 240ms var(--ease-house);
 }
 
 .toast-motion[data-exiting] {
-  animation: toast-out 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: toast-out 220ms var(--ease-house) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -890,7 +962,7 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
   box-shadow: var(--tab-indicator-shadow);
   will-change: transform, opacity;
   transition:
-    transform 380ms cubic-bezier(0.28, 1.06, 0.36, 1),
+    transform 380ms var(--ease-spring),
     opacity 200ms ease;
 }
 
@@ -901,7 +973,7 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
     0 2px 8px -2px rgba(0, 0, 0, 0.12),
     0 1px 2px rgba(0, 0, 0, 0.06);
   will-change: transform;
-  transition: transform 340ms cubic-bezier(0.28, 1.06, 0.36, 1);
+  transition: transform 340ms var(--ease-spring);
 }
 
 /* Directional RTL page tab transitions (forward = right-to-left, backward = left-to-right) */
@@ -939,17 +1011,17 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
 }
 
 .animate-tab-enter-forward {
-  animation: tab-enter-forward 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: tab-enter-forward 320ms var(--ease-house);
   will-change: transform, opacity;
 }
 
 .animate-tab-enter-backward {
-  animation: tab-enter-backward 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: tab-enter-backward 320ms var(--ease-house);
   will-change: transform, opacity;
 }
 
 .animate-tab-panel-in {
-  animation: tab-panel-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: tab-panel-in 240ms var(--ease-house);
   will-change: transform, opacity;
 }
 
@@ -978,7 +1050,7 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
 
 .animate-popover-in {
   transform-origin: top left;
-  animation: popover-in 220ms cubic-bezier(0.22, 1.15, 0.36, 1);
+  animation: popover-in 220ms var(--ease-spring);
   will-change: transform, opacity;
 }
 
@@ -1108,7 +1180,7 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
 }
 
 .animate-toast-in {
-  animation: toast-in 260ms cubic-bezier(0.22, 1.15, 0.36, 1);
+  animation: toast-in 260ms var(--ease-spring);
   will-change: transform, opacity;
 }
 
@@ -1261,7 +1333,7 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
  * morph by name, just without stagger. */
 html[data-vt-kind="list"]::view-transition-group(.vault-card-vt) {
   animation-duration: 320ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-timing-function: var(--ease-house);
 }
 
 /* Enter/exit crossfade finishes before the move does, so card text
@@ -1269,7 +1341,7 @@ html[data-vt-kind="list"]::view-transition-group(.vault-card-vt) {
 html[data-vt-kind="list"]::view-transition-old(.vault-card-vt),
 html[data-vt-kind="list"]::view-transition-new(.vault-card-vt) {
   animation-duration: 220ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-timing-function: var(--ease-house);
 }
 
 html[data-vt-kind="list"]::view-transition-group(.vt-stagger-1),
@@ -1328,7 +1400,7 @@ html[data-vt-kind="detail"]::view-transition-new(.vault-card-vt) {
 
 html[data-vt-kind="detail"]::view-transition-group(.vault-identity-vt) {
   animation-duration: 340ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-timing-function: var(--ease-house);
 }
 
 /* Crossfade shorter than the 340ms group move, overlapping enough
@@ -1341,7 +1413,7 @@ html[data-vt-kind="detail"]::view-transition-old(.vault-identity-vt) {
 html[data-vt-kind="detail"]::view-transition-new(.vault-identity-vt) {
   animation-duration: 240ms;
   animation-delay: 40ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-timing-function: var(--ease-house);
 }
 
 .vault-detail-sheet-vt {
@@ -1382,7 +1454,7 @@ html[data-vt-kind="detail"]::view-transition-old(.vault-detail-backdrop-vt) {
 }
 
 html[data-vt-kind="detail"]::view-transition-new(.vault-detail-sheet-vt) {
-  animation: vt-sheet-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: vt-sheet-in 340ms var(--ease-house) both;
 }
 
 html[data-vt-kind="detail"]::view-transition-new(.vault-detail-backdrop-vt) {

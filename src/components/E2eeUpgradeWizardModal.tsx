@@ -261,7 +261,7 @@ export function E2eeUpgradeWizardModal({
     >
           {step === 1 && (
             <div className="space-y-4">
-              <div className="rounded-[22px] border border-brand/25 bg-brand-soft/40 p-4 text-xs leading-relaxed text-ink-secondary">
+              <div className="rounded-card border border-brand/25 bg-brand-soft/40 p-4 text-xs leading-relaxed text-ink-secondary">
                 <div className="flex items-center gap-2 font-bold text-brand-text">
                   <Lock className="h-4 w-4 shrink-0" />
                   <span>מה משתנה במצב Zero-Knowledge?</span>
@@ -287,7 +287,7 @@ export function E2eeUpgradeWizardModal({
                 </ul>
               </div>
 
-              <div className="rounded-[22px] border border-warning/35 bg-warning-soft/50 p-4 text-xs leading-relaxed text-ink-secondary">
+              <div className="rounded-card border border-warning/35 bg-warning-soft/50 p-4 text-xs leading-relaxed text-ink-secondary">
                 <div className="flex items-center gap-2 font-bold text-warning">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>חשוב לדעת לפני ההפעלה</span>
@@ -370,7 +370,7 @@ export function E2eeUpgradeWizardModal({
               </div>
 
               {/* 24-Char Recovery Key Box */}
-              <div className="space-y-2.5 rounded-[22px] border border-brand/25 bg-card/80 p-4">
+              <div className="space-y-2.5 rounded-card border border-brand/25 bg-card/80 p-4">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
                   <KeyRound className="h-4 w-4 text-brand-text" />
                   <span>מפתח השחזור שלך (שמור במקום בטוח!)</span>
@@ -378,7 +378,7 @@ export function E2eeUpgradeWizardModal({
                 <div
                   id="e2ee-recovery-key-display"
                   dir="ltr"
-                  className="rounded-xl bg-subtle px-3 py-2.5 text-center font-mono text-sm font-bold tracking-wider text-ink select-all"
+                  className="rounded-control bg-subtle px-3 py-2.5 text-center font-mono text-sm font-bold tracking-wider text-ink select-all"
                 >
                   {recoveryKey}
                 </div>
@@ -406,13 +406,13 @@ export function E2eeUpgradeWizardModal({
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-hairline/80 bg-card/70 p-3 text-xs text-ink-secondary">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-control border border-hairline/80 bg-card/80 p-3 text-xs text-ink-secondary">
                 <input
                   id="e2ee-saved-recovery-checkbox"
                   type="checkbox"
                   checked={savedConfirmed}
                   onChange={(e) => setSavedConfirmed(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-hairline accent-brand"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded-control border-hairline accent-brand"
                 />
                 <span>
                   שמרתי את מפתח השחזור במקום בטוח, ואני מבין שבלעדיו ובלי
@@ -451,7 +451,7 @@ export function E2eeUpgradeWizardModal({
 
           {step === 3 && (
             <div className="space-y-5 py-6 text-center">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-brand-soft text-brand-text">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-card bg-brand-soft text-brand-text">
                 <Loader2 className="h-8 w-8 animate-spin" />
               </div>
               <div>
@@ -464,7 +464,7 @@ export function E2eeUpgradeWizardModal({
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-subtle">
                 <div
-                  className="h-full rounded-full bg-brand transition-all duration-300"
+                  className="h-full rounded-full bg-brand transition-progress"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>

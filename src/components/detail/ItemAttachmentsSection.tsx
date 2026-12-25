@@ -32,7 +32,7 @@ export function ItemAttachmentsSection({
   onDeleteAttachment,
 }: ItemAttachmentsSectionProps) {
   return (
-    <div className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-3.5">
+    <div className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-3.5">
       <input
         ref={quickFileInputRef}
         id="quick-attach-input"
@@ -55,7 +55,7 @@ export function ItemAttachmentsSection({
             isOffline ? "הוספת קבצים זמינה רק עם חיבור לאינטרנט" : undefined
           }
           onClick={() => quickFileInputRef.current?.click()}
-          className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white disabled:opacity-50"
         >
           {uploadingFiles ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -92,7 +92,7 @@ export function ItemAttachmentsSection({
             return (
               <li
                 key={att.id}
-                className="overflow-hidden rounded-2xl border border-hairline/75 bg-card/85"
+                className="overflow-hidden rounded-control border border-hairline/75 bg-card/90"
               >
                 {isImage && resolvedUrl && (
                   <button
@@ -106,9 +106,9 @@ export function ItemAttachmentsSection({
                       src={resolvedUrl}
                       alt={att.fileName}
                       onError={() => onImageError(att.id)}
-                      className="max-h-52 w-full rounded-xl object-contain"
+                      className="max-h-52 w-full rounded-control object-contain"
                     />
-                    <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-1 text-caption font-medium text-white opacity-90 transition-opacity group-hover:opacity-100">
+                    <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-1 text-caption font-medium text-white opacity-90 transition-opacity duration-fast ease-house group-hover:opacity-100">
                       <Expand className="h-3 w-3" />
                       הגדל
                     </span>
@@ -135,7 +135,7 @@ export function ItemAttachmentsSection({
                       <button
                         type="button"
                         onClick={() => onOpenLightbox(att.id)}
-                        className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-caption font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white"
+                        className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-caption font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white"
                       >
                         <Expand className="h-3 w-3" />
                         <span>{isPdf ? "צפה PDF" : "צפה"}</span>
@@ -151,7 +151,7 @@ export function ItemAttachmentsSection({
                       }
                       onClick={() => onDeleteAttachment(att.id)}
                       aria-label={`הסר קובץ ${att.fileName}`}
-                      className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors duration-fast ease-house hover:bg-danger-soft hover:text-danger disabled:opacity-50"
                     >
                       {isRemoving ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -166,7 +166,7 @@ export function ItemAttachmentsSection({
           })}
         </ul>
       ) : (
-        <div className="rounded-xl border border-dashed border-hairline/80 bg-subtle/35 px-3.5 py-2.5 text-center text-xs text-ink-muted">
+        <div className="rounded-control border border-dashed border-hairline/80 bg-subtle/35 px-3.5 py-2.5 text-center text-xs text-ink-muted">
           אין קבצים מצורפים — ניתן לצרף תמונות שובר או קבצי PDF בלחיצה למעלה.
         </div>
       )}

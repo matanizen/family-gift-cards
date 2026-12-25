@@ -328,7 +328,7 @@ export function SmartBalancePanel({
   return (
     <div className="space-y-3">
       {/* Main Balance Summary + Interactive Modes */}
-      <div className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-3.5 sm:p-4">
+      <div className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-3.5 sm:p-4">
         <div className="flex items-baseline justify-between gap-2">
           <div>
             <span className="text-xs font-medium text-ink-muted">
@@ -359,7 +359,7 @@ export function SmartBalancePanel({
 
         <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-subtle/90">
           <div
-            className={`h-full rounded-full transition-all ${
+            className={`h-full rounded-full transition-progress ${
               isUsed
                 ? "bg-ink-muted"
                 : "bg-gradient-to-l from-brand to-[#38bdf8]"
@@ -376,7 +376,7 @@ export function SmartBalancePanel({
               type="button"
               onClick={handleOneTapCheckBalance}
               data-url={redeemWebsiteUrl}
-              className="flex w-full items-center justify-between gap-2 rounded-full border border-brand/20 bg-brand-soft px-3.5 py-2 text-xs font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white"
+              className="flex w-full items-center justify-between gap-2 rounded-full border border-brand/20 bg-brand-soft px-3.5 py-2 text-xs font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white"
             >
               <span className="flex min-w-0 items-center gap-2">
                 {cardCode ? (
@@ -396,7 +396,7 @@ export function SmartBalancePanel({
         )}
 
         {isOffline ? (
-          <div className="mt-3 flex items-center gap-2 rounded-2xl border border-warning/25 bg-warning-soft/75 px-3 py-2 text-xs text-warning">
+          <div className="mt-3 flex items-center gap-2 rounded-control border border-warning/25 bg-warning-soft/75 px-3 py-2 text-xs text-warning">
             <WifiOff className="h-3.5 w-3.5 shrink-0" />
             <span>
               מצב לא מקוון — ניתן להציג ברקוד וקודים לקופאי. עדכון יתרה יתאפשר
@@ -435,7 +435,7 @@ export function SmartBalancePanel({
                     setActiveTab("deduct");
                     setDeductError(null);
                   }}
-                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-200 disabled:opacity-40 sm:px-2 sm:text-xs ${
+                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-fast ease-house duration-base ease-house disabled:opacity-40 sm:px-2 sm:text-xs ${
                     effectiveTab === "deduct"
                       ? "text-brand-text"
                       : "text-ink-secondary hover:text-ink"
@@ -454,7 +454,7 @@ export function SmartBalancePanel({
                     setActiveTab("set");
                     setSetError(null);
                   }}
-                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-200 sm:px-2 sm:text-xs ${
+                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-fast ease-house duration-base ease-house sm:px-2 sm:text-xs ${
                     effectiveTab === "set"
                       ? "text-brand-text"
                       : "text-ink-secondary hover:text-ink"
@@ -473,7 +473,7 @@ export function SmartBalancePanel({
                     setActiveTab("ai");
                     setAiError(null);
                   }}
-                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-200 sm:px-2 sm:text-xs ${
+                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-fast ease-house duration-base ease-house sm:px-2 sm:text-xs ${
                     effectiveTab === "ai"
                       ? "text-brand-text"
                       : "text-ink-secondary hover:text-ink"
@@ -608,7 +608,7 @@ export function SmartBalancePanel({
                     if (aiError) setAiError(null);
                   }}
                   placeholder="הדבק הודעת SMS/וואטסאפ עם יתרה או חיוב..."
-                  className="block w-full resize-none rounded-2xl border border-hairline bg-card/90 px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-xs"
+                  className="block w-full resize-none rounded-control border border-hairline bg-card/90 px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-xs"
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -618,7 +618,7 @@ export function SmartBalancePanel({
                       type="button"
                       disabled={aiAnalyzing}
                       onClick={() => aiFileInputRef.current?.click()}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-hairline bg-card/90 px-3.5 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:text-brand-text"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-hairline bg-card/90 px-3.5 text-xs font-medium text-ink-secondary transition-colors duration-fast ease-house hover:border-brand hover:text-brand-text"
                     >
                       <Camera className="h-3.5 w-3.5 shrink-0" />
                       <span>{aiFile ? "החלף צילום מסך" : "צרף צילום מסך"}</span>
@@ -671,7 +671,7 @@ export function SmartBalancePanel({
                 {aiSuggestion && (
                   <div
                     id="ai-sync-preview"
-                    className="rounded-2xl border border-brand/25 bg-brand-soft/65 p-3.5 text-xs"
+                    className="rounded-control border border-brand/25 bg-brand-soft/65 p-3.5 text-xs"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="font-semibold text-brand-text">
@@ -727,7 +727,7 @@ export function SmartBalancePanel({
 
       {/* Collapsible Usage & Balance History Timeline */}
       {history.length > 0 && (
-        <div className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm">
+        <div className="rounded-card border border-hairline/80 bg-card-solid shadow-card">
           <button
             id="balance-history-toggle"
             type="button"

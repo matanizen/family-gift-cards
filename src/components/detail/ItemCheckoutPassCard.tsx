@@ -43,7 +43,7 @@ export function ItemCheckoutPassCard({
     <>
       {/* Unified Checkout Pass Card (Code + Barcode/QR + PIN on one solid, max-contrast surface) */}
       {(cardCode || pinCode) && (
-        <div className="divide-y divide-hairline/70 overflow-hidden rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm">
+        <div className="divide-y divide-hairline/70 overflow-hidden rounded-card border border-hairline/80 bg-card-solid shadow-card">
           {cardCode && (
             <div className="flex items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0 flex-1 text-right">
@@ -61,7 +61,7 @@ export function ItemCheckoutPassCard({
                 id="sheet-copy-code"
                 type="button"
                 onClick={() => onCopyCode(itemId, cardCode)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-control active:scale-95 ${
                   copiedItemId === itemId
                     ? "bg-success-soft text-success"
                     : "bg-brand-soft text-brand-text hover:bg-brand-solid hover:text-white"
@@ -103,7 +103,7 @@ export function ItemCheckoutPassCard({
                       aria-pressed={effectiveCodeFormat === "barcode"}
                       disabled={!cardCodeSupportsBarcode}
                       onClick={() => onSelectCodeFormat("barcode")}
-                      className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-caption font-semibold transition-colors duration-200 disabled:opacity-40 ${
+                      className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-caption font-semibold transition-colors duration-fast ease-house duration-base ease-house disabled:opacity-40 ${
                         effectiveCodeFormat === "barcode"
                           ? "text-brand-text"
                           : "text-ink-muted hover:text-ink"
@@ -117,7 +117,7 @@ export function ItemCheckoutPassCard({
                       type="button"
                       aria-pressed={effectiveCodeFormat === "qr"}
                       onClick={() => onSelectCodeFormat("qr")}
-                      className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-caption font-semibold transition-colors duration-200 ${
+                      className={`relative z-10 inline-flex items-center justify-center gap-1 rounded-full px-3 py-1 text-caption font-semibold transition-colors duration-fast ease-house duration-base ease-house ${
                         effectiveCodeFormat === "qr"
                           ? "text-brand-text"
                           : "text-ink-muted hover:text-ink"
@@ -146,7 +146,7 @@ export function ItemCheckoutPassCard({
                 type="button"
                 onClick={onOpenCashier}
                 aria-label="הגדל ברקוד או קוד QR לסריקה בקופה"
-                className="block w-full rounded-2xl border border-neutral-200 bg-white px-3 py-3 transition-colors hover:border-brand/50"
+                className="block w-full rounded-control border border-neutral-200 bg-white px-3 py-3 transition-colors duration-fast ease-house hover:border-brand/50"
               >
                 <div key={effectiveCodeFormat} className="animate-tab-panel-in">
                   <CheckoutCodeSvg
@@ -183,7 +183,7 @@ export function ItemCheckoutPassCard({
                 id="sheet-copy-pin"
                 type="button"
                 onClick={() => onCopyCode(`${itemId}-pin`, pinCode)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-control active:scale-95 ${
                   copiedItemId === `${itemId}-pin`
                     ? "bg-success-soft text-success"
                     : "bg-subtle/90 text-ink-secondary hover:bg-hairline"
@@ -208,7 +208,7 @@ export function ItemCheckoutPassCard({
 
       {/* Document Reference / Policy Number Box with One-Tap Copy */}
       {docRefNumber && (
-        <div className="flex items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm px-4 py-3">
+        <div className="flex items-center justify-between gap-3 rounded-card border border-hairline/80 bg-card-solid shadow-card px-4 py-3">
           <div className="min-w-0 flex-1 text-right">
             <div className="text-caption font-medium text-ink-muted">
               מספר פוליסה / אסמכתא
@@ -224,7 +224,7 @@ export function ItemCheckoutPassCard({
             id="sheet-copy-ref"
             type="button"
             onClick={() => onCopyCode(`${itemId}-ref`, docRefNumber)}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-control active:scale-95 ${
               copiedItemId === `${itemId}-ref`
                 ? "bg-success-soft text-success"
                 : "bg-brand-soft text-brand-text hover:bg-brand-solid hover:text-white"
