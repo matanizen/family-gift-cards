@@ -122,7 +122,8 @@ test.describe("UI polish: header fade, dock tab switch, sort menu", () => {
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
     const outlineKeyboard = await sortButton.evaluate((el) => {
-      const cs = getComputedStyle(el);
+      // Ring hugs the compact visual pill inside the 44px hit box.
+      const cs = getComputedStyle(el.querySelector(".compact-visual") ?? el);
       return { width: cs.outlineWidth, style: cs.outlineStyle };
     });
     expect(outlineKeyboard.style).toBe("solid");

@@ -30,7 +30,7 @@ test.describe("UI Refactor PR 1 — Core Liquid Glass Design System & Secondary 
 
     const submitColor = await page
       .locator("#onboarding-create-submit")
-      .evaluate((el) => window.getComputedStyle(el).color);
+      .evaluate((el) => window.getComputedStyle(el.querySelector(".compact-visual") ?? el).color);
     expect(submitColor).toBe("rgb(255, 255, 255)");
 
     // Switch to join tab & verify textarea >= 16px

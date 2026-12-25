@@ -553,6 +553,19 @@ input[type="date"]::-webkit-date-and-time-value {
   transform: scale(0.98);
 }
 
+/* Compact visual, full hit area: the button keeps its 44px box (#68)
+ * while the visible pill inside is slimmer, so chips/filters do not
+ * look inflated next to their text. Focus ring hugs the visual pill. */
+.compact-hit:focus-visible {
+  outline: none;
+}
+.compact-hit:focus-visible > .compact-visual {
+  outline: 3px solid var(--focus-ring);
+  /* 1px offset + 3px ring fits inside the 4px inset of a 36px visual
+   * in its 44px hit box, so scroll containers cannot clip it. */
+  outline-offset: 1px;
+}
+
 /* Solid control pill (search field, filter pills, secondary buttons).
  * Solid on purpose: these controls routinely sit inside glass chrome
  * (header, filter bar, sheets), where a second backdrop-filter would nest. */

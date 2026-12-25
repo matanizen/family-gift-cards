@@ -102,10 +102,12 @@ function ToastCard({
         <button
           type="button"
           onClick={() => onUndo(toast.id)}
-          className="pointer-events-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-brand-soft px-3.5 text-sm font-bold text-brand-text transition-colors duration-fast ease-house hover:bg-brand/20"
+          className="compact-hit pointer-events-auto inline-flex min-h-11 shrink-0 items-center text-sm font-bold text-brand-text"
         >
-          <RotateCcw aria-hidden className="h-4 w-4" />
-          <span>בטל</span>
+          <span className="compact-visual inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-soft px-3.5 transition-colors duration-fast ease-house hover:bg-brand/20">
+            <RotateCcw aria-hidden className="h-4 w-4" />
+            <span>בטל</span>
+          </span>
         </button>
       ) : null}
       {onDismiss ? (

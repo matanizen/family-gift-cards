@@ -83,6 +83,25 @@ test.describe("press feedback, hover gating, touch targets, focus (#66, #68)", (
       await expect(tagFilter).toHaveAttribute("aria-pressed", "true");
     }
 
+    // Compact visuals: filter pill frame 36px, tag chip 32px, both
+    // inside 44px hit boxes.
+    const pillHeights = await giftCards.evaluate((el) => ({
+      hit: el.getBoundingClientRect().height,
+      visual: el.querySelector(".compact-visual")?.getBoundingClientRect()
+        .height,
+    }));
+    expect(pillHeights.hit).toBeGreaterThanOrEqual(44);
+    expect(pillHeights.visual).toBe(36);
+    if ((await tagFilter.count()) > 0) {
+      const tagHeights = await tagFilter.evaluate((el) => ({
+        hit: el.getBoundingClientRect().height,
+        visual: el.querySelector(".compact-visual")?.getBoundingClientRect()
+          .height,
+      }));
+      expect(tagHeights.hit).toBeGreaterThanOrEqual(44);
+      expect(tagHeights.visual).toBe(32);
+    }
+
     await page.locator("#global-search-input").fill("BUYME");
     const clear = page.locator('button[aria-label="נקה חיפוש"]');
     const box = await clear.boundingBox();
@@ -195,7 +214,10 @@ test.describe("press feedback, hover gating, touch targets, focus (#66, #68)", (
       const stop = await page.evaluate(() => {
         const el = document.activeElement;
         if (!el || el === document.body) return null;
-        const style = getComputedStyle(el);
+        // Compact chips ring their inner visual pill, not the hit box.
+        const style = getComputedStyle(
+          el.querySelector?.(".compact-visual") ?? el
+        );
         return {
           label: el.id || el.getAttribute("aria-label") || el.tagName,
           outlineWidth: style.outlineWidth,

@@ -41,14 +41,14 @@ export function TagEditor({
           {tags.map((tag) => (
             <span
               key={tag}
-              className="inline-flex items-center gap-0.5 rounded-full bg-brand-soft py-0.5 pr-3 pl-0.5 text-xs font-semibold text-brand-text"
+              className="inline-flex h-8 items-center gap-0.5 rounded-full bg-brand-soft pr-3 pl-0.5 text-xs font-semibold text-brand-text"
             >
               <span>#{tag}</span>
               <button
                 type="button"
                 aria-label={`הסר תגית ${tag}`}
                 onClick={() => onRemoveTag(tag)}
-                className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-brand-solid hover:text-white"
+                className="-my-1.5 flex h-11 w-11 items-center justify-center rounded-full hover:bg-brand-solid hover:text-white"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -82,10 +82,12 @@ export function TagEditor({
             type="button"
             disabled={!tagDraft.trim()}
             onClick={() => onAddTags(tagDraft)}
-            className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full border border-brand/30 bg-brand-soft px-4 text-xs font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white disabled:opacity-45"
+            className="compact-hit inline-flex h-11 shrink-0 items-center text-xs font-semibold text-brand-text disabled:opacity-45"
           >
-            <Plus className="h-3.5 w-3.5" />
-            <span>הוסף</span>
+            <span className="compact-visual inline-flex h-9 items-center gap-1 rounded-full border border-brand/30 bg-brand-soft px-4 transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white">
+              <Plus className="h-3.5 w-3.5" />
+              <span>הוסף</span>
+            </span>
           </button>
         </div>
       )}
@@ -98,9 +100,11 @@ export function TagEditor({
               key={suggestion}
               type="button"
               onClick={() => onAddTags(suggestion)}
-              className="min-h-11 rounded-full border border-hairline bg-card/80 px-3 py-1 text-xs font-medium text-ink-secondary transition-colors duration-fast ease-house hover:border-brand hover:bg-brand-soft hover:text-brand-text"
+              className="compact-hit min-h-11 text-xs font-medium text-ink-secondary"
             >
-              + {suggestion}
+              <span className="compact-visual inline-flex h-8 items-center rounded-full border border-hairline bg-card/80 px-3 transition-colors duration-fast ease-house hover:border-brand hover:bg-brand-soft hover:text-brand-text">
+                + {suggestion}
+              </span>
             </button>
           ))}
         </div>
