@@ -25,7 +25,9 @@ export function PageShell({
 
   return (
     <main
-      className={`pt-safe pb-safe min-h-dvh px-4 ${layoutClass} ${mainClassName}`.trim()}
+      id="main-content"
+      tabIndex={-1}
+      className={`pt-safe pb-safe min-h-dvh px-4 outline-none ${layoutClass} ${mainClassName}`.trim()}
     >
       <Tag
         className={`surface-card w-full ${maxWidthClass} ${
@@ -47,7 +49,7 @@ export function PageShellSkeleton({
 }) {
   const maxWidthClass = size === "lg" ? "max-w-2xl" : "max-w-md";
   return (
-    <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
+    <main id="main-content" tabIndex={-1} className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10 outline-none">
       <div
         className={`surface-card ${heightClass} w-full ${maxWidthClass} animate-pulse rounded-sheet`}
       />

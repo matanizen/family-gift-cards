@@ -167,7 +167,7 @@ export function McpBridgeCard({
           </div>
         </div>
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-ink-muted transition-transform duration-fast ease-house duration-base ease-house ${
+          className={`h-4 w-4 shrink-0 text-ink-muted transition-transform duration-base ease-house ${
             expanded ? "rotate-180 text-brand-text" : ""
           }`}
         />

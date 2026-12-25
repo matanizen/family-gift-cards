@@ -1,8 +1,12 @@
-import type {
-  InputHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
-  TextareaHTMLAttributes,
+import {
+  cloneElement,
+  isValidElement,
+  useId,
+  type InputHTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from "react";
 
 /**
@@ -25,6 +29,13 @@ export interface FormFieldProps {
   children: ReactNode;
 }
 
+/**
+ * Label + hint/error wiring (issue #74): the error is announced
+ * (role="alert") AND programmatically associated with the control —
+ * the single child element gets aria-invalid + aria-describedby
+ * pointing at the error (or hint) id, merged with any describedby
+ * the caller already set. Ids derive from htmlFor when present.
+ */
 export function FormField({
   label,
   htmlFor,
@@ -34,6 +45,30 @@ export function FormField({
   className = "",
   children,
 }: FormFieldProps) {
+  const fallbackId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const baseId = htmlFor ?? `field-${fallbackId}`;
+  const errorId = error ? `${baseId}-error` : undefined;
+  const hintId = hint && !error ? `${baseId}-hint` : undefined;
+  const describedBy = errorId ?? hintId;
+
+  const control =
+    describedBy && isValidElement(children)
+      ? cloneElement(
+          children as ReactElement<Record<string, unknown>>,
+          {
+            "aria-invalid": error ? true : undefined,
+            "aria-describedby": [
+              (children.props as Record<string, unknown>)[
+                "aria-describedby"
+              ],
+              describedBy,
+            ]
+              .filter(Boolean)
+              .join(" "),
+          },
+        )
+      : children;
+
   return (
     <div className={className}>
       <label
@@ -43,12 +78,18 @@ export function FormField({
         {label}
         {required ? " *" : null}
       </label>
-      {children}
-      {hint && !error ? (
-        <p className="mt-1 text-caption text-ink-muted">{hint}</p>
+      {control}
+      {hintId ? (
+        <p id={hintId} className="mt-1 text-caption text-ink-muted">
+          {hint}
+        </p>
       ) : null}
-      {error ? (
-        <p role="alert" className="mt-1 text-xs font-medium text-danger">
+      {errorId ? (
+        <p
+          id={errorId}
+          role="alert"
+          className="mt-1 text-xs font-medium text-danger"
+        >
           {error}
         </p>
       ) : null}

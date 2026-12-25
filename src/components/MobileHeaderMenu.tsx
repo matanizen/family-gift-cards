@@ -13,6 +13,10 @@ import {
   X,
 } from "lucide-react";
 import { SignOutButton } from "@/components/SignOutButton";
+import {
+  focusMenuItem,
+  onMenuKeyDown,
+} from "@/components/ui/keyboardPatterns";
 import type { FamilyMember, HouseholdSummary } from "@/lib/auth";
 
 interface MobileHeaderMenuProps {
@@ -45,6 +49,8 @@ export function MobileHeaderMenu({
 }: MobileHeaderMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -60,6 +66,7 @@ export function MobileHeaderMenu({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setOpen(false);
+        triggerRef.current?.focus();
       }
     };
 
@@ -79,6 +86,7 @@ export function MobileHeaderMenu({
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         id="mobile-header-menu-button"
         type="button"
         aria-haspopup="menu"
@@ -86,6 +94,15 @@ export function MobileHeaderMenu({
         aria-controls="mobile-header-dropdown"
         aria-label={open ? "סגור תפריט" : "תפריט אפשרויות"}
         onClick={() => setOpen((prev) => !prev)}
+        onKeyDown={(e) => {
+          // APG menu-button: ArrowDown opens to first item, ArrowUp to last.
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            setOpen(true);
+            const which = e.key === "ArrowDown" ? "first" : "last";
+            requestAnimationFrame(() => focusMenuItem(menuRef.current, which));
+          }
+        }}
         className={`control-orb flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-control ${
           open
             ? "ring-2 ring-brand text-brand-text"
@@ -110,8 +127,13 @@ export function MobileHeaderMenu({
 
           {/* Floating solid dropdown popover (anchored left in RTL; solid so glass never nests inside the glass header) */}
           <div
+            ref={menuRef}
             id="mobile-header-dropdown"
             role="menu"
+            onKeyDown={(e) => {
+              if (e.key === "Tab") setOpen(false);
+              else onMenuKeyDown(e);
+            }}
             aria-label="תפריט הכספת"
             className="popover-surface animate-popover-in absolute left-0 top-[calc(100%+0.6rem)] z-50 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-sheet p-2"
           >

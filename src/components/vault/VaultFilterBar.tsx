@@ -130,7 +130,7 @@ function SortMenu({
         <span>{activeLabel}</span>
         <ChevronDown
           aria-hidden="true"
-          className={`h-3.5 w-3.5 text-ink-muted transition-transform duration-fast ease-house duration-base ease-house ${open ? "rotate-180" : ""}`}
+          className={`h-3.5 w-3.5 text-ink-muted transition-transform duration-base ease-house ${open ? "rotate-180" : ""}`}
         />
       </button>
 

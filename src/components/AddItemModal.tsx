@@ -850,14 +850,14 @@ export function AddItemModal({
                         setItemType(type);
                         if (saveError) setSaveError(null);
                       }}
-                      className={`relative z-10 flex min-w-0 flex-col items-center gap-1.5 rounded-control p-2.5 text-xs font-semibold transition-colors duration-fast ease-house duration-base ease-house ${
+                      className={`relative z-10 flex min-w-0 flex-col items-center gap-1.5 rounded-control p-2.5 text-xs font-semibold transition-colors duration-base ease-house ${
                         active
                           ? "text-brand-text"
                           : "text-ink-secondary hover:text-ink"
                       }`}
                     >
                       <span
-                        className={`transition-transform duration-fast ease-house duration-base ease-house ${
+                        className={`transition-transform duration-base ease-house ${
                           active ? "scale-110" : "scale-100"
                         }`}
                       >

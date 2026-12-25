@@ -303,6 +303,10 @@
 }
 
 html {
+  /* Dynamic Type / browser font-size (issue #74): the whole type scale
+   * is rem-based, so it tracks the root size. Never pin this to px —
+   * 100% is the user's chosen size, and layout must survive 200%. */
+  font-size: 100%;
   background-color: var(--surface-canvas);
   color: var(--ink-primary);
   overflow-x: clip;
@@ -496,7 +500,7 @@ input[type="date"]::-webkit-date-and-time-value {
   }
 }
 
-.vault-card:active:not(:has(button:active)) {
+.vault-card:active:not(:has(button:not(.card-open):active)) {
   transform: scale(0.98);
 }
 
@@ -1210,12 +1214,12 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
   /* Press feedback without motion (issue #66): no scale anywhere —
    * including active:scale-* utilities (Tailwind v4 uses the `scale`
    * property) — opacity dips instead, on the card and on buttons. */
-  .vault-card:active:not(:has(button:active)) {
+  .vault-card:active:not(:has(button:not(.card-open):active)) {
     transform: none;
     opacity: 0.85;
   }
 
-  .vault-card.opacity-60:active:not(:has(button:active)) {
+  .vault-card.opacity-60:active:not(:has(button:not(.card-open):active)) {
     opacity: 0.5;
   }
 

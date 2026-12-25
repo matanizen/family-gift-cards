@@ -109,7 +109,7 @@ describe("hover gating + press feedback (issue #66)", () => {
   it("vault card scales on press, but not when an inner action is pressed", () => {
     assert.match(
       css,
-      /\.vault-card:active:not\(:has\(button:active\)\) \{\s*transform: scale\(0\.98\);/,
+      /\.vault-card:active:not\(:has\(button:not\(\.card-open\):active\)\) \{\s*transform: scale\(0\.98\);/,
     );
   });
 
@@ -121,7 +121,7 @@ describe("hover gating + press feedback (issue #66)", () => {
     );
     assert.match(
       reduced,
-      /\.vault-card:active:not\(:has\(button:active\)\) \{\s*transform: none;\s*opacity: 0\.85;/,
+      /\.vault-card:active:not\(:has\(button:not\(\.card-open\):active\)\) \{\s*transform: none;\s*opacity: 0\.85;/,
     );
     assert.match(reduced, /:active \{\s*scale: none;\s*opacity: 0\.85;/);
   });
