@@ -115,7 +115,7 @@ describe("hover gating + press feedback (issue #66)", () => {
 
   it("reduced motion: press is opacity-only, no scale anywhere", () => {
     // From the first reduced-motion block onward (several blocks now:
-    // modal, press, and the global floor from issue #69).
+    // modal, press, view transitions, and the global floor from #69).
     const reduced = css.slice(
       css.indexOf("@media (prefers-reduced-motion: reduce)"),
     );

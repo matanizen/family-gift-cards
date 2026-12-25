@@ -13,6 +13,10 @@ import {
   ScanBarcode,
 } from "lucide-react";
 import {
+  vaultCardTransitionClass,
+  vaultCardTransitionName,
+} from "@/lib/view-transitions";
+import {
   VAULT_TYPE_REGISTRY,
   formatHebrewDate,
   formatMoney,
@@ -24,6 +28,8 @@ import {
 
 interface VaultItemCardProps {
   item: VaultItem;
+  /** Position in the visible list; drives the capped VT stagger (#71). */
+  index?: number;
   todayIso: string | null;
   isCopied: boolean;
   activeTagFilter?: string | null;
@@ -35,6 +41,7 @@ interface VaultItemCardProps {
 
 export const VaultItemCard = memo(function VaultItemCard({
   item,
+  index = 0,
   todayIso,
   isCopied,
   activeTagFilter = null,
@@ -75,6 +82,13 @@ export const VaultItemCard = memo(function VaultItemCard({
   return (
     <article
       id={`vault-card-${item.id}`}
+      // Named for list layout animation (#71): filter/sort transitions
+      // morph this card to its new grid position instead of jumping.
+      // Inert when no transition runs or the API is unsupported.
+      style={{
+        viewTransitionName: vaultCardTransitionName(item.id),
+        viewTransitionClass: vaultCardTransitionClass(index),
+      }}
       onClick={() => onSelect(item)}
       // iOS Safari only applies :active (the press scale, #66) to
       // non-button elements that carry a touchstart listener.
@@ -96,7 +110,11 @@ export const VaultItemCard = memo(function VaultItemCard({
       >
         {/* Top Row: Icon + Brand/Title + Balance / Category */}
         <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-2.5">
+          {/* Identity block: morphs into the detail sheet header (#71).
+              The transition name is assigned imperatively by
+              VaultWorkspace only during the open transition, so list
+              transitions snapshot it as part of the card surface. */}
+          <div data-vault-identity="" className="flex min-w-0 items-start gap-2.5">
             <div
               className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] shadow-xs ring-1 ring-white/40 dark:ring-white/10 ${typeConfig.accentClass}`}
             >

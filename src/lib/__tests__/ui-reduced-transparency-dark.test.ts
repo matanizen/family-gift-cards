@@ -179,7 +179,9 @@ describe("increased contrast (issue #69)", () => {
 });
 
 describe("reduced motion covers sheet, spin, transitions globally (issue #69)", () => {
-  const global = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+  // Anchor on the global-floor block itself: later reduced-motion blocks
+  // (e.g. view transitions, #71) must not shadow it.
+  const global = css.slice(css.indexOf("Reduced motion, global floor"));
 
   it("global floor kills transition/animation durations incl. utilities", () => {
     assert.match(global, /\*,\s*\*::before,\s*\*::after \{/);
