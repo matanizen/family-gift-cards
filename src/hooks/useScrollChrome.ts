@@ -24,9 +24,15 @@ import {
 export function useScrollChrome(forceExpanded = false): {
   compact: boolean;
   scrolled: boolean;
+  /** True for one frame after a programmatic scroll jump (tab switch):
+   *  chrome layout snaps instead of animating under the tab indicator. */
+  instant: boolean;
 } {
   const [compact, setCompact] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [instant, setInstant] = useState(false);
+  const lastYRef = useRef(0);
+  const instantTimerRef = useRef(0);
   const machineRef = useRef<ScrollChromeState>(INITIAL_SCROLL_CHROME);
   const reducedMotionRef = useRef(false);
   const forceExpandedRef = useRef(forceExpanded);
@@ -55,6 +61,17 @@ export function useScrollChrome(forceExpanded = false): {
         reducedMotion: reducedMotionRef.current,
         forceExpanded: forceExpandedRef.current,
       });
+      // A >320px move in one frame is a programmatic jump (tab switch
+      // scrolls to top instantly), not a finger scroll: snap the chrome
+      // layout this frame so its expansion does not fight the gliding
+      // tab indicator. Finger scrolls move far less per frame.
+      const jumped = Math.abs(y - lastYRef.current) > 320;
+      lastYRef.current = y;
+      if (jumped && next.compact !== machineRef.current.compact) {
+        setInstant(true);
+        window.clearTimeout(instantTimerRef.current);
+        instantTimerRef.current = window.setTimeout(() => setInstant(false), 80);
+      }
       machineRef.current = next;
       setCompact((prev) => (prev === next.compact ? prev : next.compact));
       const under = isScrolledUnderChrome(y);
@@ -72,11 +89,12 @@ export function useScrollChrome(forceExpanded = false): {
     window.addEventListener("scroll", schedule, { passive: true });
     media.addEventListener("change", onMediaChange);
     return () => {
+      window.clearTimeout(instantTimerRef.current);
       if (raf) window.cancelAnimationFrame(raf);
       window.removeEventListener("scroll", schedule);
       media.removeEventListener("change", onMediaChange);
     };
   }, []);
 
-  return { compact, scrolled };
+  return { compact, scrolled, instant };
 }

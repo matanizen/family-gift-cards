@@ -240,4 +240,39 @@ describe("scroll chrome CSS guards (#70)", () => {
     assert.match(header, /h-11 w-full/);
     assert.doesNotMatch(header, /className="[^"]*border-b/);
   });
+
+  it("edge fade is masked blur + faint tint, never a canvas wash", () => {
+    const css = readFileSync(
+      new URL("../../app/globals.css", import.meta.url),
+      "utf8",
+    );
+    const fade = css.slice(css.indexOf(".scroll-edge-fade {"));
+    assert.match(fade, /backdrop-filter:\s*blur\(7px\)/);
+    assert.match(fade, /mask-image:\s*linear-gradient/);
+    // The milky-band regression: near-opaque canvas stops over the hero.
+    assert.doesNotMatch(css, /--surface-canvas\) 88%/);
+    assert.doesNotMatch(css, /--surface-canvas\) 92%/);
+  });
+
+  it("programmatic jump snaps chrome layout, indicator keeps gliding", () => {
+    const css = readFileSync(
+      new URL("../../app/globals.css", import.meta.url),
+      "utf8",
+    );
+    assert.match(css, /\[data-instant="true"\] \.dock-shrink/);
+    assert.match(css, /\[data-instant="true"\] \.chrome-collapse/);
+    const hook = readFileSync(
+      new URL("../../hooks/useScrollChrome.ts", import.meta.url),
+      "utf8",
+    );
+    assert.match(hook, /> 320/);
+    // Tap-focus must not force-expand chrome; keyboard focus only.
+    for (const file of ["VaultHeader.tsx", "VaultBottomDock.tsx"]) {
+      const src = readFileSync(
+        new URL(`../../components/vault/${file}`, import.meta.url),
+        "utf8",
+      );
+      assert.match(src, /matches\(":focus-visible"\)/);
+    }
+  });
 });

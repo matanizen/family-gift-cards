@@ -28,7 +28,7 @@ export function VaultBottomDock({
   // labels stay in the accessibility tree while visually collapsed.
   // Focus inside (keyboard nav) holds it expanded.
   const [focusWithin, setFocusWithin] = useState(false);
-  const { compact, scrolled } = useScrollChrome(focusWithin);
+  const { compact, scrolled, instant } = useScrollChrome(focusWithin);
 
   return (
     <>
@@ -37,12 +37,20 @@ export function VaultBottomDock({
       <div
         aria-hidden="true"
         data-visible={scrolled}
-        className="scroll-edge-fade scroll-edge-fade--bottom pointer-events-none fixed inset-x-0 bottom-0 z-30 h-32 lg:hidden"
+        className="scroll-edge-fade scroll-edge-fade--bottom pointer-events-none fixed inset-x-0 bottom-0 z-30 h-24 lg:hidden"
       />
       <nav
         aria-label="ניווט תחתון"
         data-scroll-chrome={compact ? "compact" : "expanded"}
-        onFocus={() => setFocusWithin(true)}
+        data-instant={instant}
+        onFocus={(e) => {
+          // Keyboard focus only: a tap focusing a tab button must not
+          // expand the dock mid tab-switch (layout animation fighting
+          // the gliding indicator reads as a stuck animation).
+          if ((e.target as HTMLElement).matches(":focus-visible")) {
+            setFocusWithin(true);
+          }
+        }}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
             setFocusWithin(false);
