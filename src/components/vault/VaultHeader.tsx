@@ -51,7 +51,7 @@ export function VaultHeader({
   // on scroll up. Focus anywhere inside (search, bell, menu) holds it
   // expanded so it never shrinks under the user's hands / keyboard.
   const [focusWithin, setFocusWithin] = useState(false);
-  const { compact, scrolled, instant } = useScrollChrome(focusWithin);
+  const { compact, instant } = useScrollChrome(focusWithin);
 
   return (
     <header
@@ -79,13 +79,6 @@ export function VaultHeader({
             : "gap-2.5 py-2.5 lg:py-3"
         }`}
       >
-        {/* Scroll-edge fade under the capsule, replacing the old hard
-            border-b. Decorative only; follows the capsule as it shrinks. */}
-        <div
-          aria-hidden="true"
-          data-visible={scrolled}
-          className="scroll-edge-fade scroll-edge-fade--top absolute inset-x-8 -bottom-5 -z-10 h-5"
-        />
         {/* Top Row: Brand/Title + Clean 2-Orb Action Cluster (Mobile) */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">

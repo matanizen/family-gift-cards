@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * Issue #70: shrinking dock/header, floating capsule, scroll-edge fade,
+ * Issue #70: shrinking dock/header, floating capsule (scroll-edge fade
+ * removed entirely after device feedback),
  * measured in a real browser at iPhone size. The header reserves its
  * expanded height in flow, so compacting must not move content.
  */
@@ -29,7 +30,7 @@ async function chromeHeights(page: Page) {
   });
 }
 
-test.describe("scroll chrome: shrink, capsule, edge fade (#70)", () => {
+test.describe("scroll chrome: shrink, capsule, no edge fade (#70)", () => {
   test("dock/header shrink on scroll down, restore on scroll up, no content jump", async ({
     page,
   }) => {
@@ -54,14 +55,8 @@ test.describe("scroll chrome: shrink, capsule, edge fade (#70)", () => {
     // No layout jump: content document position is unchanged.
     expect(Math.abs(compact.mainDocTop - expanded.mainDocTop)).toBeLessThan(1);
 
-    // Edge fades are visible while content is under the chrome.
-    for (const fade of await page.locator(".scroll-edge-fade").all()) {
-      await expect(fade).toHaveAttribute("data-visible", "true");
-      const opacity = await fade.evaluate(
-        (el) => getComputedStyle(el).opacity,
-      );
-      expect(Number(opacity)).toBeGreaterThan(0.9);
-    }
+    // No scroll-edge fade at all (removed after device feedback).
+    await expect(page.locator(".scroll-edge-fade")).toHaveCount(0);
 
     // Compact targets keep the 44px floor.
     for (const selector of [

@@ -75,7 +75,3 @@ export function nextScrollChrome(
   return y > state.anchorY ? { compact: true, anchorY: y } : state;
 }
 
-/** Whether content has scrolled under the chrome (drives the edge fades). */
-export function isScrolledUnderChrome(scrollY: number): boolean {
-  return scrollY > SCROLL_CHROME.topZone;
-}

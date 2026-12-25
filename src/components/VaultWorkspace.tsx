@@ -41,6 +41,7 @@ import { VaultHeroCard } from "@/components/vault/VaultHeroCard";
 import { ToastHost, type ToastEntry } from "@/components/ui/ToastHost";
 import { useE2eeSession } from "@/hooks/useE2eeSession";
 import { useOfflineVault } from "@/hooks/useOfflineVault";
+import { notifyScrollChromeTabSwitch } from "@/hooks/useScrollChrome";
 import {
   useVaultFilters,
   type VaultNavTab,
@@ -1677,6 +1678,9 @@ export function VaultWorkspace({
       setTabTransitionDir("backward");
     }
 
+    // Expand header/dock in this same batch, before the tab indicator
+    // starts gliding over their layout (see useScrollChrome).
+    if (!isSameTab) notifyScrollChromeTabSwitch();
     setActiveTab(id);
     setSearchQuery("");
     setActiveTagFilter(null);
