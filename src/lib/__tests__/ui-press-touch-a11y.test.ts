@@ -196,7 +196,10 @@ describe("aria-pressed + non-color cue (issue #68)", () => {
   it("filter pills ring inset so their scroll container cannot clip focus", () => {
     const filters = readSrc("components/vault/VaultFilterBar.tsx");
     assert.equal(filters.match(/outline-offset-\[-3px\]/g)?.length, 3);
-    assert.equal(filters.match(/focus-visible:outline-white/g)?.length, 3);
+    // #72: active pills are a soft tint now, so the default ≥3:1 focus
+    // ring applies — the white outline was only for the opaque blue pill.
+    assert.doesNotMatch(filters, /focus-visible:outline-white/);
+    assert.equal(filters.match(/pill-active/g)?.length, 3);
   });
 
   it("active filters carry an underline, not color alone", () => {

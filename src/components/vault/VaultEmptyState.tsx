@@ -58,7 +58,7 @@ export function VaultEmptyState({
           id="empty-add-item-button"
           type="button"
           onClick={onAddNew}
-          className="liquid-brand-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white"
+          className="pill-active inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
         >
           <Plus className="h-4 w-4" />
           הוסף פריט חדש

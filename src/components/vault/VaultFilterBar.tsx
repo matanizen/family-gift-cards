@@ -252,7 +252,7 @@ export function VaultFilterBar({
                   onClick={() => onVoucherFilterChange(pill.id)}
                   className={`min-h-11 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:outline-offset-[-3px] active:scale-95 ${
                     active
-                      ? "liquid-brand-btn text-white underline decoration-2 underline-offset-4 focus-visible:outline-white"
+                      ? "pill-active underline decoration-2 underline-offset-4"
                       : "control-pill text-ink-secondary hover:text-ink"
                   }`}
                 >
@@ -281,7 +281,7 @@ export function VaultFilterBar({
                 onClick={() => onDocCategoryFilterChange(cat)}
                 className={`min-h-11 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:outline-offset-[-3px] active:scale-95 ${
                   active
-                    ? "liquid-brand-btn text-white underline decoration-2 underline-offset-4 focus-visible:outline-white"
+                    ? "pill-active underline decoration-2 underline-offset-4"
                     : "control-pill text-ink-secondary hover:text-ink"
                 }`}
               >
@@ -329,7 +329,7 @@ export function VaultFilterBar({
                 onClick={() => onToggleTagFilter(tag)}
                 className={`min-h-11 shrink-0 rounded-full px-3 py-1 text-caption font-medium transition-all focus-visible:outline-offset-[-3px] active:scale-95 ${
                   active
-                    ? "liquid-brand-btn text-white font-semibold underline decoration-2 underline-offset-4 focus-visible:outline-white"
+                    ? "pill-active font-semibold underline decoration-2 underline-offset-4"
                     : "control-pill text-ink-secondary hover:border-brand/30 hover:text-brand-text"
                 }`}
               >

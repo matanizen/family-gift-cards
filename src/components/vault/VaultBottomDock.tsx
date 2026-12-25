@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
+import { DockRefraction } from "@/components/vault/DockRefraction";
 import { useScrollChrome } from "@/hooks/useScrollChrome";
 import type { VaultNavItem } from "@/components/vault/VaultDesktopSidebar";
 import type { VaultNavTab } from "@/hooks/useVaultFilters";
@@ -50,6 +51,7 @@ export function VaultBottomDock({
       }}
       className="bottom-safe-float pointer-events-none fixed inset-x-0 z-40 px-4 lg:hidden"
     >
+      <DockRefraction />
       <div
         className={`dock-shrink pointer-events-auto mx-auto flex items-center ${
           compact ? "max-w-[19rem] gap-2" : "max-w-md gap-2.5"

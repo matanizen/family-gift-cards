@@ -415,7 +415,7 @@ export function FamilyMembersModal({
                         <button
                           type="submit"
                           disabled={embeddingKey || !embedPassphrase}
-                          className="liquid-brand-btn flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold disabled:opacity-50"
+                          className="pill-active flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold disabled:opacity-50"
                         >
                           {embeddingKey && (
                             <Loader2 className="h-3 w-3 animate-spin" />

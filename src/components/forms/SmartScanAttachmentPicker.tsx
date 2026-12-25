@@ -76,7 +76,7 @@ export function SmartScanAttachmentPicker({
           onClick={() => fileInputRef.current?.click()}
           className="flex w-full items-center gap-3 text-right transition-opacity disabled:opacity-60"
         >
-          <div className="liquid-brand-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-brand/20 bg-brand-soft text-brand-text">
             {scanStatus === "scanning" || preparingFiles ? (
               <Loader2 className="h-5 w-5 animate-spin" />
             ) : (
