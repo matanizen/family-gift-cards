@@ -169,17 +169,20 @@ test.describe("PR C — Live UI/UX Polish & Reliability", () => {
     expect(proxySrc).toContain("sanitizeInternalRedirectPath");
     expect(proxySrc).toContain('loginUrl.searchParams.set("next"');
 
-    // M12: Hebrew typo fixed ("שהועתק"), custom multi-size favicon.ico present
+    // M12: Hebrew typo fixed ("שהועתק"), V-monogram icon.svg present
+    // (binary favicon.ico cannot travel through the GitHub connector;
+    // PNG icons render in code via src/lib/logo.ts)
     const joinPageSrc = fs.readFileSync(
       path.join(process.cwd(), "src/app/join/[token]/page.tsx"),
       "utf-8"
     );
     expect(joinPageSrc).not.toContain("שנעתיק");
     expect(joinPageSrc).toContain("שהועתק");
-    const faviconSize = fs.statSync(
-      path.join(process.cwd(), "src/app/favicon.ico")
-    ).size;
-    expect(faviconSize).toBeGreaterThan(2000);
+    const iconSvg = fs.readFileSync(
+      path.join(process.cwd(), "src/app/icon.svg"),
+      "utf-8"
+    );
+    expect(iconSvg).toContain('viewBox="0 0 1024 1024"');
 
     // L2: Landscape manifest + fixed pseudo-element background instead of background-attachment: fixed
     const manifestSrc = fs.readFileSync(
