@@ -5,20 +5,17 @@ import {
   canRunViewTransition,
   runVaultViewTransition,
   shouldRunViewTransition,
-  vaultCardTransitionClass,
-  vaultCardTransitionName,
   vaultIdentityTransitionName,
-  VT_STAGGER_CAP,
-  VT_STAGGER_STEP_MS,
   type ViewTransitionEnv,
 } from "@/lib/view-transitions";
 
 /**
- * Issue #71: list layout animation + card→detail shared element.
- * The measurable in-browser half (group animations, node identity across
- * filter/sort, morph pairing, reduced-motion/unsupported fallbacks)
- * lives in e2e/ui-view-transitions.spec.ts; this suite pins the pure
- * naming/stagger/gate logic and the CSS invariants inside `verify`.
+ * Issue #71 card→detail shared element, after the list layout morph was
+ * removed (slow ghosting + dock flattened in the root snapshot on
+ * device). The measurable in-browser half (instant filter with a stable
+ * dock, morph pairing, reduced-motion/unsupported fallbacks) lives in
+ * e2e/ui-view-transitions.spec.ts; this suite pins the pure
+ * naming/gate logic and the CSS invariants inside `verify`.
  */
 
 const css = readFileSync(
@@ -32,52 +29,21 @@ const workspace = readFileSync(
 
 describe("transition names", () => {
   it("are valid custom-idents even for UUIDs starting with a digit", () => {
-    const name = vaultCardTransitionName(
+    const name = vaultIdentityTransitionName(
       "3f9a1c2e-1111-4222-8333-444455556666"
     );
     assert.match(name, /^[a-zA-Z_][a-zA-Z0-9_-]*$/);
-    assert.ok(name.startsWith("vault-card-"));
+    assert.ok(name.startsWith("vault-identity-"));
   });
 
   it("sanitize punctuation and stay unique per raw id", () => {
-    const a = vaultCardTransitionName("item.1/2");
-    const b = vaultCardTransitionName("item-1-2");
+    const a = vaultIdentityTransitionName("item.1/2");
+    const b = vaultIdentityTransitionName("item-1-2");
     assert.match(a, /^[a-zA-Z_][a-zA-Z0-9_-]*$/);
     assert.notEqual(a, b, "ids that sanitize alike must not collide");
-    assert.equal(a, vaultCardTransitionName("item.1/2"), "stable per id");
+    assert.equal(a, vaultIdentityTransitionName("item.1/2"), "stable per id");
   });
 
-  it("identity names never collide with card names for the same item", () => {
-    assert.notEqual(
-      vaultIdentityTransitionName("demo-buyme-1"),
-      vaultCardTransitionName("demo-buyme-1")
-    );
-  });
-});
-
-describe("stagger", () => {
-  it("caps at the first 8 items", () => {
-    assert.equal(VT_STAGGER_CAP, 7);
-    assert.equal(vaultCardTransitionClass(0), "vault-card-vt vt-stagger-0");
-    assert.equal(vaultCardTransitionClass(7), "vault-card-vt vt-stagger-7");
-    assert.equal(vaultCardTransitionClass(8), "vault-card-vt vt-stagger-7");
-    assert.equal(vaultCardTransitionClass(49), "vault-card-vt vt-stagger-7");
-    assert.equal(vaultCardTransitionClass(-1), "vault-card-vt vt-stagger-0");
-  });
-
-  it("CSS delays match the exported step and cap", () => {
-    for (let step = 1; step <= VT_STAGGER_CAP; step++) {
-      const rule = new RegExp(
-        `::view-transition-group\\(\\.vt-stagger-${step}\\)[\\s\\S]*?animation-delay:\\s*${step * VT_STAGGER_STEP_MS}ms`
-      );
-      assert.match(css, rule, `stagger step ${step} delay in globals.css`);
-    }
-    assert.doesNotMatch(
-      css,
-      new RegExp(`vt-stagger-${VT_STAGGER_CAP + 1}`),
-      "no stagger step beyond the cap"
-    );
-  });
 });
 
 describe("gate", () => {
@@ -143,7 +109,7 @@ describe("runVaultViewTransition", () => {
     ] satisfies Array<Partial<ViewTransitionEnv>>) {
       const { env, kinds } = fakeEnv(overrides);
       let updates = 0;
-      const started = runVaultViewTransition("list", () => updates++, env);
+      const started = runVaultViewTransition("detail", () => updates++, env);
       assert.equal(started, false);
       assert.equal(updates, 1, "update still runs exactly once");
       assert.deepEqual(kinds, [], "kind tag never set on fallback");
@@ -172,20 +138,20 @@ describe("runVaultViewTransition", () => {
         return { finished: first, ready: Promise.reject(new Error("skip")) };
       },
     });
-    runVaultViewTransition("list", () => {}, env);
+    runVaultViewTransition("detail", () => {}, env);
     // Second transition needs its own finished promise; swap the
     // implementation before the next call.
     env.startViewTransition = (update) => {
       update();
       return { finished: new Promise<void>(() => {}) };
     };
-    runVaultViewTransition("list", () => {}, env);
+    runVaultViewTransition("detail", () => {}, env);
     settleFirst();
     await Promise.resolve();
     await Promise.resolve();
     assert.deepEqual(
       kinds,
-      ["list", "list"],
+      ["detail", "detail"],
       "first settle must not strip the second transition's tag"
     );
   });
@@ -197,10 +163,10 @@ describe("runVaultViewTransition", () => {
       },
     });
     let updates = 0;
-    const started = runVaultViewTransition("list", () => updates++, env);
+    const started = runVaultViewTransition("detail", () => updates++, env);
     assert.equal(started, false);
     assert.equal(updates, 1);
-    assert.deepEqual(kinds, ["list", null]);
+    assert.deepEqual(kinds, ["detail", null]);
   });
 
   it("never runs the update twice if the throw comes after it", () => {
@@ -211,7 +177,7 @@ describe("runVaultViewTransition", () => {
       },
     });
     let updates = 0;
-    const started = runVaultViewTransition("list", () => updates++, env);
+    const started = runVaultViewTransition("detail", () => updates++, env);
     assert.equal(started, false);
     assert.equal(updates, 1);
   });
@@ -234,10 +200,25 @@ describe("CSS / workspace invariants", () => {
     );
   });
 
-  it("detail morph does not animate the cards behind the sheet", () => {
+  it("no list layout transition remains (instant filter, stable dock)", () => {
+    assert.doesNotMatch(css, /data-vt-kind="list"/);
+    assert.doesNotMatch(css, /vt-stagger/);
+    assert.doesNotMatch(css, /vault-card-vt/);
+    assert.doesNotMatch(
+      workspace,
+      /runVaultViewTransition\("list"/,
+      "filter/sort/tag must not snapshot the page (dock included)"
+    );
+  });
+
+  it("entering cards fade in briefly, opacity only, reduced-motion off", () => {
     assert.match(
       css,
-      /html\[data-vt-kind="detail"\]::view-transition-group\(\.vault-card-vt\)[\s\S]*?animation:\s*none/
+      /\.vault-card-enter\s*\{\s*animation:\s*vault-card-enter 140ms/
+    );
+    assert.match(
+      css,
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.vault-card-enter \{\s*animation:\s*none/
     );
   });
 
