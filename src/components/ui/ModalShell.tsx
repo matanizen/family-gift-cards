@@ -78,6 +78,17 @@ interface PresenceGuards {
   closeOnEscape: boolean;
 }
 
+/**
+ * Mount order of live modal shells, for the Escape fallback below.
+ * Base UI ignores an Escape pressed in the first ~100ms after mount
+ * (before its key handler/focus guard settles — slower first paint
+ * from the glass chrome made this reachable, e2e vault Phase 3E), so
+ * the topmost shell handles Escape itself in the capture phase and
+ * stops it reaching Base UI's handler a second time. Nested shells
+ * below the top never see it, preserving Escape layering.
+ */
+const modalStack: symbol[] = [];
+
 function useModalPresence(
   openProp: boolean,
   onClose: () => void,
@@ -180,6 +191,34 @@ function useModalPresence(
     },
     [apply]
   );
+
+  // Escape fallback (see modalStack): capture phase, topmost shell only.
+  // Mirrors handleOpenChange's guard/intercept logic exactly, then stops
+  // the event so Base UI does not process the same Escape again.
+  useEffect(() => {
+    const id = Symbol("modal-shell");
+    modalStack.push(id);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (modalStack[modalStack.length - 1] !== id) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (presenceRef.current.phase !== "open") return;
+      const escapeIntercepted = interceptRef.current?.() ?? false;
+      const allowed = shouldAllowModalClose({
+        reason: "escape-key",
+        escapeIntercepted,
+        ...guardsRef.current,
+      });
+      if (allowed) apply("request-close");
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      const index = modalStack.indexOf(id);
+      if (index >= 0) modalStack.splice(index, 1);
+    };
+  }, [apply]);
 
   return {
     isOpen: presence.phase === "open",

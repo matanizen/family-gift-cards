@@ -363,7 +363,7 @@ input[type="date"]::-webkit-date-and-time-value {
 
 /* Glass navigation rail (desktop sidebar only — navigation layer).
  * Each glass primitive names its fill in --glass-fill; the @supports
- * @supports block below paints the continuous specular rim into the
+ * block below paints the continuous specular rim into the
  * 1px border (gradient border-box, fill padding-box — follows the
  * radius) where color-mix exists, and the plain border below is the
  * fallback everywhere else. The outer hairline ring (0 0 0 1px
@@ -683,6 +683,14 @@ input[type="date"]::-webkit-date-and-time-value {
  * the dock's own labels are not filtered, only the backdrop. */
 html[data-glass-refraction="on"] nav .liquid-dock {
   backdrop-filter: url("#glass-dock-refraction") saturate(180%) blur(8px);
+}
+
+/* While a modal is open the dock sits behind the dimming backdrop, so
+ * refraction is invisible — and its displacement repaint during a
+ * sheet drag measurably breaks snap physics in Chromium (e2e
+ * modal-drawer-exit). Fall back to the baseline frost until close. */
+html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
+  backdrop-filter: saturate(180%) blur(18px);
 }
 
 /* ============================================================================
