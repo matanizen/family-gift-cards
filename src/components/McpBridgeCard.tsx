@@ -146,14 +146,14 @@ export function McpBridgeCard({
   return (
     <section
       id="settings-mcp-bridge-card"
-      className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm"
+      className="rounded-card border border-hairline/80 bg-card-solid shadow-card"
     >
       <button
         id="settings-mcp-bridge-toggle"
         type="button"
         aria-expanded={expanded}
         onClick={() => void handleToggleExpanded()}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-right transition-colors hover:bg-brand-soft/35 rounded-[22px]"
+        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-right transition-colors duration-fast ease-house hover:bg-brand-soft/35 rounded-card"
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <Bot className="h-4.5 w-4.5 shrink-0 text-brand-text" />
@@ -167,7 +167,7 @@ export function McpBridgeCard({
           </div>
         </div>
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-ink-muted transition-transform duration-200 ${
+          className={`h-4 w-4 shrink-0 text-ink-muted transition-transform duration-fast ease-house duration-base ease-house ${
             expanded ? "rotate-180 text-brand-text" : ""
           }`}
         />
@@ -175,7 +175,7 @@ export function McpBridgeCard({
 
       {expanded && (
         <div className="space-y-3 border-t border-hairline/70 px-4 py-3.5">
-          <div className="flex items-start gap-2 rounded-2xl bg-brand-soft/35 p-3 text-caption leading-relaxed text-ink-secondary">
+          <div className="flex items-start gap-2 rounded-control bg-brand-soft/35 p-3 text-caption leading-relaxed text-ink-secondary">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
             <div>
               טוקנים אלו מאפשרים <strong className="text-ink">קריאה בלבד</strong>{" "}
@@ -206,7 +206,7 @@ export function McpBridgeCard({
           {error && <AlertBanner variant="error">{error}</AlertBanner>}
 
           {/* Base URL Reference */}
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-hairline/80 bg-subtle/60 px-3 py-2">
+          <div className="flex items-center justify-between gap-2 rounded-control border border-hairline/80 bg-subtle/60 px-3 py-2">
             <div className="min-w-0">
               <div className="text-caption font-medium text-ink-muted">
                 MCP Bridge Base URL
@@ -236,14 +236,14 @@ export function McpBridgeCard({
           {newRawSecret && (
             <div
               id="mcp-bridge-new-secret-box"
-              className="space-y-2 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3"
+              className="space-y-2 rounded-control border border-emerald-500/40 bg-emerald-500/10 p-3"
             >
               <div className="text-caption font-bold text-emerald-700 dark:text-emerald-300">
                 הטוקן נוצר! העתק ושמור אותו עכשיו (לא יוצג שוב):
               </div>
               <div
                 dir="ltr"
-                className="select-all break-all rounded-xl bg-card/90 px-2.5 py-2 font-mono text-xs font-semibold text-ink"
+                className="select-all break-all rounded-control bg-card/90 px-2.5 py-2 font-mono text-xs font-semibold text-ink"
               >
                 {newRawSecret}
               </div>
@@ -276,7 +276,7 @@ export function McpBridgeCard({
               onChange={(e) => setLabel(e.target.value)}
               maxLength={60}
               placeholder="שם הטוקן (למשל AI Chief of Staff)"
-              className="block h-10 min-w-0 flex-1 appearance-none rounded-2xl border border-hairline bg-card/85 px-3 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card sm:text-xs"
+              className="block h-10 min-w-0 flex-1 appearance-none rounded-control border border-hairline bg-card/90 px-3 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:bg-card sm:text-xs"
             />
             <GlassButton
               id="mcp-bridge-create-button"
@@ -307,7 +307,7 @@ export function McpBridgeCard({
                 return (
                   <div
                     key={tok.id}
-                    className="flex items-center justify-between gap-2 rounded-2xl border border-hairline/70 bg-card/80 px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-control border border-hairline/70 bg-card/80 px-3 py-2 text-xs"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 font-semibold text-ink">
@@ -343,7 +343,7 @@ export function McpBridgeCard({
                       disabled={revokingId === tok.id}
                       onClick={() => handleRevoke(tok.id)}
                       aria-label={`בטל טוקן ${tok.label}`}
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors duration-fast ease-house hover:bg-danger-soft hover:text-danger disabled:opacity-50"
                     >
                       {revokingId === tok.id ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />

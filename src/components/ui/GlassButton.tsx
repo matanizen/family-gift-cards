@@ -21,7 +21,7 @@ const VARIANT_CLASSES: Record<GlassButtonVariant, string> = {
     // danger text on danger/20 drops below AA in dark mode (4.36:1).
     "border border-danger/20 bg-danger-soft font-semibold text-danger hover:border-danger/45",
   "danger-solid":
-    "bg-danger-solid font-semibold text-white shadow-sm hover:opacity-95",
+    "bg-danger-solid font-semibold text-white shadow-card hover:opacity-95",
   ghost:
     "font-semibold text-ink-secondary hover:bg-subtle hover:text-ink",
 };
@@ -46,7 +46,7 @@ export function glassButtonClassName({
   className?: string;
 } = {}): string {
   return [
-    "inline-flex items-center justify-center rounded-full transition-all active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60",
+    "inline-flex items-center justify-center rounded-full transition-control active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60",
     VARIANT_CLASSES[variant],
     SIZE_CLASSES[size],
     fullWidth ? "w-full" : "",

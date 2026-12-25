@@ -82,7 +82,7 @@ export function TagEditor({
             type="button"
             disabled={!tagDraft.trim()}
             onClick={() => onAddTags(tagDraft)}
-            className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full border border-brand/30 bg-brand-soft px-4 text-xs font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white disabled:opacity-45"
+            className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full border border-brand/30 bg-brand-soft px-4 text-xs font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white disabled:opacity-45"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>הוסף</span>
@@ -98,7 +98,7 @@ export function TagEditor({
               key={suggestion}
               type="button"
               onClick={() => onAddTags(suggestion)}
-              className="min-h-11 rounded-full border border-hairline bg-card/75 px-3 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-brand hover:bg-brand-soft hover:text-brand-text"
+              className="min-h-11 rounded-full border border-hairline bg-card/80 px-3 py-1 text-xs font-medium text-ink-secondary transition-colors duration-fast ease-house hover:border-brand hover:bg-brand-soft hover:text-brand-text"
             >
               + {suggestion}
             </button>

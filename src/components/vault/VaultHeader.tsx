@@ -73,7 +73,7 @@ export function VaultHeader({
       className="vault-header sticky top-0 z-[45] px-3 lg:px-8"
     >
       <div
-        className={`chrome-capsule relative mx-auto flex max-w-4xl flex-col rounded-[28px] px-4 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:rounded-full ${
+        className={`chrome-capsule relative mx-auto flex max-w-4xl flex-col rounded-sheet px-4 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:rounded-full ${
           compact
             ? "gap-1.5 py-1.5 lg:py-1.5"
             : "gap-2.5 py-2.5 lg:py-3"
@@ -87,14 +87,14 @@ export function VaultHeader({
               alt="הכספת המשפחתית"
               width={34}
               height={34}
-              className={`shrink-0 rounded-2xl shadow-sm ring-1 ring-white/50 transition-all duration-300 lg:hidden ${
+              className={`shrink-0 rounded-control shadow-card ring-1 ring-white/50 transition-[width,height] duration-slow ease-house lg:hidden ${
                 compact ? "h-7 w-7" : "h-[34px] w-[34px]"
               }`}
             />
             <div className="min-w-0">
               <h1
                 key={searchQuery ? "search" : activeTab}
-                className={`truncate font-bold leading-tight tracking-tight text-ink transition-[font-size] duration-300 lg:text-2xl ${
+                className={`truncate font-bold leading-tight tracking-tight text-ink transition-[font-size] duration-slow ease-house lg:text-2xl ${
                   compact ? "text-base" : "text-lg"
                 } ${
                   tabTransitionDir !== "none" || searchQuery
@@ -127,7 +127,7 @@ export function VaultHeader({
             >
               <Bell className="h-4.5 w-4.5" />
               {expiryAlertCount > 0 && (
-                <span className="absolute -top-0.5 -left-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-gold-solid px-1 text-caption font-bold text-white shadow-xs tabular-nums">
+                <span className="absolute -top-0.5 -left-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-gold-solid px-1 text-caption font-bold text-white shadow-card tabular-nums">
                   {expiryAlertCount}
                 </span>
               )}
@@ -157,7 +157,7 @@ export function VaultHeader({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="חיפוש חנות, ביטוח, קוד, סניף..."
-            className="control-pill h-11 w-full rounded-full pr-10 pl-11 text-base text-ink placeholder:text-ink-muted transition-all sm:text-sm"
+            className="control-pill h-11 w-full rounded-full pr-10 pl-11 text-base text-ink placeholder:text-ink-muted transition-control sm:text-sm"
           />
           {searchQuery && (
             <button

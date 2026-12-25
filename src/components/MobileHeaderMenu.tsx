@@ -29,7 +29,7 @@ interface MobileHeaderMenuProps {
 }
 
 const MENU_ITEM_CLASS =
-  "flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-right text-sm font-medium text-ink transition-colors hover:bg-subtle/80 active:scale-[0.99]";
+  "flex w-full items-center justify-between gap-3 rounded-control px-3 py-2.5 text-right text-sm font-medium text-ink transition-colors duration-fast ease-house hover:bg-subtle/80 active:scale-[0.99]";
 
 export function MobileHeaderMenu({
   isLiveMode,
@@ -86,7 +86,7 @@ export function MobileHeaderMenu({
         aria-controls="mobile-header-dropdown"
         aria-label={open ? "סגור תפריט" : "תפריט אפשרויות"}
         onClick={() => setOpen((prev) => !prev)}
-        className={`control-orb flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-all duration-200 ${
+        className={`control-orb flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-control ${
           open
             ? "ring-2 ring-brand text-brand-text"
             : "text-ink-secondary hover:text-brand-text"
@@ -113,7 +113,7 @@ export function MobileHeaderMenu({
             id="mobile-header-dropdown"
             role="menu"
             aria-label="תפריט הכספת"
-            className="popover-surface animate-popover-in absolute left-0 top-[calc(100%+0.6rem)] z-50 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-[26px] p-2"
+            className="popover-surface animate-popover-in absolute left-0 top-[calc(100%+0.6rem)] z-50 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-sheet p-2"
           >
             {/* Account & Active Household Summary Header */}
             {isLiveMode && currentMember ? (
@@ -121,7 +121,7 @@ export function MobileHeaderMenu({
                 type="button"
                 role="menuitem"
                 onClick={() => runAndClose(onOpenSettings)}
-                className="flex w-full items-center justify-between gap-2.5 rounded-[20px] bg-control px-3.5 py-2.5 text-right transition-colors hover:bg-control/70"
+                className="flex w-full items-center justify-between gap-2.5 rounded-card bg-control px-3.5 py-2.5 text-right transition-colors duration-fast ease-house hover:bg-control/70"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
@@ -148,7 +148,7 @@ export function MobileHeaderMenu({
                 <ChevronLeft className="h-4 w-4 shrink-0 text-ink-muted" />
               </button>
             ) : (
-              <div className="flex items-center gap-2 rounded-[20px] bg-control px-3.5 py-2.5 text-xs font-semibold text-brand-text">
+              <div className="flex items-center gap-2 rounded-card bg-control px-3.5 py-2.5 text-xs font-semibold text-brand-text">
                 <ShieldCheck className="h-4 w-4 shrink-0" />
                 <span>תצוגת דמו מקומית</span>
               </div>

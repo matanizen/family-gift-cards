@@ -176,7 +176,7 @@ export function ExpiryRemindersModal({
     return (
       <li
         key={item.id}
-        className="flex items-center justify-between gap-2.5 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-3 transition-colors hover:border-border-strong"
+        className="flex items-center justify-between gap-2.5 rounded-card border border-hairline/80 bg-card-solid shadow-card p-3 transition-colors duration-fast ease-house hover:border-border-strong"
       >
         <button
           type="button"
@@ -186,7 +186,7 @@ export function ExpiryRemindersModal({
           }}
           className="flex min-w-0 flex-1 items-start gap-2.5 text-right"
         >
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-subtle/85 text-brand-text">
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-subtle/85 text-brand-text">
             {item.itemType === "gift_card" && <Gift className="h-4 w-4" />}
             {item.itemType === "store_credit" && (
               <ReceiptText className="h-4 w-4" />
@@ -226,7 +226,7 @@ export function ExpiryRemindersModal({
             type="button"
             onClick={() => handleExportSingle(item)}
             aria-label={`הוסף תזכורת ליומן עבור ${item.title}`}
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-hairline bg-card/90 px-3 text-xs font-semibold text-brand-text transition-colors hover:border-brand hover:bg-brand-solid hover:text-white"
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-hairline bg-card/90 px-3 text-xs font-semibold text-brand-text transition-colors duration-fast ease-house hover:border-brand hover:bg-brand-solid hover:text-white"
           >
             <CalendarPlus className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">ליומן</span>
@@ -264,7 +264,7 @@ export function ExpiryRemindersModal({
 
       {/* Batch Apple/Google Calendar Export Banner */}
       {allFutureExpiring.length > 0 && (
-        <div className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
+        <div className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <div className="text-xs font-bold text-brand-text">
@@ -328,7 +328,7 @@ export function ExpiryRemindersModal({
           )}
         </div>
       ) : (
-        <div className="rounded-[22px] border border-dashed border-hairline bg-card/55 px-5 py-8 text-center">
+        <div className="rounded-card border border-dashed border-hairline bg-card/80 px-5 py-8 text-center">
           <CheckCircle2 className="mx-auto h-8 w-8 text-success" />
           <p className="mt-2.5 text-sm font-semibold text-ink">הכל רגוע!</p>
           <p className="mt-1 text-xs text-ink-muted">
@@ -338,7 +338,7 @@ export function ExpiryRemindersModal({
       )}
 
       {/* Automated Daily Email Reminders Info / Admin Test */}
-      <div className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
+      <div className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
         <div className="flex items-start gap-2.5">
           <Mail className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
           <div className="min-w-0 flex-1">

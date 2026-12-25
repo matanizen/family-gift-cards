@@ -125,7 +125,7 @@ export function CashierCodeModal({
       dialogId="cashier-code-modal"
       backdropClassName="modal-backdrop--strong"
       viewportClassName="items-center justify-center p-3 sm:p-6"
-      popupClassName="flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-[32px] bg-white text-[#111111] shadow-2xl"
+      popupClassName="flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-sheet bg-white text-[#111111] shadow-overlay"
     >
       {({ requestClose }) => (
         <>
@@ -156,7 +156,7 @@ export function CashierCodeModal({
             type="button"
             onClick={requestClose}
             aria-label="סגור תצוגת קופה"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-700 transition-colors hover:bg-neutral-200 hover:text-black"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-700 transition-colors duration-fast ease-house hover:bg-neutral-200 hover:text-black"
           >
             <X className="h-4.5 w-4.5" />
           </button>
@@ -187,7 +187,7 @@ export function CashierCodeModal({
                 aria-selected={effectiveFormat === "barcode"}
                 disabled={!activeSupportsBarcode}
                 onClick={() => setFormat("barcode")}
-                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors duration-200 disabled:opacity-40 ${
+                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors duration-fast ease-house duration-base ease-house disabled:opacity-40 ${
                   effectiveFormat === "barcode"
                     ? "text-neutral-950"
                     : "text-neutral-600 hover:text-neutral-900"
@@ -202,7 +202,7 @@ export function CashierCodeModal({
                 role="tab"
                 aria-selected={effectiveFormat === "qr"}
                 onClick={() => setFormat("qr")}
-                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors duration-200 ${
+                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors duration-fast ease-house duration-base ease-house ${
                   effectiveFormat === "qr"
                     ? "text-neutral-950"
                     : "text-neutral-600 hover:text-neutral-900"
@@ -215,7 +215,7 @@ export function CashierCodeModal({
           </div>
 
           {/* Pure White High-Contrast Code Box */}
-          <div className="rounded-2xl border-2 border-neutral-200 bg-white px-4 py-6">
+          <div className="rounded-control border-2 border-neutral-200 bg-white px-4 py-6">
             <div key={effectiveFormat} className="animate-tab-panel-in">
               <CheckoutCodeSvg
                 value={activeCode}
@@ -236,7 +236,7 @@ export function CashierCodeModal({
             {groupedCode !== activeCode && (
               <div
                 id="cashier-grouped-code"
-                className="mt-2.5 flex flex-col items-center gap-0.5 rounded-xl bg-neutral-100 px-3 py-2 text-center"
+                className="mt-2.5 flex flex-col items-center gap-0.5 rounded-control bg-neutral-100 px-3 py-2 text-center"
               >
                 <span className="text-caption font-semibold text-neutral-500">
                   תצוגה מחולקת להקלדה מהירה בקופה
@@ -257,7 +257,7 @@ export function CashierCodeModal({
               id="cashier-copy-code"
               type="button"
               onClick={() => onCopyCode(item.id, activeCode)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors duration-fast ease-house ${
                 isCopied
                   ? "bg-emerald-100 text-emerald-800"
                   : "bg-neutral-900 text-white hover:bg-neutral-800"
@@ -280,7 +280,7 @@ export function CashierCodeModal({
               id="cashier-landscape-toggle"
               type="button"
               onClick={() => setIsLandscape(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-4 py-2 text-xs font-semibold text-neutral-800 transition-colors hover:bg-neutral-100"
+              className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-4 py-2 text-xs font-semibold text-neutral-800 transition-colors duration-fast ease-house hover:bg-neutral-100"
             >
               <Maximize2 className="h-3.5 w-3.5" />
               <span>מסך רחב</span>
@@ -292,7 +292,7 @@ export function CashierCodeModal({
                 type="button"
                 aria-pressed={stripSeparators}
                 onClick={() => setStripSeparators((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors duration-fast ease-house ${
                   stripSeparators
                     ? "border-neutral-900 bg-neutral-900 text-white"
                     : "border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100"
@@ -307,7 +307,7 @@ export function CashierCodeModal({
           {pinCode && (
             <div
               id="cashier-pin-box"
-              className="flex items-center justify-between gap-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3"
+              className="flex items-center justify-between gap-3 rounded-control border border-neutral-200 bg-neutral-50 px-4 py-3"
             >
               <div className="flex items-center gap-2 text-xs font-semibold text-neutral-600">
                 <KeyRound className="h-4 w-4 text-neutral-800" />
@@ -344,7 +344,7 @@ export function CashierCodeModal({
             type="button"
             onClick={() => setIsLandscape(false)}
             aria-label="צא ממסך רחב"
-            className="fixed top-4 right-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-neutral-900 px-3.5 py-2 text-xs font-bold text-white shadow-md hover:bg-neutral-800"
+            className="fixed top-4 right-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-neutral-900 px-3.5 py-2 text-xs font-bold text-white shadow-raised hover:bg-neutral-800"
           >
             <Minimize2 className="h-3.5 w-3.5" />
             <span>חזרה</span>

@@ -124,13 +124,13 @@ function SortMenu({
             });
           }
         }}
-        className="control-pill inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-base font-medium text-ink-secondary transition-colors hover:text-ink sm:text-xs"
+        className="control-pill inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-base font-medium text-ink-secondary transition-colors duration-fast ease-house hover:text-ink sm:text-xs"
       >
         <ArrowUpDown className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
         <span>{activeLabel}</span>
         <ChevronDown
           aria-hidden="true"
-          className={`h-3.5 w-3.5 text-ink-muted transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+          className={`h-3.5 w-3.5 text-ink-muted transition-transform duration-fast ease-house duration-base ease-house ${open ? "rotate-180" : ""}`}
         />
       </button>
 
@@ -140,7 +140,7 @@ function SortMenu({
           role="menu"
           aria-label="מיון פריטים"
           onKeyDown={onMenuKeyDown}
-          className="popover-surface animate-popover-in absolute end-0 top-[calc(100%+0.5rem)] z-50 w-56 max-w-[calc(100vw-2rem)] rounded-[22px] p-1.5"
+          className="popover-surface animate-popover-in absolute end-0 top-[calc(100%+0.5rem)] z-50 w-56 max-w-[calc(100vw-2rem)] rounded-card p-1.5"
         >
           {options.map((opt, i) => {
             const active = opt.id === value;
@@ -158,7 +158,7 @@ function SortMenu({
                   onChange(opt.id);
                   closeAndRefocus();
                 }}
-                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-3 py-2 text-start text-sm transition-colors hover:bg-subtle/80 active:scale-[0.99] ${
+                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-control px-3 py-2 text-start text-sm transition-colors duration-fast ease-house hover:bg-subtle/80 active:scale-[0.99] ${
                   active ? "font-semibold text-brand-text" : "font-medium text-ink"
                 }`}
               >
@@ -199,7 +199,7 @@ export function VaultFilterBar({
           {/* Compact Multi-Currency Active Vouchers Summary Strip */}
           <div
             id="vouchers-summary-strip"
-            className="surface-card mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[20px] px-3.5 py-2.5"
+            className="surface-card mb-3 flex flex-wrap items-center justify-between gap-2 rounded-card px-3.5 py-2.5"
           >
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-caption font-medium text-ink-muted">
@@ -225,7 +225,7 @@ export function VaultFilterBar({
               <button
                 type="button"
                 onClick={onOpenExpiry}
-                className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-caption font-semibold text-warning transition-colors hover:bg-warning-solid hover:text-white"
+                className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-caption font-semibold text-warning transition-colors duration-fast ease-house hover:bg-warning-solid hover:text-white"
               >
                 <AlertTriangle className="h-3 w-3 shrink-0" />
                 <span>
@@ -250,7 +250,7 @@ export function VaultFilterBar({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onVoucherFilterChange(pill.id)}
-                  className={`min-h-11 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:outline-offset-[-3px] active:scale-95 ${
+                  className={`min-h-11 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-control focus-visible:outline-offset-[-3px] active:scale-95 ${
                     active
                       ? "pill-active underline decoration-2 underline-offset-4"
                       : "control-pill text-ink-secondary hover:text-ink"
@@ -279,7 +279,7 @@ export function VaultFilterBar({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onDocCategoryFilterChange(cat)}
-                className={`min-h-11 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:outline-offset-[-3px] active:scale-95 ${
+                className={`min-h-11 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-control focus-visible:outline-offset-[-3px] active:scale-95 ${
                   active
                     ? "pill-active underline decoration-2 underline-offset-4"
                     : "control-pill text-ink-secondary hover:text-ink"
@@ -310,7 +310,7 @@ export function VaultFilterBar({
               id="clear-tag-filter"
               type="button"
               onClick={onClearTagFilter}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-caption font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-caption font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white"
             >
               <X className="h-3 w-3" />
               נקה
@@ -327,7 +327,7 @@ export function VaultFilterBar({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onToggleTagFilter(tag)}
-                className={`min-h-11 shrink-0 rounded-full px-3 py-1 text-caption font-medium transition-all focus-visible:outline-offset-[-3px] active:scale-95 ${
+                className={`min-h-11 shrink-0 rounded-full px-3 py-1 text-caption font-medium transition-control focus-visible:outline-offset-[-3px] active:scale-95 ${
                   active
                     ? "pill-active font-semibold underline decoration-2 underline-offset-4"
                     : "control-pill text-ink-secondary hover:border-brand/30 hover:text-brand-text"

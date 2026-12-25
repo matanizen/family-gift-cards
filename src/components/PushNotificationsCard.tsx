@@ -274,10 +274,10 @@ export function PushNotificationsCard({
   return (
     <div
       id="push-notifications-card"
-      className="rounded-[22px] border border-brand/25 bg-brand-soft/55 p-4"
+      className="rounded-card border border-brand/25 bg-brand-soft/55 p-4"
     >
       <div className="flex items-start gap-3">
-        <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-brand/20 bg-brand-soft text-brand-text">
+        <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-control border border-brand/20 bg-brand-soft text-brand-text">
           <BellRing className="h-4.5 w-4.5" />
         </div>
         <div className="min-w-0 flex-1">
@@ -299,7 +299,7 @@ export function PushNotificationsCard({
           </p>
 
           {envState === "ios_browser_only" && (
-            <div className="mt-2.5 flex items-start gap-2 rounded-2xl border border-hairline bg-card/85 px-3 py-2.5 text-caption text-ink-secondary">
+            <div className="mt-2.5 flex items-start gap-2 rounded-control border border-hairline bg-card/90 px-3 py-2.5 text-caption text-ink-secondary">
               <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
               <span>
                 כדי להפעיל התראות אמיתיות באייפון, לחץ על כפתור השיתוף בספארי{" "}
@@ -317,7 +317,7 @@ export function PushNotificationsCard({
           )}
 
           {envState === "missing_vapid" && (
-            <p className="mt-2 rounded-2xl border border-hairline bg-card/85 px-3 py-2 text-caption text-ink-secondary">
+            <p className="mt-2 rounded-control border border-hairline bg-card/90 px-3 py-2 text-caption text-ink-secondary">
               להפעלת התראות Push בענן יש להוסיף מפתחות VAPID ב-Vercel (
               <span dir="ltr" className="font-mono text-caption">
                 NEXT_PUBLIC_VAPID_PUBLIC_KEY

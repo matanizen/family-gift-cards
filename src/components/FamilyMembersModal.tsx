@@ -292,7 +292,7 @@ export function FamilyMembersModal({
       snapPoints={[0.55, 1]}
     >
           {/* 1-Tap WhatsApp / Link Family Invites */}
-          <section className="space-y-3 rounded-[22px] border border-brand/20 bg-brand-soft/35 p-4">
+          <section className="space-y-3 rounded-card border border-brand/20 bg-brand-soft/35 p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold text-ink">
                 <Link2 className="h-4 w-4 text-brand-text" />
@@ -339,10 +339,10 @@ export function FamilyMembersModal({
             </div>
 
             {latestInviteUrl && (
-              <div className="space-y-2.5 rounded-2xl border border-hairline bg-card/90 p-3">
+              <div className="space-y-2.5 rounded-control border border-hairline bg-card/90 p-3">
                 <div
                   dir="ltr"
-                  className="truncate rounded-xl bg-subtle/80 px-3 py-2 font-mono text-caption text-ink-secondary select-all"
+                  className="truncate rounded-control bg-subtle/80 px-3 py-2 font-mono text-caption text-ink-secondary select-all"
                 >
                   {latestInviteUrl}
                 </div>
@@ -355,7 +355,7 @@ export function FamilyMembersModal({
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-whatsapp-solid px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-opacity hover:opacity-90"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-whatsapp-solid px-3.5 py-2 text-xs font-bold text-white shadow-card transition-opacity duration-fast ease-house hover:opacity-90"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
                     <span>שתף בוואטסאפ</span>
@@ -388,7 +388,7 @@ export function FamilyMembersModal({
                 {currentMember.encryptionMode === "e2ee" &&
                   e2eeMetadata &&
                   (hasEmbeddedKey ? (
-                    <div className="flex items-center gap-1.5 rounded-xl bg-brand-soft/60 px-3 py-1.5 text-caption font-medium text-brand-text">
+                    <div className="flex items-center gap-1.5 rounded-control bg-brand-soft/60 px-3 py-1.5 text-caption font-medium text-brand-text">
                       <KeyRound className="h-3.5 w-3.5 shrink-0" />
                       <span>
                         מפתח הפתיחה (#vk) צורף לקישור — לעולם לא נשלח לשרת!
@@ -397,7 +397,7 @@ export function FamilyMembersModal({
                   ) : showEmbedKeyPrompt ? (
                     <form
                       onSubmit={handleEmbedE2eeKey}
-                      className="space-y-2 rounded-xl border border-hairline bg-subtle/50 p-2.5"
+                      className="space-y-2 rounded-control border border-hairline bg-subtle/50 p-2.5"
                     >
                       <p className="text-caption text-ink-secondary">
                         הזן את סיסמת הכספת כדי לצרף את מפתח הפתיחה לקישור
@@ -443,7 +443,7 @@ export function FamilyMembersModal({
             {inviteError && (
               <p
                 role="alert"
-                className="rounded-xl bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
+                className="rounded-control bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
               >
                 {inviteError}
               </p>
@@ -460,7 +460,7 @@ export function FamilyMembersModal({
                     return (
                       <li
                         key={inv.id}
-                        className="flex items-center justify-between gap-2 rounded-2xl border border-hairline/80 bg-card/80 px-3 py-2 text-caption"
+                        className="flex items-center justify-between gap-2 rounded-control border border-hairline/80 bg-card/80 px-3 py-2 text-caption"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 font-semibold text-ink">
@@ -509,7 +509,7 @@ export function FamilyMembersModal({
                 return (
                   <li
                     key={member.id}
-                    className="flex items-center justify-between gap-3 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm px-4 py-3"
+                    className="flex items-center justify-between gap-3 rounded-card border border-hairline/80 bg-card-solid shadow-card px-4 py-3"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -577,7 +577,7 @@ export function FamilyMembersModal({
           {/* Add Member Directly by Email */}
           <form
             onSubmit={handleAdd}
-            className="space-y-3 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4"
+            className="space-y-3 rounded-card border border-hairline/80 bg-card-solid shadow-card p-4"
           >
             <div className="flex items-center gap-2 text-xs font-bold text-ink">
               <UserPlus className="h-4 w-4 text-brand-text" />

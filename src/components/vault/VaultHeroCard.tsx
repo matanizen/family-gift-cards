@@ -14,7 +14,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
     <section
       id="home-balance-hero"
       aria-label="סיכום יתרות"
-      className="hero-surface mb-4 overflow-hidden rounded-[26px] p-4 text-white sm:mb-5 sm:rounded-[30px] sm:p-6"
+      className="hero-surface mb-4 overflow-hidden rounded-sheet p-4 text-white sm:mb-5 sm:rounded-sheet sm:p-6"
     >
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div className="min-w-0">
@@ -70,7 +70,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
           id="expiring-soon-banner"
           type="button"
           onClick={onOpenExpiry}
-          className="mt-3.5 flex w-full items-center justify-between gap-2.5 rounded-2xl border border-[#ffe08a]/40 bg-[#3a2a00]/55 px-3.5 py-2 text-right text-xs transition-all hover:bg-[#3a2a00]/45 active:scale-[0.99]"
+          className="mt-3.5 flex w-full items-center justify-between gap-2.5 rounded-control border border-[#ffe08a]/40 bg-[#3a2a00]/55 px-3.5 py-2 text-right text-xs transition-control hover:bg-[#3a2a00]/45 active:scale-[0.99]"
         >
           <div className="flex min-w-0 items-center gap-2">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#FFE08A]" />

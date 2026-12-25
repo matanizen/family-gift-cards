@@ -38,8 +38,8 @@ export default function GlobalError({
 
   return (
     <main className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10">
-      <section className="surface-card w-full max-w-md rounded-[32px] p-6 text-center sm:p-8">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-danger-soft text-danger">
+      <section className="surface-card w-full max-w-md rounded-sheet p-6 text-center sm:p-8">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-control bg-danger-soft text-danger">
           <AlertTriangle className="h-7 w-7" />
         </div>
         <h1 className="mt-5 text-xl font-bold tracking-tight text-ink">

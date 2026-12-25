@@ -52,7 +52,7 @@ export function AlertBanner({
       id={id}
       role={resolvedRole}
       className={[
-        "rounded-2xl border px-3.5 py-2.5 text-xs font-medium",
+        "rounded-control border px-3.5 py-2.5 text-xs font-medium",
         centered
           ? "text-center"
           : "flex items-start gap-2.5 text-right",

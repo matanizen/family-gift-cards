@@ -132,7 +132,7 @@ export function OnboardingClient({
           width={68}
           height={68}
           priority
-          className="rounded-3xl shadow-lg ring-1 ring-white/50"
+          className="rounded-card shadow-raised ring-1 ring-white/50"
         />
 
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-ink">
@@ -187,7 +187,7 @@ export function OnboardingClient({
               setMode("create");
               setError(null);
             }}
-            className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold transition-colors ${
+            className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold transition-colors duration-fast ease-house ${
               mode === "create"
                 ? "text-brand-text"
                 : "text-ink-secondary hover:text-ink"
@@ -205,7 +205,7 @@ export function OnboardingClient({
               setMode("join");
               setError(null);
             }}
-            className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold transition-colors ${
+            className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold transition-colors duration-fast ease-house ${
               mode === "join"
                 ? "text-brand-text"
                 : "text-ink-secondary hover:text-ink"
@@ -317,7 +317,7 @@ export function OnboardingClient({
       )}
 
       {/* Security Assurance Box */}
-      <div className="mt-6 space-y-1.5 rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-3.5 text-xs text-ink-secondary">
+      <div className="mt-6 space-y-1.5 rounded-card border border-hairline/80 bg-card-solid shadow-card p-3.5 text-xs text-ink-secondary">
         <div className="flex items-center gap-1.5 font-semibold text-brand-text">
           <ShieldCheck className="h-4 w-4 shrink-0" />
           <span>פרטיות מלאה בין משפחות</span>

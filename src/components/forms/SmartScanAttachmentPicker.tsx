@@ -57,7 +57,7 @@ export function SmartScanAttachmentPicker({
   onTriggerManualE2eeScan,
 }: SmartScanAttachmentPickerProps) {
   return (
-    <div className="min-w-0 space-y-2.5 rounded-[22px] border border-dashed border-brand/35 bg-brand-soft/55 p-3.5">
+    <div className="min-w-0 space-y-2.5 rounded-card border border-dashed border-brand/35 bg-brand-soft/55 p-3.5">
       <input
         ref={fileInputRef}
         id="smart-scan-file-input"
@@ -74,9 +74,9 @@ export function SmartScanAttachmentPicker({
           type="button"
           disabled={scanStatus === "scanning" || preparingFiles}
           onClick={() => fileInputRef.current?.click()}
-          className="flex w-full items-center gap-3 text-right transition-opacity disabled:opacity-60"
+          className="flex w-full items-center gap-3 text-right transition-opacity duration-fast ease-house disabled:opacity-60"
         >
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-brand/20 bg-brand-soft text-brand-text">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-brand/20 bg-brand-soft text-brand-text">
             {scanStatus === "scanning" || preparingFiles ? (
               <Loader2 className="h-5 w-5 animate-spin" />
             ) : (
@@ -137,7 +137,7 @@ export function SmartScanAttachmentPicker({
             return (
               <div
                 key={att.id}
-                className={`flex items-center justify-between gap-2.5 rounded-2xl border border-hairline/80 bg-card/90 px-3 py-2 ${
+                className={`flex items-center justify-between gap-2.5 rounded-control border border-hairline/80 bg-card/90 px-3 py-2 ${
                   markedForRemoval ? "opacity-55" : ""
                 }`}
               >
@@ -193,11 +193,11 @@ export function SmartScanAttachmentPicker({
             return (
               <div
                 key={attachment.id}
-                className="flex items-center justify-between gap-2.5 rounded-2xl border border-brand/25 bg-card/90 px-3 py-2"
+                className="flex items-center justify-between gap-2.5 rounded-control border border-brand/25 bg-card/90 px-3 py-2"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   {isPdf ? (
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-text">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand-text">
                       <FileText className="h-4 w-4" />
                     </div>
                   ) : (
@@ -206,7 +206,7 @@ export function SmartScanAttachmentPicker({
                       <img
                         src={attachment.previewUrl}
                         alt={attachment.fileName}
-                        className="h-9 w-9 shrink-0 rounded-xl border border-hairline object-cover"
+                        className="h-9 w-9 shrink-0 rounded-control border border-hairline object-cover"
                       />
                     )
                   )}
@@ -250,7 +250,7 @@ export function SmartScanAttachmentPicker({
         scanStatus === "idle" && (
           <div
             id="e2ee-scan-opt-in-banner"
-            className="flex flex-col gap-2 rounded-2xl border border-brand/20 bg-card/90 px-3 py-2.5 text-xs text-ink-secondary sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-2 rounded-control border border-brand/20 bg-card/90 px-3 py-2.5 text-xs text-ink-secondary sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex items-start gap-2">
               <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-text" />
@@ -271,7 +271,7 @@ export function SmartScanAttachmentPicker({
                   first.attachment.mimeType === "application/pdf"
                 );
               }}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-3 py-1.5 text-caption font-semibold text-brand-text transition-colors hover:bg-brand-solid hover:text-white disabled:opacity-50"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-3 py-1.5 text-caption font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white disabled:opacity-50"
             >
               <Sparkles className="h-3 w-3" />
               <span>סרוק עם AI (חד-פעמי)</span>
@@ -280,21 +280,21 @@ export function SmartScanAttachmentPicker({
         )}
 
       {scanStatus === "scanning" && (
-        <div className="flex items-center gap-2 rounded-2xl bg-card/90 px-3 py-2 text-xs font-medium text-brand-text">
+        <div className="flex items-center gap-2 rounded-control bg-card/90 px-3 py-2 text-xs font-medium text-brand-text">
           <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
           <span>{scanMessage}</span>
         </div>
       )}
 
       {scanStatus === "success" && scanMessage && (
-        <div className="flex items-start gap-2 rounded-2xl bg-success-soft px-3 py-2 text-xs font-medium text-success">
+        <div className="flex items-start gap-2 rounded-control bg-success-soft px-3 py-2 text-xs font-medium text-success">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{scanMessage}</span>
         </div>
       )}
 
       {scanStatus === "error" && scanMessage && (
-        <div className="flex items-start gap-2 rounded-2xl bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
+        <div className="flex items-start gap-2 rounded-control bg-warning-soft px-3 py-2 text-xs font-medium text-warning">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{scanMessage}</span>
         </div>

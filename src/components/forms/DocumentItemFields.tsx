@@ -80,7 +80,7 @@ export function DocumentItemFields({
                   onCustomCategoryInputChange("");
                   onClearError();
                 }}
-                className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-subtle text-ink-secondary hover:bg-hairline hover:text-ink"
+                className="flex h-11 w-10 shrink-0 items-center justify-center rounded-control border border-hairline bg-subtle text-ink-secondary hover:bg-hairline hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>

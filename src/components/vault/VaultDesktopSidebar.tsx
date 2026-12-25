@@ -61,7 +61,7 @@ export function VaultDesktopSidebar({
   onManualRefresh,
 }: VaultDesktopSidebarProps) {
   return (
-    <aside className="glass-nav-rail hidden lg:sticky lg:top-4 lg:my-4 lg:mr-4 lg:flex lg:h-[calc(100dvh-2rem)] lg:w-68 lg:overflow-y-auto lg:shrink-0 lg:flex-col lg:justify-between lg:rounded-[30px] lg:p-5">
+    <aside className="glass-nav-rail hidden lg:sticky lg:top-4 lg:my-4 lg:mr-4 lg:flex lg:h-[calc(100dvh-2rem)] lg:w-68 lg:overflow-y-auto lg:shrink-0 lg:flex-col lg:justify-between lg:rounded-sheet lg:p-5">
       <div>
         <div className="flex items-center gap-3 px-1">
           <Image
@@ -69,7 +69,7 @@ export function VaultDesktopSidebar({
             alt="הכספת המשפחתית"
             width={42}
             height={42}
-            className="rounded-2xl shadow-sm ring-1 ring-white/50"
+            className="rounded-control shadow-card ring-1 ring-white/50"
           />
           <div>
             <div className="text-base font-bold tracking-tight text-ink">
@@ -110,14 +110,14 @@ export function VaultDesktopSidebar({
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => onNavigateTab(id)}
-                  className={`relative z-10 flex h-11 w-full items-center gap-3 rounded-full px-4 text-sm transition-colors duration-200 ${
+                  className={`relative z-10 flex h-11 w-full items-center gap-3 rounded-full px-4 text-sm transition-colors duration-fast ease-house duration-base ease-house ${
                     active
                       ? "font-semibold text-brand-text"
                       : "font-medium text-ink-secondary hover:bg-subtle/60 hover:text-ink"
                   }`}
                 >
                   <Icon
-                    className={`h-4.5 w-4.5 transition-transform duration-250 ${
+                    className={`h-4.5 w-4.5 transition-transform duration-fast ease-house duration-base ease-house ${
                       active ? "scale-110" : "scale-100"
                     }`}
                   />
@@ -136,7 +136,7 @@ export function VaultDesktopSidebar({
             id="desktop-expiry-reminders-button"
             type="button"
             onClick={onOpenExpiry}
-            className="flex w-full items-center justify-between gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+            className="flex w-full items-center justify-between gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors duration-fast ease-house hover:bg-subtle hover:text-ink"
           >
             <span className="flex items-center gap-3">
               <Bell className="h-4.5 w-4.5" />
@@ -153,7 +153,7 @@ export function VaultDesktopSidebar({
             id="desktop-shortcut-button"
             type="button"
             onClick={onOpenShortcut}
-            className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+            className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors duration-fast ease-house hover:bg-subtle hover:text-ink"
           >
             <Smartphone className="h-4.5 w-4.5" />
             <span>שיתוף מהאייפון</span>
@@ -163,7 +163,7 @@ export function VaultDesktopSidebar({
             id="desktop-settings-button"
             type="button"
             onClick={onOpenSettings}
-            className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+            className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors duration-fast ease-house hover:bg-subtle hover:text-ink"
           >
             <Settings className="h-4.5 w-4.5" />
             <span>הגדרות וגיבוי</span>
@@ -174,7 +174,7 @@ export function VaultDesktopSidebar({
               id="desktop-family-members-button"
               type="button"
               onClick={onOpenMembers}
-              className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:bg-subtle hover:text-ink"
+              className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors duration-fast ease-house hover:bg-subtle hover:text-ink"
             >
               <Users className="h-4.5 w-4.5" />
               <span>ניהול משפחה</span>
@@ -185,7 +185,7 @@ export function VaultDesktopSidebar({
 
       {/* Account / Security Status Footer */}
       {isLiveMode && currentMember ? (
-        <div className="rounded-[22px] border border-hairline bg-card-solid shadow-sm p-3.5 text-xs">
+        <div className="rounded-card border border-hairline bg-card-solid shadow-card p-3.5 text-xs">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2 font-semibold text-brand-text">
               <ShieldCheck className="h-4 w-4 shrink-0" />
@@ -213,7 +213,7 @@ export function VaultDesktopSidebar({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="mt-2 flex w-full items-center justify-between gap-2 rounded-full bg-card/75 px-2.5 py-1 text-caption font-semibold text-ink-secondary transition-colors hover:text-brand-text"
+            className="mt-2 flex w-full items-center justify-between gap-2 rounded-full bg-card/80 px-2.5 py-1 text-caption font-semibold text-ink-secondary transition-colors duration-fast ease-house hover:text-brand-text"
           >
             <span className="truncate">{currentMember.householdName}</span>
             {households.length > 1 && (
@@ -231,7 +231,7 @@ export function VaultDesktopSidebar({
           </div>
         </div>
       ) : (
-        <div className="rounded-[22px] border border-hairline bg-card-solid shadow-sm p-3.5 text-xs">
+        <div className="rounded-card border border-hairline bg-card-solid shadow-card p-3.5 text-xs">
           <div className="flex items-center gap-2 font-semibold text-brand-text">
             <ShieldCheck className="h-4 w-4" />
             מצב תצוגת דמו מקומית

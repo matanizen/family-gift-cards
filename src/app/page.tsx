@@ -59,11 +59,11 @@ function VaultLoadingSkeleton() {
   return (
     <div className="min-h-dvh bg-canvas px-4 py-8">
       <div className="mx-auto max-w-4xl space-y-5">
-        <div className="h-12 w-48 animate-pulse rounded-2xl bg-subtle" />
-        <div className="h-40 w-full animate-pulse rounded-3xl bg-brand/20" />
+        <div className="h-12 w-48 animate-pulse rounded-control bg-subtle" />
+        <div className="h-40 w-full animate-pulse rounded-card bg-brand/20" />
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-          <div className="h-36 animate-pulse rounded-2xl bg-card" />
-          <div className="h-36 animate-pulse rounded-2xl bg-card" />
+          <div className="h-36 animate-pulse rounded-control bg-card" />
+          <div className="h-36 animate-pulse rounded-control bg-card" />
         </div>
       </div>
     </div>

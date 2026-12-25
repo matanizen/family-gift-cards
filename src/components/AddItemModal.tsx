@@ -752,7 +752,7 @@ export function AddItemModal({
       onClose={onClose}
       canClose={!saving}
       forceCloseRef={forceCloseRef}
-      popupClassName="liquid-sheet pb-safe flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px]"
+      popupClassName="liquid-sheet pb-safe flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-sheet sm:rounded-sheet"
     >
       {({ requestClose }) => (
         <>
@@ -819,11 +819,11 @@ export function AddItemModal({
 
           {/* Dynamic Item Type Picker (Create Mode only) with Gliding Liquid Glass Indicator */}
           {!isEdit && (
-            <div className="rounded-[22px] bg-subtle/75 p-1.5">
+            <div className="rounded-card bg-subtle/75 p-1.5">
               <div className="relative grid grid-cols-3">
                 <span
                   aria-hidden="true"
-                  className="liquid-tab-indicator pointer-events-none absolute inset-y-0 right-0 w-1/3 rounded-2xl"
+                  className="liquid-tab-indicator pointer-events-none absolute inset-y-0 right-0 w-1/3 rounded-control"
                   style={{
                     transform: `translate3d(${
                       (itemType === "gift_card"
@@ -850,14 +850,14 @@ export function AddItemModal({
                         setItemType(type);
                         if (saveError) setSaveError(null);
                       }}
-                      className={`relative z-10 flex min-w-0 flex-col items-center gap-1.5 rounded-2xl p-2.5 text-xs font-semibold transition-colors duration-200 ${
+                      className={`relative z-10 flex min-w-0 flex-col items-center gap-1.5 rounded-control p-2.5 text-xs font-semibold transition-colors duration-fast ease-house duration-base ease-house ${
                         active
                           ? "text-brand-text"
                           : "text-ink-secondary hover:text-ink"
                       }`}
                     >
                       <span
-                        className={`transition-transform duration-250 ${
+                        className={`transition-transform duration-fast ease-house duration-base ease-house ${
                           active ? "scale-110" : "scale-100"
                         }`}
                       >
@@ -1008,7 +1008,7 @@ export function AddItemModal({
                   setNotes(e.target.value);
                 }}
                 placeholder="איפה מממשים, פרטים נוספים..."
-                className="block w-full min-w-0 max-w-full rounded-2xl border border-hairline bg-card/75 px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card sm:text-sm"
+                className="block w-full min-w-0 max-w-full rounded-control border border-hairline bg-card/80 px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted transition-colors duration-fast ease-house focus:border-brand focus:bg-card sm:text-sm"
               />
             </div>
           </div>
@@ -1032,7 +1032,7 @@ export function AddItemModal({
               <div
                 id="duplicate-warning-banner"
                 role="status"
-                className="flex flex-col gap-2.5 rounded-2xl border border-warning/35 bg-warning-soft px-3.5 py-3 text-xs text-warning sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2.5 rounded-control border border-warning/35 bg-warning-soft px-3.5 py-3 text-xs text-warning sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-start gap-2">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -1057,7 +1057,7 @@ export function AddItemModal({
                     id="open-duplicate-item-button"
                     type="button"
                     onClick={() => onOpenExistingItem(dup.item.id)}
-                    className="shrink-0 self-start rounded-full bg-warning-solid px-3.5 py-1.5 text-caption font-semibold text-white transition-opacity hover:opacity-90 sm:self-center"
+                    className="shrink-0 self-start rounded-full bg-warning-solid px-3.5 py-1.5 text-caption font-semibold text-white transition-opacity duration-fast ease-house hover:opacity-90 sm:self-center"
                   >
                     פתח פריט קיים
                   </button>
@@ -1069,7 +1069,7 @@ export function AddItemModal({
           {saveError && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-2xl bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+              className="flex items-start gap-2 rounded-control bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{saveError}</span>
@@ -1099,7 +1099,7 @@ export function AddItemModal({
               id="open-ios-shortcut-guide"
               type="button"
               onClick={onOpenShortcutSetup}
-              className="flex w-full items-center justify-center gap-1.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:text-brand-text"
+              className="flex w-full items-center justify-center gap-1.5 py-1 text-xs font-medium text-ink-muted transition-colors duration-fast ease-house hover:text-brand-text"
             >
               <Smartphone className="h-3.5 w-3.5 shrink-0" />
               <span>

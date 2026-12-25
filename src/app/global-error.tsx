@@ -17,7 +17,7 @@ export default function GlobalError({
   return (
     <html lang="he" dir="rtl">
       <body className="flex min-h-dvh items-center justify-center bg-[#edf2f8] px-4 py-10 text-[#0f172a] antialiased">
-        <div className="w-full max-w-md rounded-[30px] border border-black/5 bg-white p-8 text-center shadow-xl">
+        <div className="w-full max-w-md rounded-sheet border border-black/5 bg-white p-8 text-center shadow-overlay">
           <h1 className="text-xl font-bold tracking-tight">
             אירעה תקלה בלתי צפויה
           </h1>
@@ -28,7 +28,7 @@ export default function GlobalError({
             <button
               type="button"
               onClick={() => reset()}
-              className="rounded-full bg-[#0062cc] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#0052ad]"
+              className="rounded-full bg-[#0062cc] px-5 py-2.5 text-sm font-semibold text-white shadow-card hover:bg-[#0052ad]"
             >
               נסה שוב
             </button>

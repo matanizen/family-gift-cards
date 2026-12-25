@@ -38,7 +38,7 @@ interface VaultLockScreenProps {
 }
 
 const INPUT_CLASS =
-  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-2xl border border-hairline bg-card/85 px-3.5 text-base text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-card sm:text-sm";
+  "block h-11 w-full min-w-0 max-w-full appearance-none rounded-control border border-hairline bg-card/90 px-3.5 text-base text-ink placeholder:text-ink-muted transition-colors duration-fast ease-house focus:border-brand focus:bg-card sm:text-sm";
 
 export function VaultLockScreen({
   currentMember,
@@ -127,7 +127,7 @@ export function VaultLockScreen({
       id="vault-lock-screen"
       className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10"
     >
-      <section className="surface-card w-full max-w-md rounded-[32px] p-6 sm:p-8">
+      <section className="surface-card w-full max-w-md rounded-sheet p-6 sm:p-8">
         <div className="flex flex-col items-center text-center">
           <div className="relative">
             <Image
@@ -136,9 +136,9 @@ export function VaultLockScreen({
               width={68}
               height={68}
               priority
-              className="rounded-3xl shadow-lg ring-1 ring-white/50"
+              className="rounded-card shadow-raised ring-1 ring-white/50"
             />
-            <div className="absolute -bottom-1 -left-1 flex h-7 w-7 items-center justify-center rounded-full bg-brand-solid text-white shadow-md ring-2 ring-card">
+            <div className="absolute -bottom-1 -left-1 flex h-7 w-7 items-center justify-center rounded-full bg-brand-solid text-white shadow-raised ring-2 ring-card">
               <Lock className="h-3.5 w-3.5" />
             </div>
           </div>
@@ -175,7 +175,7 @@ export function VaultLockScreen({
                 setMode("passphrase");
                 setError(null);
               }}
-              className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-colors ${
+              className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-colors duration-fast ease-house ${
                 mode === "passphrase"
                   ? "text-brand-text"
                   : "text-ink-secondary hover:text-ink"
@@ -193,7 +193,7 @@ export function VaultLockScreen({
                 setMode("recovery");
                 setError(null);
               }}
-              className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-colors ${
+              className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-colors duration-fast ease-house ${
                 mode === "recovery"
                   ? "text-brand-text"
                   : "text-ink-secondary hover:text-ink"
@@ -266,7 +266,7 @@ export function VaultLockScreen({
               type="checkbox"
               checked={rememberDevice}
               onChange={(e) => setRememberDevice(e.target.checked)}
-              className="h-4 w-4 rounded border-hairline accent-brand"
+              className="h-4 w-4 rounded-control border-hairline accent-brand"
             />
             <span>זכור מפתח מאובטח במכשיר זה (לפתיחה מהירה באייפון)</span>
           </label>
@@ -275,7 +275,7 @@ export function VaultLockScreen({
             <p
               id="vault-unlock-error"
               role="alert"
-              className="rounded-2xl bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
+              className="rounded-control bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger"
             >
               {error}
             </p>
@@ -314,7 +314,7 @@ export function VaultLockScreen({
                     type="button"
                     disabled={unlocking || switchingHouseholdId !== null}
                     onClick={() => handleSwitchHousehold(h)}
-                    className="flex w-full items-center justify-between gap-2 rounded-2xl border border-hairline/80 bg-card/75 px-3.5 py-2.5 text-right text-xs font-semibold text-ink transition-colors hover:border-brand/50 hover:bg-card disabled:opacity-60"
+                    className="flex w-full items-center justify-between gap-2 rounded-control border border-hairline/80 bg-card/80 px-3.5 py-2.5 text-right text-xs font-semibold text-ink transition-colors duration-fast ease-house hover:border-brand/50 hover:bg-card disabled:opacity-60"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <Home className="h-3.5 w-3.5 shrink-0 text-brand-text" />

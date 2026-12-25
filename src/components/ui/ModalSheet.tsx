@@ -100,7 +100,7 @@ export function ModalSheet({
           : (ariaLabel ?? (typeof title === "string" ? title : undefined))
       }
       snapPoints={snapPoints}
-      popupClassName={`liquid-sheet pb-safe flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[32px] sm:rounded-[32px] ${MAX_WIDTH_CLASSES[maxWidth]} ${sheetClassName}`.trim()}
+      popupClassName={`liquid-sheet pb-safe flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-sheet sm:rounded-sheet ${MAX_WIDTH_CLASSES[maxWidth]} ${sheetClassName}`.trim()}
     >
       {({ requestClose }) => (
         <>
@@ -118,7 +118,7 @@ export function ModalSheet({
                 <div className="flex min-w-0 items-center gap-2.5">
                   {icon ? (
                     <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${ICON_TONE_CLASSES[iconTone]}`}
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-control ${ICON_TONE_CLASSES[iconTone]}`}
                     >
                       {icon}
                     </div>
@@ -149,7 +149,7 @@ export function ModalSheet({
                       disabled={!canClose}
                       onClick={requestClose}
                       aria-label={closeLabel}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary transition-colors hover:bg-hairline hover:text-ink disabled:opacity-50"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-subtle/90 text-ink-secondary transition-colors duration-fast ease-house hover:bg-hairline hover:text-ink disabled:opacity-50"
                     >
                       <X className="h-4 w-4" />
                     </button>

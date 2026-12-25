@@ -166,7 +166,7 @@ export function AttachmentViewerModal({
                   )
                 }
                 aria-label="הקטן תצוגה"
-                className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white transition-colors hover:bg-white/20 disabled:opacity-35"
+                className="flex h-9 w-9 items-center justify-center rounded-control bg-white/10 text-white transition-colors duration-fast ease-house hover:bg-white/20 disabled:opacity-35"
               >
                 <ZoomOut className="h-4 w-4" />
               </button>
@@ -175,7 +175,7 @@ export function AttachmentViewerModal({
                 type="button"
                 onClick={() => setZoom(1)}
                 aria-label="אפס זום"
-                className="inline-flex h-9 items-center gap-1 rounded-xl bg-white/10 px-2.5 font-mono text-xs font-medium text-white transition-colors hover:bg-white/20"
+                className="inline-flex h-9 items-center gap-1 rounded-control bg-white/10 px-2.5 font-mono text-xs font-medium text-white transition-colors duration-fast ease-house hover:bg-white/20"
               >
                 {zoom > 1 && <RotateCcw className="h-3 w-3" />}
                 <span dir="ltr">{Math.round(zoom * 100)}%</span>
@@ -190,7 +190,7 @@ export function AttachmentViewerModal({
                   )
                 }
                 aria-label="הגדל תצוגה"
-                className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white transition-colors hover:bg-white/20 disabled:opacity-35"
+                className="flex h-9 w-9 items-center justify-center rounded-control bg-white/10 text-white transition-colors duration-fast ease-house hover:bg-white/20 disabled:opacity-35"
               >
                 <ZoomIn className="h-4 w-4" />
               </button>
@@ -204,7 +204,7 @@ export function AttachmentViewerModal({
             target={isBlobUrl ? undefined : "_blank"}
             rel={isBlobUrl ? undefined : "noopener noreferrer"}
             aria-label={isBlobUrl ? "הורד קובץ" : "פתח בחלון חדש"}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-solid px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-solid-hover"
+            className="inline-flex h-9 items-center gap-1.5 rounded-control bg-brand-solid px-3 text-xs font-semibold text-white transition-colors duration-fast ease-house hover:bg-brand-solid-hover"
           >
             {isBlobUrl ? (
               <Download className="h-3.5 w-3.5" />
@@ -221,7 +221,7 @@ export function AttachmentViewerModal({
             type="button"
             onClick={requestClose}
             aria-label="סגור תצוגה"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white transition-colors hover:bg-white/25"
+            className="flex h-9 w-9 items-center justify-center rounded-control bg-white/15 text-white transition-colors duration-fast ease-house hover:bg-white/25"
           >
             <X className="h-4.5 w-4.5" />
           </button>
@@ -246,7 +246,7 @@ export function AttachmentViewerModal({
                 maxWidth: zoom === 1 ? "100%" : "none",
                 maxHeight: zoom === 1 ? "78dvh" : "none",
               }}
-              className="rounded-xl object-contain transition-[width] duration-150 select-none"
+              className="rounded-control object-contain transition-[width] duration-fast ease-house select-none"
             />
           </div>
         ) : isPdf ? (
@@ -258,9 +258,9 @@ export function AttachmentViewerModal({
             <iframe
               src={current.url}
               title={current.fileName}
-              className="hidden h-[78dvh] w-full rounded-2xl border border-white/15 bg-white sm:block"
+              className="hidden h-[78dvh] w-full rounded-control border border-white/15 bg-white sm:block"
             />
-            <div className="flex w-full max-w-[270px] flex-col items-center rounded-3xl border border-white/15 bg-white/10 px-5 py-7 text-center sm:hidden">
+            <div className="flex w-full max-w-[270px] flex-col items-center rounded-card border border-white/15 bg-white/10 px-5 py-7 text-center sm:hidden">
               <FileText className="h-12 w-12 text-[#F3C87D]" />
               <p className="mt-3 text-sm font-semibold">תצוגת PDF במובייל</p>
               <p className="mt-1.5 text-xs leading-relaxed text-white/75">
@@ -273,7 +273,7 @@ export function AttachmentViewerModal({
                   <button
                     type="button"
                     onClick={handleShareBlobFile}
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-brand-solid px-4 text-sm font-semibold text-white"
+                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-control bg-brand-solid px-4 text-sm font-semibold text-white"
                   >
                     <Share2 className="h-4 w-4" />
                     פתח / שתף PDF באייפון
@@ -281,7 +281,7 @@ export function AttachmentViewerModal({
                   <a
                     href={current.url}
                     download={current.fileName}
-                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl bg-white/15 px-4 text-xs font-semibold text-white"
+                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-control bg-white/15 px-4 text-xs font-semibold text-white"
                   >
                     <Download className="h-3.5 w-3.5" />
                     הורד למכשיר
@@ -292,7 +292,7 @@ export function AttachmentViewerModal({
                   href={current.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-5 inline-flex h-11 items-center gap-2 rounded-2xl bg-brand-solid px-5 text-sm font-semibold text-white"
+                  className="mt-5 inline-flex h-11 items-center gap-2 rounded-control bg-brand-solid px-5 text-sm font-semibold text-white"
                 >
                   <ExternalLink className="h-4 w-4" />
                   פתח PDF במסך מלא
@@ -302,7 +302,7 @@ export function AttachmentViewerModal({
           </div>
         ) : (
           <div
-            className={`rounded-3xl border border-white/15 bg-white/10 p-7 text-center ${
+            className={`rounded-card border border-white/15 bg-white/10 p-7 text-center ${
               hasMultiple ? "mx-10 sm:mx-16" : ""
             }`}
           >
@@ -313,7 +313,7 @@ export function AttachmentViewerModal({
               download={isBlobUrl ? current.fileName : undefined}
               target={isBlobUrl ? undefined : "_blank"}
               rel={isBlobUrl ? undefined : "noopener noreferrer"}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand-solid px-4 py-2 text-xs font-semibold text-white"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-control bg-brand-solid px-4 py-2 text-xs font-semibold text-white"
             >
               {isBlobUrl ? (
                 <Download className="h-3.5 w-3.5" />
@@ -365,7 +365,7 @@ export function AttachmentViewerModal({
                 key={att.id}
                 type="button"
                 onClick={() => goTo(i)}
-                className={`flex h-12 min-w-12 items-center justify-center overflow-hidden rounded-lg border-2 px-2 text-caption transition-all ${
+                className={`flex h-12 min-w-12 items-center justify-center overflow-hidden rounded-control border-2 px-2 text-caption transition-control ${
                   active
                     ? "border-[#F3C87D] bg-white/15"
                     : "border-transparent bg-white/5 opacity-60 hover:opacity-90"

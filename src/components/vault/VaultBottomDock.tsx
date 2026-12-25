@@ -81,7 +81,7 @@ export function VaultBottomDock({
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => onNavigateTab(id)}
-                  className={`relative z-10 flex min-h-11 flex-col items-center justify-center rounded-full px-2 text-caption transition-[color,padding,gap] duration-300 active:scale-95 ${
+                  className={`relative z-10 flex min-h-11 flex-col items-center justify-center rounded-full px-2 text-caption transition-[color,padding,gap] duration-slow ease-house active:scale-95 ${
                     compact ? "gap-0 py-1" : "gap-0.5 py-2"
                   } ${
                     active
@@ -90,7 +90,7 @@ export function VaultBottomDock({
                   }`}
                 >
                   <Icon
-                    className={`h-4.5 w-4.5 transition-transform duration-300 ${
+                    className={`h-4.5 w-4.5 transition-transform duration-fast ease-house duration-slow ease-house ${
                       active ? "-translate-y-0.5 scale-110" : "scale-100"
                     }`}
                   />
