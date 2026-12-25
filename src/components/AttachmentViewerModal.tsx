@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Dialog, DialogShell } from "@/components/ui/ModalShell";
 import { isSafeAttachmentUrl } from "@/types/vault";
+import { pinchScale, pointerDistance } from "@/lib/gestures";
 
 export interface ViewableAttachment {
   id: string;
@@ -43,6 +44,21 @@ export function AttachmentViewerModal({
     Math.min(Math.max(0, initialIndex), Math.max(0, attachments.length - 1))
   );
   const [zoom, setZoom] = useState(1);
+  // Transform-based pinch/pan (issue #76): scale + translate only,
+  // never width (which reflowed the layout on every zoom step).
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [gesturing, setGesturing] = useState(false);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{
+    startDistance: number;
+    startScale: number;
+    startPan: { x: number; y: number };
+    startMid: { x: number; y: number };
+  } | null>(null);
+  const resetZoom = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
 
   const safeIndex =
     attachments.length > 0
@@ -58,7 +74,7 @@ export function AttachmentViewerModal({
 
   const goTo = (nextIndex: number) => {
     setIndex(nextIndex);
-    setZoom(1);
+    resetZoom();
   };
 
   const handleShareBlobFile = async () => {
@@ -95,10 +111,10 @@ export function AttachmentViewerModal({
     const onKeyDown = (e: KeyboardEvent) => {
       if (hasMultiple && e.key === "ArrowLeft") {
         setIndex((prev) => (prev + 1) % attachments.length);
-        setZoom(1);
+        resetZoom();
       } else if (hasMultiple && e.key === "ArrowRight") {
         setIndex((prev) => (prev - 1 + attachments.length) % attachments.length);
-        setZoom(1);
+        resetZoom();
       } else if (isImage && (e.key === "+" || e.key === "=")) {
         setZoom((z) => Math.min(MAX_ZOOM, Number((z + ZOOM_STEP).toFixed(2))));
       } else if (isImage && e.key === "-") {
@@ -173,7 +189,7 @@ export function AttachmentViewerModal({
               <button
                 id="lightbox-zoom-reset"
                 type="button"
-                onClick={() => setZoom(1)}
+                onClick={() => resetZoom()}
                 aria-label="אפס זום"
                 className="inline-flex h-9 items-center gap-1 rounded-control bg-white/10 px-2.5 font-mono text-xs font-medium text-white transition-colors duration-fast ease-house hover:bg-white/20"
               >
@@ -230,7 +246,7 @@ export function AttachmentViewerModal({
 
       {/* Main Viewport */}
       <div
-        className="relative flex flex-1 items-center justify-center overflow-auto overscroll-contain p-4"
+        className={`relative flex flex-1 items-center justify-center overscroll-contain p-4 ${isImage ? "overflow-hidden" : "overflow-auto"}`}
         onClick={(e) => e.stopPropagation()}
       >
         {isImage ? (
@@ -240,13 +256,79 @@ export function AttachmentViewerModal({
               id="lightbox-image"
               src={current.url}
               alt={current.fileName}
-              onDoubleClick={() => setZoom((z) => (z > 1 ? 1 : 2))}
-              style={{
-                width: `${zoom * 100}%`,
-                maxWidth: zoom === 1 ? "100%" : "none",
-                maxHeight: zoom === 1 ? "78dvh" : "none",
+              draggable={false}
+              onDoubleClick={() =>
+                zoom > 1 ? resetZoom() : setZoom(2)
+              }
+              onPointerDown={(e) => {
+                pointersRef.current.set(e.pointerId, {
+                  x: e.clientX,
+                  y: e.clientY,
+                });
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setGesturing(true);
+                if (pointersRef.current.size === 2) {
+                  const [a, b] = [...pointersRef.current.values()];
+                  pinchRef.current = {
+                    startDistance: pointerDistance(a, b),
+                    startScale: zoom,
+                    startPan: pan,
+                    startMid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+                  };
+                }
               }}
-              className="rounded-control object-contain transition-[width] duration-fast ease-house select-none"
+              onPointerMove={(e) => {
+                if (!pointersRef.current.has(e.pointerId)) return;
+                const prev = pointersRef.current.get(e.pointerId)!;
+                pointersRef.current.set(e.pointerId, {
+                  x: e.clientX,
+                  y: e.clientY,
+                });
+                if (pointersRef.current.size === 2 && pinchRef.current) {
+                  const [a, b] = [...pointersRef.current.values()];
+                  const pinch = pinchRef.current;
+                  setZoom(
+                    pinchScale(
+                      pinch.startScale,
+                      pinch.startDistance,
+                      pointerDistance(a, b),
+                      MAX_ZOOM,
+                    ),
+                  );
+                  setPan({
+                    x: pinch.startPan.x + (a.x + b.x) / 2 - pinch.startMid.x,
+                    y: pinch.startPan.y + (a.y + b.y) / 2 - pinch.startMid.y,
+                  });
+                } else if (pointersRef.current.size === 1 && zoom > 1) {
+                  setPan((p) => ({
+                    x: p.x + e.clientX - prev.x,
+                    y: p.y + e.clientY - prev.y,
+                  }));
+                }
+              }}
+              onPointerUp={(e) => {
+                pointersRef.current.delete(e.pointerId);
+                if (pointersRef.current.size < 2) pinchRef.current = null;
+                if (pointersRef.current.size === 0) {
+                  setGesturing(false);
+                  if (zoom <= 1) resetZoom();
+                }
+              }}
+              onPointerCancel={(e) => {
+                pointersRef.current.delete(e.pointerId);
+                pinchRef.current = null;
+                setGesturing(false);
+              }}
+              style={{
+                maxWidth: "100%",
+                maxHeight: "78dvh",
+                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                transition: gesturing
+                  ? "none"
+                  : "transform 240ms var(--ease-spring)",
+                touchAction: "none",
+              }}
+              className="rounded-control object-contain select-none"
             />
           </div>
         ) : isPdf ? (

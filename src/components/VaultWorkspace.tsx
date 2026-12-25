@@ -14,7 +14,7 @@ import {
 import { flushSync } from "react-dom";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { FileText, Gift, Home, WifiOff } from "lucide-react";
+import { FileText, Gift, Home, RefreshCw, WifiOff } from "lucide-react";
 import {
   createVaultItemAction,
   deductBalanceAction,
@@ -51,6 +51,8 @@ import {
   type VaultVoucherFilter,
 } from "@/hooks/useVaultFilters";
 import { useVaultRealtime } from "@/hooks/useVaultRealtime";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { hapticTick } from "@/lib/haptics";
 import type {
   FamilyMember,
   HouseholdE2eeMetadata,
@@ -684,6 +686,10 @@ export function VaultWorkspace({
     onRefresh: () => router.refresh(),
     showToast,
   });
+  const { pullY, progress: pullProgressValue } = usePullToRefresh(
+    handleManualRefresh,
+    !isOffline,
+  );
 
   useEffect(() => {
     return () => {
@@ -758,6 +764,7 @@ export function VaultWorkspace({
       }
 
       if (copied) {
+        hapticTick();
         if (copyTimerRef.current !== null) {
           window.clearTimeout(copyTimerRef.current);
         }
@@ -1743,7 +1750,10 @@ export function VaultWorkspace({
 
     // Expand header/dock in this same batch, before the tab indicator
     // starts gliding over their layout (see useScrollChrome).
-    if (!isSameTab) notifyScrollChromeTabSwitch();
+    if (!isSameTab) {
+      notifyScrollChromeTabSwitch();
+      hapticTick();
+    }
     setActiveTab(id);
     setSearchQuery("");
     setActiveTagFilter(null);
@@ -1999,6 +2009,26 @@ export function VaultWorkspace({
 
         {/* Scrollable Workspace Content */}
         <main id="main-content" tabIndex={-1} className="main-safe-inline mx-auto w-full max-w-4xl flex-1 pb-32 pt-3.5 outline-none lg:pb-12 lg:pt-5">
+          {/* Pull-to-refresh indicator (issue #76) */}
+          <div
+            aria-hidden="true"
+            data-pull-refresh-indicator=""
+            className="pointer-events-none flex items-center justify-center overflow-hidden lg:hidden"
+            style={{
+              height: isRefreshing ? 36 : pullY,
+              opacity: isRefreshing ? 1 : pullProgressValue,
+              transition: pullY ? "none" : "height 240ms var(--ease-spring), opacity 200ms ease",
+            }}
+          >
+            <RefreshCw
+              className={`h-5 w-5 text-brand-text ${isRefreshing ? "animate-spin" : ""}`}
+              style={
+                isRefreshing
+                  ? undefined
+                  : { transform: `rotate(${pullProgressValue * 180}deg)` }
+              }
+            />
+          </div>
           {isOffline && (
             <div
               id="offline-mode-banner"

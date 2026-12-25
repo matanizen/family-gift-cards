@@ -250,6 +250,21 @@
   --ease-spring: cubic-bezier(0.28, 1.06, 0.36, 1);
 }
 
+/* Real spring physics (issue #76): a damped-spring step response
+ * (zeta=0.72, ~3.8% overshoot, settled by 70% of the duration)
+ * sampled into CSS linear(). Zero dependencies; browsers without
+ * linear() keep the cubic-bezier overshoot above. Interruptible:
+ * transitions using it reverse mid-flight like any CSS transition. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0, 0.12, 0.359, 0.601, 0.793, 0.922, 0.996, 1.03, 1.038, 1.034,
+      1.025, 1.016, 1.008, 1.003, 1, 0.999, 0.999, 0.999, 0.999, 0.999,
+      1, 1, 1, 1, 1
+    );
+  }
+}
+
 /* Motion durations (issue #73): three steps. Choreographed sequences
  * (modal exit mirroring src/lib/modal-motion.ts, scroll-chrome 280ms,
  * view-transition stagger) keep their tuned literals — they are
@@ -865,7 +880,7 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
     )
   );
   transition:
-    transform 280ms var(--ease-house),
+    transform 340ms var(--ease-spring),
     opacity 240ms var(--ease-house);
   will-change: transform;
 }
@@ -876,6 +891,9 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
 }
 
 .sheet-popup[data-ending-style] {
+  /* Exit stays on the house curve: spring overshoot belongs to the
+   * enter/settle, not to leaving. Duration mirrors modal-motion.ts. */
+  transition-timing-function: var(--ease-house), var(--ease-house);
   transition-duration:
     calc(var(--drawer-swipe-strength, 1) * 280ms),
     calc(var(--drawer-swipe-strength, 1) * 240ms);

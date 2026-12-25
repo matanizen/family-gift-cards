@@ -90,7 +90,8 @@ export function VaultBottomDock({
                   }`}
                 >
                   <Icon
-                    className={`h-4.5 w-4.5 transition-transform duration-fast ease-house duration-slow ease-house ${
+                    fill={active ? "currentColor" : "none"}
+                    className={`h-4.5 w-4.5 transition-transform duration-slow ease-house ${
                       active ? "-translate-y-0.5 scale-110" : "scale-100"
                     }`}
                   />
