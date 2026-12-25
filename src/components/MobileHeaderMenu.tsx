@@ -118,12 +118,10 @@ export function MobileHeaderMenu({
 
       {open && (
         <>
-          {/* Subtle click-away backdrop */}
-          <div
-            aria-hidden="true"
-            onClick={() => setOpen(false)}
-            className="fixed inset-0 z-40 bg-black/10"
-          />
+          {/* No backdrop element: the header capsule's transform would trap a
+              fixed overlay inside the header box, painting a gray rectangle
+              behind the menu. Click-away is handled by the pointerdown
+              listener above. */}
 
           {/* Floating solid dropdown popover (anchored left in RTL; solid so glass never nests inside the glass header) */}
           <div
