@@ -384,29 +384,25 @@ export const VaultItemCard = memo(function VaultItemCard({
             <button
               id={`copy-code-${item.id}`}
               type="button"
+              aria-label={isCopied ? "הקוד הועתק" : "העתק קוד"}
+              title={isCopied ? "הקוד הועתק" : "העתק קוד"}
               onClick={(e) => {
                 e.stopPropagation();
                 onCopyCode(item.id, code);
               }}
-              className="compact-hit relative z-10 inline-flex min-h-11 shrink-0 items-center text-xs font-semibold active:scale-95"
+              className="compact-hit relative z-10 inline-flex h-11 w-11 items-center justify-center text-brand-text active:scale-95"
             >
               <span
-                className={`compact-visual inline-flex h-9 items-center gap-1 rounded-full px-3 transition-control ${
+                className={`compact-visual inline-flex h-9 w-9 items-center justify-center rounded-full transition-control ${
                   isCopied
                     ? "bg-success-soft text-success"
-                    : "bg-subtle/85 text-ink-secondary hover:bg-brand-soft hover:text-brand-text"
+                    : "bg-brand-soft hover:bg-brand-solid hover:text-white"
                 }`}
               >
                 {isCopied ? (
-                  <>
-                    <Check className="h-3 w-3" />
-                    הועתק
-                  </>
+                  <Check className="h-3.5 w-3.5" />
                 ) : (
-                  <>
-                    <Copy className="h-3 w-3" />
-                    העתק קוד
-                  </>
+                  <Copy className="h-3.5 w-3.5" />
                 )}
               </span>
             </button>

@@ -44,4 +44,37 @@ test.describe("Mobile Header Liquid Glass Dropdown Menu (Option A)", () => {
     await expect(dropdown).toHaveCount(0);
     await expect(page.getByRole("dialog")).toBeVisible();
   });
+
+  test("menu opens with no gray backdrop rectangle and closes on outside click; copy is an icon button matching the barcode button", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+
+    const menuBtn = page.locator("#mobile-header-menu-button");
+    await menuBtn.click();
+    await expect(page.locator("#mobile-header-dropdown")).toBeVisible();
+
+    // No backdrop overlay element anywhere (it rendered as a gray
+    // rectangle trapped inside the transformed header capsule).
+    await expect(page.locator(".bg-black\\/10")).toHaveCount(0);
+
+    // Outside click still closes via the pointerdown listener.
+    await page.mouse.click(380, 700);
+    await expect(page.locator("#mobile-header-dropdown")).toHaveCount(0);
+    await expect(menuBtn).toHaveAttribute("aria-expanded", "false");
+
+    // Copy-code is icon-only, same size/style as the barcode button.
+    const copy = page.locator("#copy-code-demo-buyme-1");
+    const barcode = page.locator("#quick-barcode-demo-buyme-1");
+    await copy.scrollIntoViewIfNeeded();
+    await expect(copy).toHaveAttribute("aria-label", "העתק קוד");
+    await expect(copy).toHaveText("");
+    const copyBox = await copy.boundingBox();
+    const barcodeBox = await barcode.boundingBox();
+    expect(copyBox!.width).toBe(barcodeBox!.width);
+    expect(copyBox!.height).toBe(barcodeBox!.height);
+    expect(copyBox!.width).toBeGreaterThanOrEqual(44);
+    expect(copyBox!.height).toBeGreaterThanOrEqual(44);
+  });
 });
