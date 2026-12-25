@@ -1,6 +1,6 @@
 /* Family Vault PWA — Service Worker (Offline Checkout Cache + Native Web Push) */
 
-const STATIC_CACHE = "family-vault-static-v1";
+const STATIC_CACHE = "family-vault-static-v2";
 const PAGES_CACHE = "family-vault-pages-v1";
 const ACTIVE_CACHES = new Set([STATIC_CACHE, PAGES_CACHE]);
 
