@@ -37,7 +37,7 @@ export default function GlobalError({
   };
 
   return (
-    <main id="main-content" tabIndex={-1} className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10 outline-none">
+    <main id="main-content" tabIndex={-1} className="pt-safe pb-safe flex min-h-dvh items-center justify-center safe-inline-4 py-10 outline-none">
       <section className="surface-card w-full max-w-md rounded-sheet p-6 text-center sm:p-8">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-control bg-danger-soft text-danger">
           <AlertTriangle className="h-7 w-7" />

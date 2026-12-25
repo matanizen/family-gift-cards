@@ -70,7 +70,7 @@ export function VaultHeader({
           setFocusWithin(false);
         }
       }}
-      className="vault-header sticky top-0 z-[45] px-3 lg:px-8"
+      className="vault-header header-safe-inline sticky top-0 z-[45]"
     >
       <div
         className={`chrome-capsule relative mx-auto flex max-w-4xl flex-col rounded-sheet px-4 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:rounded-full ${

@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  // Splash route reads the app icon from public/ at request time (#75).
+  outputFileTracingIncludes: {
+    "/splash/[file]": ["./public/icons/icon-512.png"],
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {

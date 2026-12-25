@@ -127,7 +127,7 @@ export function VaultLockScreen({
     <main
       id="main-content"
       tabIndex={-1}
-      className="pt-safe pb-safe flex min-h-dvh items-center justify-center px-4 py-10 outline-none"
+      className="pt-safe pb-safe flex min-h-dvh items-center justify-center safe-inline-4 py-10 outline-none"
     >
       <section className="surface-card w-full max-w-md rounded-sheet p-6 sm:p-8">
         <div className="flex flex-col items-center text-center">
