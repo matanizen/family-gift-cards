@@ -331,13 +331,13 @@ export function SmartBalancePanel({
       <div className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-3.5 sm:p-4">
         <div className="flex items-baseline justify-between gap-2">
           <div>
-            <span className="text-[11.5px] font-medium text-ink-muted">
+            <span className="text-xs font-medium text-ink-muted">
               יתרה זמינה
             </span>
             {item.metadata.lastBalanceCheckAt && (
               <div
                 id="balance-last-updated-meta"
-                className="mt-0.5 flex items-center gap-1 text-[10.5px] text-ink-muted"
+                className="mt-0.5 flex items-center gap-1 text-caption text-ink-muted"
               >
                 <Clock className="h-3 w-3 shrink-0" />
                 <span>
@@ -348,12 +348,12 @@ export function SmartBalancePanel({
               </div>
             )}
           </div>
-          <span className="text-[11.5px] text-ink-muted tabular-nums">
+          <span className="text-xs text-ink-muted tabular-nums">
             סכום מקורי: {formatMoney(originalAmount, currency)}
           </span>
         </div>
 
-        <div className="mt-1.5 text-[1.85rem] font-bold leading-none tracking-tight text-ink tabular-nums">
+        <div className="mt-1.5 text-balance font-bold leading-none tracking-tight text-ink tabular-nums">
           {formatMoney(remainingBalance, currency)}
         </div>
 
@@ -435,7 +435,7 @@ export function SmartBalancePanel({
                     setActiveTab("deduct");
                     setDeductError(null);
                   }}
-                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-colors duration-200 disabled:opacity-40 sm:px-2 sm:text-xs ${
+                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-200 disabled:opacity-40 sm:px-2 sm:text-xs ${
                     effectiveTab === "deduct"
                       ? "text-brand-text"
                       : "text-ink-secondary hover:text-ink"
@@ -454,7 +454,7 @@ export function SmartBalancePanel({
                     setActiveTab("set");
                     setSetError(null);
                   }}
-                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-colors duration-200 sm:px-2 sm:text-xs ${
+                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-200 sm:px-2 sm:text-xs ${
                     effectiveTab === "set"
                       ? "text-brand-text"
                       : "text-ink-secondary hover:text-ink"
@@ -473,7 +473,7 @@ export function SmartBalancePanel({
                     setActiveTab("ai");
                     setAiError(null);
                   }}
-                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-[11px] font-semibold transition-colors duration-200 sm:px-2 sm:text-xs ${
+                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-1.5 py-1.5 text-caption font-semibold transition-colors duration-200 sm:px-2 sm:text-xs ${
                     effectiveTab === "ai"
                       ? "text-brand-text"
                       : "text-ink-secondary hover:text-ink"
@@ -624,7 +624,7 @@ export function SmartBalancePanel({
                       <span>{aiFile ? "החלף צילום מסך" : "צרף צילום מסך"}</span>
                     </button>
                     {aiFile && (
-                      <span className="inline-flex max-w-[140px] items-center gap-1 rounded-full bg-subtle px-2.5 py-1 text-[11px] text-ink-secondary">
+                      <span className="inline-flex max-w-[140px] items-center gap-1 rounded-full bg-subtle px-2.5 py-1 text-caption text-ink-secondary">
                         <span dir="ltr" className="truncate font-mono">
                           {aiFile.name}
                         </span>
@@ -675,7 +675,7 @@ export function SmartBalancePanel({
                       <div className="font-semibold text-brand-text">
                         {aiSuggestion.summaryHebrew}
                       </div>
-                      <span className="shrink-0 rounded-full bg-card/90 px-2.5 py-0.5 text-[10px] font-medium text-ink-muted">
+                      <span className="shrink-0 rounded-full bg-card/90 px-2.5 py-0.5 text-caption font-medium text-ink-muted">
                         {aiSuggestion.usedAi ? "Gemini AI" : "זיהוי מהיר"}
                       </span>
                     </div>
@@ -763,17 +763,17 @@ export function SmartBalancePanel({
                           {HISTORY_LABELS[entry.type]}
                         </span>
                         {entry.actorName && (
-                          <span className="text-[11px] text-ink-muted">
+                          <span className="text-caption text-ink-muted">
                             · {entry.actorName}
                           </span>
                         )}
                       </div>
                       {entry.note && (
-                        <p className="mt-0.5 truncate text-[11px] text-ink-secondary">
+                        <p className="mt-0.5 truncate text-caption text-ink-secondary">
                           {entry.note}
                         </p>
                       )}
-                      <div className="mt-0.5 text-[10px] text-ink-muted">
+                      <div className="mt-0.5 text-caption text-ink-muted">
                         {formatHebrewDateTime(entry.timestamp)}
                       </div>
                     </div>
@@ -794,7 +794,7 @@ export function SmartBalancePanel({
                         <span>{symbol}</span>
                         <span>{formatHebrewNumber(Math.abs(entry.delta))}</span>
                       </div>
-                      <div className="text-[11px] text-ink-muted">
+                      <div className="text-caption text-ink-muted">
                         יתרה: {formatMoney(entry.newBalance, currency)}
                       </div>
                     </div>

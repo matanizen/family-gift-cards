@@ -322,7 +322,7 @@ export function OnboardingClient({
           <ShieldCheck className="h-4 w-4 shrink-0" />
           <span>פרטיות מלאה בין משפחות</span>
         </div>
-        <p className="text-[11px] leading-relaxed text-ink-muted">
+        <p className="text-caption leading-relaxed text-ink-muted">
           לכל משפחה כספת מבודדת לחלוטין עם הצפנת AES-256-GCM לקודים, PIN
           והערות. תוכל להזמין את בן/בת הזוג בוואטסאפ מיד לאחר ההקמה.
         </p>

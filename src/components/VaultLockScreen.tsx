@@ -301,7 +301,7 @@ export function VaultLockScreen({
             id="lock-screen-household-switcher"
             className="mt-5 border-t border-hairline/70 pt-4"
           >
-            <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-ink-secondary">
+            <div className="mb-2 flex items-center gap-1.5 text-caption font-semibold text-ink-secondary">
               <ArrowLeftRight className="h-3.5 w-3.5 text-brand-text" />
               <span>החלף לכספת אחרת</span>
             </div>
@@ -320,7 +320,7 @@ export function VaultLockScreen({
                       <Home className="h-3.5 w-3.5 shrink-0 text-brand-text" />
                       <span className="truncate">{h.name}</span>
                     </span>
-                    <span className="flex shrink-0 items-center gap-1.5 text-[10px] font-medium text-ink-muted">
+                    <span className="flex shrink-0 items-center gap-1.5 text-caption font-medium text-ink-muted">
                       {h.encryptionMode === "e2ee" && (
                         <Lock className="h-3 w-3 text-brand-text" />
                       )}
@@ -337,7 +337,7 @@ export function VaultLockScreen({
           </div>
         )}
 
-        <div className="mt-5 flex items-center justify-between border-t border-hairline/70 pt-4 text-[11px] text-ink-muted">
+        <div className="mt-5 flex items-center justify-between border-t border-hairline/70 pt-4 text-caption text-ink-muted">
           <span className="inline-flex items-center gap-1">
             <ShieldCheck className="h-3.5 w-3.5 text-brand-text" />
             <span>הפענוח מתבצע בדפדפן בלבד</span>

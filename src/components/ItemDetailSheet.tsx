@@ -515,12 +515,12 @@ export function ItemDetailSheet({
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-[11.5px] font-medium text-ink-muted">
+                  <p className="truncate text-xs font-medium text-ink-muted">
                     {item.merchantOrIssuer} · {typeConfig.labelSingular}
                   </p>
                   <Drawer.Title
                     id="detail-sheet-title"
-                    className="mt-0.5 break-words text-[17px] font-bold leading-snug tracking-tight text-ink"
+                    className="mt-0.5 break-words text-headline font-bold leading-snug tracking-tight text-ink"
                   >
                     {item.title}
                   </Drawer.Title>

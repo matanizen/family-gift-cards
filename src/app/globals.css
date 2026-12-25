@@ -249,7 +249,41 @@
   --color-whatsapp-solid: var(--whatsapp-solid);
 
   --font-sans: var(--font-heebo), "Heebo", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  /* Numeric contexts (issue #67): Rubik carries the digits (true `tnum`),
+     Heebo remains the fallback for Hebrew/₪ inside amount strings. */
+  --font-numeric: var(--font-rubik), "Rubik", var(--font-heebo), "Heebo", -apple-system, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", SFMono-Regular, monospace;
+}
+
+/* Type scale (issue #67) — HIG-anchored, 11px floor. Standard Tailwind steps
+ * fill the rest: text-xs 12 (caption 1), text-sm 14, text-base 16,
+ * text-lg 18, text-xl 20, text-2xl 24. Arbitrary text-[…] sizes are banned
+ * by src/lib/__tests__/ui-typography.test.ts; add a token here instead. */
+@theme {
+  --text-caption: 0.6875rem; /* 11px — HIG Caption 2 minimum; dock labels */
+  --text-caption--line-height: 1.35;
+  --text-footnote: 0.8125rem; /* 13px — HIG Footnote */
+  --text-footnote--line-height: 1.4;
+  --text-subhead: 0.9375rem; /* 15px — card titles, code readouts */
+  --text-subhead--line-height: 1.35;
+  --text-headline: 1.0625rem; /* 17px — HIG Headline */
+  --text-headline--line-height: 1.3;
+  --text-balance: 1.85rem; /* SmartBalance total */
+  --text-balance--line-height: 1;
+  --text-hero: 2.15rem; /* vault hero total */
+  --text-hero--line-height: 1;
+  --text-hero-lg: 2.65rem;
+  --text-hero-lg--line-height: 1;
+}
+
+/* True tabular figures (issue #67): every existing `tabular-nums` amount,
+ * count and date now renders in Rubik, whose `tnum` gives all digits the
+ * same advance, so balances align vertically in lists and the hero. Card
+ * codes keep Geist Mono (`.font-mono` excluded — checkout mode is sacred).
+ * Unlayered on purpose: it must beat Tailwind's layered font utilities. */
+.tabular-nums:not(.font-mono) {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
 }
 
 html {

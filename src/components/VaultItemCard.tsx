@@ -108,14 +108,14 @@ export const VaultItemCard = memo(function VaultItemCard({
             </div>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-1 text-[11.5px] text-ink-muted">
+              <div className="flex items-center gap-1 text-xs text-ink-muted">
                 <span className="truncate font-medium">
                   {item.merchantOrIssuer}
                 </span>
                 <span className="shrink-0 opacity-40">·</span>
                 <span className="shrink-0">{typeConfig.labelSingular}</span>
               </div>
-              <h3 className="mt-0.5 line-clamp-2 text-[15px] font-semibold leading-snug tracking-tight text-ink transition-colors group-hover:text-brand-text">
+              <h3 className="mt-0.5 line-clamp-2 text-subhead font-semibold leading-snug tracking-tight text-ink transition-colors group-hover:text-brand-text">
                 {item.title}
               </h3>
             </div>
@@ -123,14 +123,14 @@ export const VaultItemCard = memo(function VaultItemCard({
 
           {/* Right/End Summary Metric */}
           {isUndecryptableE2ee ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-danger-soft px-2.5 py-0.5 text-[11px] font-semibold text-danger">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-danger-soft px-2.5 py-0.5 text-caption font-semibold text-danger">
               <AlertTriangle className="h-3 w-3" />
               שגיאת פענוח
             </span>
           ) : balanceItem ? (
             <div className="shrink-0 text-left">
               <div
-                className={`text-[18px] font-bold leading-tight tracking-tight tabular-nums ${
+                className={`text-lg font-bold leading-tight tracking-tight tabular-nums ${
                   isUsedOrArchived ? "text-ink-muted line-through" : "text-ink"
                 }`}
               >
@@ -141,7 +141,7 @@ export const VaultItemCard = memo(function VaultItemCard({
               </div>
               {item.metadata.remainingBalance !==
                 item.metadata.originalAmount && (
-                <div className="mt-0.5 text-[10.5px] text-ink-muted tabular-nums">
+                <div className="mt-0.5 text-caption text-ink-muted tabular-nums">
                   מתוך{" "}
                   {formatMoney(
                     item.metadata.originalAmount,
@@ -151,7 +151,7 @@ export const VaultItemCard = memo(function VaultItemCard({
               )}
             </div>
           ) : (
-            <span className="shrink-0 rounded-full bg-subtle/85 px-2.5 py-0.5 text-[11px] font-medium text-ink-secondary">
+            <span className="shrink-0 rounded-full bg-subtle/85 px-2.5 py-0.5 text-caption font-medium text-ink-secondary">
               {item.metadata.documentCategory}
             </span>
           )}
@@ -173,23 +173,23 @@ export const VaultItemCard = memo(function VaultItemCard({
           )}
 
         {/* Calm Meta Row: Status/Expiry + Inline Attachments + Document Reference */}
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11.5px]">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             {isUndecryptableE2ee ? (
-              <span className="text-[11px] text-danger">
+              <span className="text-caption text-danger">
                 לא ניתן לפענח פריט זה עם המפתח הנוכחי
               </span>
             ) : isUsedOrArchived ? (
-              <span className="inline-flex items-center rounded-full bg-subtle/90 px-2 py-0.5 text-[11px] font-medium text-ink-muted">
+              <span className="inline-flex items-center rounded-full bg-subtle/90 px-2 py-0.5 text-caption font-medium text-ink-muted">
                 נוצל
               </span>
             ) : isExpired ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-semibold text-danger">
+              <span className="inline-flex items-center gap-1 rounded-full bg-danger-soft px-2 py-0.5 text-caption font-semibold text-danger">
                 <Clock className="h-3 w-3" />
                 פג תוקף
               </span>
             ) : isExpiringSoon && daysLeft !== null ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning">
+              <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-caption font-semibold text-warning">
                 <Clock className="h-3 w-3" />
                 {daysLeft === 0
                   ? "פג תוקף היום"
@@ -205,7 +205,7 @@ export const VaultItemCard = memo(function VaultItemCard({
             )}
 
             {item.attachments.length > 0 && (
-              <span className="inline-flex items-center gap-0.5 text-[11px] text-ink-muted tabular-nums">
+              <span className="inline-flex items-center gap-0.5 text-caption text-ink-muted tabular-nums">
                 <Paperclip className="h-3 w-3 opacity-75" />
                 {item.attachments.length}
               </span>
@@ -215,7 +215,7 @@ export const VaultItemCard = memo(function VaultItemCard({
           {!balanceItem && item.metadata.referenceNumber && (
             <span
               dir="ltr"
-              className="font-mono text-[11px] text-ink-muted"
+              className="font-mono text-caption text-ink-muted"
             >
               {item.metadata.referenceNumber}
             </span>
@@ -239,7 +239,7 @@ export const VaultItemCard = memo(function VaultItemCard({
                   e.stopPropagation();
                   onSelectTag?.(tag);
                 }}
-                className={`inline-flex min-h-11 items-center rounded-full px-3 py-0.5 text-[11px] font-medium transition-all ${
+                className={`inline-flex min-h-11 items-center rounded-full px-3 py-0.5 text-caption font-medium transition-all ${
                   isActiveTag
                     ? "liquid-pill-active font-semibold underline decoration-2 underline-offset-4"
                     : "bg-subtle/65 text-ink-muted hover:bg-brand-soft hover:text-brand-text"
@@ -250,7 +250,7 @@ export const VaultItemCard = memo(function VaultItemCard({
             );
           })}
           {hiddenTagsCount > 0 && (
-            <span className="text-[10.5px] font-medium text-ink-muted tabular-nums">
+            <span className="text-caption font-medium text-ink-muted tabular-nums">
               +{hiddenTagsCount}
             </span>
           )}
@@ -262,7 +262,7 @@ export const VaultItemCard = memo(function VaultItemCard({
         <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-hairline/65 pt-2.5">
           <span
             dir="ltr"
-            className="truncate font-mono text-[11.5px] font-medium tracking-wide text-ink-secondary"
+            className="truncate font-mono text-xs font-medium tracking-wide text-ink-secondary"
           >
             {code}
           </span>
@@ -289,7 +289,7 @@ export const VaultItemCard = memo(function VaultItemCard({
                 e.stopPropagation();
                 onCopyCode(item.id, code);
               }}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 text-[11.5px] font-semibold transition-all active:scale-95 ${
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold transition-all active:scale-95 ${
                 isCopied
                   ? "bg-success-soft text-success"
                   : "bg-subtle/85 text-ink-secondary hover:bg-brand-soft hover:text-brand-text"

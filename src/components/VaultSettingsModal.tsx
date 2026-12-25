@@ -365,7 +365,7 @@ export function VaultSettingsModal({
                   <Home className="h-4 w-4 text-brand-text" />
                   <span>הכספות המשפחתיות שלי</span>
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand-text">
+                <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-caption font-semibold text-brand-text">
                   <Lock className="h-3 w-3" />
                   {currentMember.encryptionMode === "e2ee"
                     ? "הצפנה מקצה לקצה"
@@ -397,7 +397,7 @@ export function VaultSettingsModal({
                             {vault.name}
                           </span>
                           {vault.role === "admin" && (
-                            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-subtle px-1.5 py-0.5 text-[10px] font-semibold text-ink-secondary">
+                            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-subtle px-1.5 py-0.5 text-caption font-semibold text-ink-secondary">
                               <Shield className="h-2.5 w-2.5 text-brand-text" />
                               מנהל
                             </span>
@@ -408,7 +408,7 @@ export function VaultSettingsModal({
                         ) : isActive ? (
                           <Check className="h-4 w-4 shrink-0 text-brand-text" />
                         ) : (
-                          <span className="shrink-0 text-[11px] font-semibold text-brand-text">
+                          <span className="shrink-0 text-caption font-semibold text-brand-text">
                             עבור
                           </span>
                         )}
@@ -435,7 +435,7 @@ export function VaultSettingsModal({
                 >
                   <label
                     htmlFor="rename-vault-input"
-                    className="flex items-center gap-1.5 text-[11px] font-semibold text-ink-secondary"
+                    className="flex items-center gap-1.5 text-caption font-semibold text-ink-secondary"
                   >
                     <Pencil className="h-3 w-3 text-brand-text" />
                     <span>שינוי שם הכספת הנוכחית</span>
@@ -480,10 +480,10 @@ export function VaultSettingsModal({
               {/* Security & Zero-Knowledge E2EE Upgrade / Lock */}
               <div className="space-y-2 border-t border-hairline/70 pt-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-ink-secondary">
+                  <span className="text-caption font-semibold text-ink-secondary">
                     רמת אבטחת נתונים
                   </span>
-                  <span className="text-[11px] font-bold text-brand-text">
+                  <span className="text-caption font-bold text-brand-text">
                     {currentMember.encryptionMode === "e2ee"
                       ? "Zero-Knowledge (מקצה לקצה)"
                       : "הצפנת מעטפה AES-256"}
@@ -492,7 +492,7 @@ export function VaultSettingsModal({
 
                 {currentMember.encryptionMode === "e2ee" ? (
                   <div className="space-y-2">
-                    <p className="text-[11px] leading-relaxed text-ink-muted">
+                    <p className="text-caption leading-relaxed text-ink-muted">
                       כל הפריטים, הקודים והקבצים המצורפים מוצפנים בדפדפן בלבד.
                     </p>
                     {onLockE2eeDevice && (
@@ -512,7 +512,7 @@ export function VaultSettingsModal({
                   isAdmin &&
                   onOpenE2eeUpgrade && (
                     <div className="space-y-2">
-                      <p className="text-[11px] leading-relaxed text-ink-muted">
+                      <p className="text-caption leading-relaxed text-ink-muted">
                         רוצה שגם שרת האפליקציה לא יוכל לקרוא שמות שוברים, קודים
                         או תמונות? שדרג להצפנה מקצה לקצה עם מפתח שחזור אישי.
                       </p>
@@ -536,7 +536,7 @@ export function VaultSettingsModal({
           {/* Theme Switcher */}
           <section className="rounded-[22px] border border-hairline/80 bg-card-solid shadow-sm p-4">
             <h3 className="text-xs font-bold text-ink">ערכת נושא ותצוגה</h3>
-            <p className="mt-0.5 text-[11px] text-ink-muted">
+            <p className="mt-0.5 text-caption text-ink-muted">
               בחר בין תצוגה אוטומטית לפי האייפון, מצב בהיר או מצב כהה.
             </p>
 
@@ -582,7 +582,7 @@ export function VaultSettingsModal({
               </div>
             </div>
 
-            <div className="mt-3 flex items-center gap-1.5 text-[11px] text-ink-muted">
+            <div className="mt-3 flex items-center gap-1.5 text-caption text-ink-muted">
               <ScanBarcode className="h-3.5 w-3.5 shrink-0 text-brand-text" />
               <span>
                 תצוגת קופה (ברקוד ו-QR) נשארת תמיד על רקע לבן חד לסריקה בטוחה.
@@ -597,11 +597,11 @@ export function VaultSettingsModal({
                 <Download className="h-4 w-4 text-brand-text" />
                 <span>גיבוי וייצוא הכספת</span>
               </div>
-              <span className="rounded-full bg-subtle/80 px-2.5 py-0.5 text-[11px] font-medium text-ink-muted tabular-nums">
+              <span className="rounded-full bg-subtle/80 px-2.5 py-0.5 text-caption font-medium text-ink-muted tabular-nums">
                 {items.length} פריטים
               </span>
             </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-ink-muted">
+            <p className="mt-1.5 text-caption leading-relaxed text-ink-muted">
               הורד עותק מקומי של כל השוברים, היתרות, הקודים והמסמכים שלך —
               לשקט נפשי (עובד גם ללא חיבור לאינטרנט).
             </p>
@@ -644,7 +644,7 @@ export function VaultSettingsModal({
                 <div className="text-xs font-bold text-ink">
                   שיתוף ישיר מהאייפון (Shortcuts)
                 </div>
-                <div className="text-[11px] text-ink-muted">
+                <div className="text-caption text-ink-muted">
                   ניהול טוקנים והגדרת הוספה בלחיצה מוואטסאפ/SMS
                 </div>
               </div>
@@ -676,7 +676,7 @@ export function VaultSettingsModal({
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between text-caption">
                   <span className="text-ink-secondary">נפח אחסון קבצים</span>
                   <span dir="ltr" className="font-mono font-semibold text-ink">
                     {formatMbLabel(usage.storageUsedBytes)} /{" "}
@@ -700,7 +700,7 @@ export function VaultSettingsModal({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between rounded-2xl bg-subtle/70 px-3 py-2 text-[11px]">
+              <div className="flex items-center justify-between rounded-2xl bg-subtle/70 px-3 py-2 text-caption">
                 <span className="flex items-center gap-1.5 text-ink-secondary">
                   <Sparkles className="h-3.5 w-3.5 text-brand-text" />
                   <span>סריקות AI היום</span>
@@ -721,7 +721,7 @@ export function VaultSettingsModal({
               <Sparkles className="h-4 w-4 text-brand-text" />
               <span>המלץ לחברים ומשפחות אחרות</span>
             </div>
-            <p className="text-[11px] leading-relaxed text-ink-secondary">
+            <p className="text-caption leading-relaxed text-ink-secondary">
               שתף את האפליקציה עם חברים — כל משפחה מקבלת כספת פרטית ומבודדת
               משלה, ללא כל גישה לכספת שלך.
             </p>
@@ -839,7 +839,7 @@ export function VaultSettingsModal({
                       פעולה בלתי הפיכה! כל השוברים, הקבצים המצורפים וחברי המשפחה
                       בכספת זו יימחקו מיידית.
                     </p>
-                    <p className="text-[11px] text-ink-secondary">
+                    <p className="text-caption text-ink-secondary">
                       לאישור, הקלד בדיוק את שם הכספת:{" "}
                       <strong className="text-ink">
                         {currentMember.householdName}
@@ -908,7 +908,7 @@ export function VaultSettingsModal({
                     מחיקת החשבון תמחק לצמיתות את פרטי ההתחברות שלך, את כל
                     החברויות שלך בכספות, ואת הכספות האישיות שבהן אתה החבר היחיד.
                   </p>
-                  <p className="text-[11px] text-ink-secondary">
+                  <p className="text-caption text-ink-secondary">
                     לאישור, הקלד בדיוק את כתובת האימייל שלך:{" "}
                     <strong dir="ltr" className="font-mono text-ink">
                       {currentMember.email}

@@ -286,20 +286,20 @@ export function PushNotificationsCard({
               התראות אפליקציה למכשיר (Push)
             </h3>
             {subscription && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-[10px] font-bold text-success">
+              <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-caption font-bold text-success">
                 <CheckCircle2 className="h-3 w-3" />
                 פעיל
               </span>
             )}
           </div>
 
-          <p className="mt-1 text-[11px] leading-relaxed text-ink-secondary">
+          <p className="mt-1 text-caption leading-relaxed text-ink-secondary">
             קבל התראות אמיתיות ישירות למסך הנעילה באייפון ובדפדפן 30, 7 ו-1
             ימים לפני פג תוקף של שובר או ביטוח.
           </p>
 
           {envState === "ios_browser_only" && (
-            <div className="mt-2.5 flex items-start gap-2 rounded-2xl border border-hairline bg-card/85 px-3 py-2.5 text-[11px] text-ink-secondary">
+            <div className="mt-2.5 flex items-start gap-2 rounded-2xl border border-hairline bg-card/85 px-3 py-2.5 text-caption text-ink-secondary">
               <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
               <span>
                 כדי להפעיל התראות אמיתיות באייפון, לחץ על כפתור השיתוף בספארי{" "}
@@ -311,27 +311,27 @@ export function PushNotificationsCard({
           )}
 
           {envState === "unsupported" && (
-            <p className="mt-2 text-[11px] text-ink-muted">
+            <p className="mt-2 text-caption text-ink-muted">
               הדפדפן או המכשיר הנוכחי אינם תומכים בהתראות Push.
             </p>
           )}
 
           {envState === "missing_vapid" && (
-            <p className="mt-2 rounded-2xl border border-hairline bg-card/85 px-3 py-2 text-[11px] text-ink-secondary">
+            <p className="mt-2 rounded-2xl border border-hairline bg-card/85 px-3 py-2 text-caption text-ink-secondary">
               להפעלת התראות Push בענן יש להוסיף מפתחות VAPID ב-Vercel (
-              <span dir="ltr" className="font-mono text-[10px]">
+              <span dir="ltr" className="font-mono text-caption">
                 NEXT_PUBLIC_VAPID_PUBLIC_KEY
               </span>{" "}
               ו-
-              <span dir="ltr" className="font-mono text-[10px]">
+              <span dir="ltr" className="font-mono text-caption">
                 VAPID_PRIVATE_KEY
               </span>
-              ) ולהריץ את טבלת <span dir="ltr" className="font-mono text-[10px]">push_subscriptions</span> ב-Supabase.
+              ) ולהריץ את טבלת <span dir="ltr" className="font-mono text-caption">push_subscriptions</span> ב-Supabase.
             </p>
           )}
 
           {envState === "denied" && (
-            <p className="mt-2 text-[11px] font-medium text-danger">
+            <p className="mt-2 text-caption font-medium text-danger">
               ההתראות חסומות בהגדרות המכשיר/הדפדפן. יש לאפשר התראות עבור הכספת
               המשפחתית בהגדרות (Settings → Notifications) ולרענן.
             </p>
@@ -386,7 +386,7 @@ export function PushNotificationsCard({
           {statusMessage && (
             <p
               role="status"
-              className={`mt-2 text-[11px] font-medium ${
+              className={`mt-2 text-caption font-medium ${
                 statusMessage.kind === "success"
                   ? "text-success"
                   : "text-danger"

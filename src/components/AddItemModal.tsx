@@ -772,7 +772,7 @@ export function AddItemModal({
               </Drawer.Title>
               {isEdit && (
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${typeCfg.accentClass}`}
+                  className={`rounded-full px-2.5 py-0.5 text-caption font-semibold ${typeCfg.accentClass}`}
                 >
                   {typeCfg.labelSingular}
                 </span>
@@ -1040,7 +1040,7 @@ export function AddItemModal({
                     <div className="font-bold">
                       שים לב — כבר קיים פריט עם {dup.reason} בכספת
                     </div>
-                    <div className="mt-0.5 truncate text-[11px] opacity-90">
+                    <div className="mt-0.5 truncate text-caption opacity-90">
                       {dup.item.title} · {dup.item.merchantOrIssuer}
                       {isBalanceItem(dup.item)
                         ? ` · יתרה ${formatMoney(
@@ -1057,7 +1057,7 @@ export function AddItemModal({
                     id="open-duplicate-item-button"
                     type="button"
                     onClick={() => onOpenExistingItem(dup.item.id)}
-                    className="shrink-0 self-start rounded-full bg-warning-solid px-3.5 py-1.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 sm:self-center"
+                    className="shrink-0 self-start rounded-full bg-warning-solid px-3.5 py-1.5 text-caption font-semibold text-white transition-opacity hover:opacity-90 sm:self-center"
                   >
                     פתח פריט קיים
                   </button>

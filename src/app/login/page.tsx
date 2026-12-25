@@ -106,7 +106,7 @@ export default function LoginPage({
           התחברו עם Google כדי ליצור כספת משפחתית חדשה בחינם או להצטרף לכספת
           קיימת באמצעות קישור הזמנה.
         </p>
-        <div className="flex items-center gap-1.5 pt-1 text-[11px] text-ink-muted">
+        <div className="flex items-center gap-1.5 pt-1 text-caption text-ink-muted">
           <Lock className="h-3.5 w-3.5 shrink-0" />
           <span>
             מוגן ב-

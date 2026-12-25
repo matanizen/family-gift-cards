@@ -45,7 +45,7 @@ export function FormField({
       </label>
       {children}
       {hint && !error ? (
-        <p className="mt-1 text-[11px] text-ink-muted">{hint}</p>
+        <p className="mt-1 text-caption text-ink-muted">{hint}</p>
       ) : null}
       {error ? (
         <p role="alert" className="mt-1 text-xs font-medium text-danger">

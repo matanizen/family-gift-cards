@@ -141,7 +141,7 @@ export function AttachmentViewerModal({
           >
             {current.fileName}
           </div>
-          <div className="mt-0.5 flex items-center gap-2 text-[11px] text-white/60">
+          <div className="mt-0.5 flex items-center gap-2 text-caption text-white/60">
             <span dir="ltr">
               {Math.max(1, Math.round(current.fileSizeBytes / 1024))} KB
             </span>
@@ -365,7 +365,7 @@ export function AttachmentViewerModal({
                 key={att.id}
                 type="button"
                 onClick={() => goTo(i)}
-                className={`flex h-12 min-w-12 items-center justify-center overflow-hidden rounded-lg border-2 px-2 text-[11px] transition-all ${
+                className={`flex h-12 min-w-12 items-center justify-center overflow-hidden rounded-lg border-2 px-2 text-caption transition-all ${
                   active
                     ? "border-[#F3C87D] bg-white/15"
                     : "border-transparent bg-white/5 opacity-60 hover:opacity-90"
@@ -379,7 +379,7 @@ export function AttachmentViewerModal({
                     className="h-full w-12 object-cover"
                   />
                 ) : (
-                  <span className="font-mono text-[10px]">PDF</span>
+                  <span className="font-mono text-caption">PDF</span>
                 )}
               </button>
             );
