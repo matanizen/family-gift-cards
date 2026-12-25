@@ -4,13 +4,13 @@ import { describe, it } from "node:test";
 import {
   INITIAL_SCROLL_CHROME,
   SCROLL_CHROME,
-  isScrolledUnderChrome,
   nextScrollChrome,
   type ScrollChromeState,
 } from "@/lib/scroll-chrome";
 
 /**
- * Issue #70: shrinking dock/header, floating capsule, scroll-edge fade.
+ * Issue #70: shrinking dock/header, floating capsule. (The scroll-edge
+ * fade was removed entirely after device feedback — see guards below.)
  * The state machine is exercised as scroll sequences; the chrome tint is
  * checked at the acceptance criterion's worst cases — pure black and
  * pure white content scrolling beneath the glass, both modes.
@@ -86,11 +86,6 @@ describe("scroll chrome state machine (#70)", () => {
     assert.equal(nextScrollChrome(held, 660).compact, true);
   });
 
-  it("reports content-under-chrome for the edge fades", () => {
-    assert.equal(isScrolledUnderChrome(0), false);
-    assert.equal(isScrolledUnderChrome(SCROLL_CHROME.topZone), false);
-    assert.equal(isScrolledUnderChrome(SCROLL_CHROME.topZone + 1), true);
-  });
 });
 
 /* --- Chrome tint contrast over extreme content beneath the glass --- */
@@ -188,12 +183,19 @@ for (const mode of ["light", "dark"] as const) {
 }
 
 describe("scroll chrome CSS guards (#70)", () => {
-  it("edge fades never intercept touches and only show when scrolled", () => {
-    const fade = css.match(/\.scroll-edge-fade \{([^}]*)\}/);
-    assert.ok(fade, ".scroll-edge-fade missing");
-    assert.match(fade[1], /pointer-events:\s*none/);
-    assert.match(fade[1], /opacity:\s*0/);
-    assert.match(css, /\.scroll-edge-fade\[data-visible="true"\]/);
+  it("no scroll-edge fade anywhere (removed after device feedback)", () => {
+    assert.doesNotMatch(css, /scroll-edge-fade/);
+    for (const file of ["VaultHeader.tsx", "VaultBottomDock.tsx"]) {
+      const src = readFileSync(
+        new URL(`../../components/vault/${file}`, import.meta.url),
+        "utf8",
+      );
+      assert.doesNotMatch(src, /scroll-edge-fade/);
+    }
+    // Separation without the fade: capsule/dock keep border + shadow.
+    assert.match(css, /\.chrome-capsule \{[^}]*border:/);
+    assert.match(css, /\.chrome-capsule \{[^}]*box-shadow:/);
+    assert.match(css, /\.liquid-dock \{[^}]*box-shadow:/);
   });
 
   it("header reserves the expanded height so content cannot jump", () => {
@@ -202,10 +204,9 @@ describe("scroll chrome CSS guards (#70)", () => {
     assert.match(header[1], /height:\s*calc\(8rem/);
   });
 
-  it("reduced transparency solids the capsule and drops the fades", () => {
+  it("reduced transparency solids the capsule", () => {
     const block = css.slice(css.indexOf("prefers-reduced-transparency"));
     assert.match(block, /\.chrome-capsule/);
-    assert.match(block, /\.scroll-edge-fade \{\s*display:\s*none/);
   });
 
   it("reduced motion kills chrome transitions", () => {
@@ -241,31 +242,30 @@ describe("scroll chrome CSS guards (#70)", () => {
     assert.doesNotMatch(header, /className="[^"]*border-b/);
   });
 
-  it("edge fade is masked blur + faint tint, never a canvas wash", () => {
-    const css = readFileSync(
-      new URL("../../app/globals.css", import.meta.url),
-      "utf8",
-    );
-    const fade = css.slice(css.indexOf(".scroll-edge-fade {"));
-    assert.match(fade, /backdrop-filter:\s*blur\(7px\)/);
-    assert.match(fade, /mask-image:\s*linear-gradient/);
-    // The milky-band regression: near-opaque canvas stops over the hero.
-    assert.doesNotMatch(css, /--surface-canvas\) 88%/);
-    assert.doesNotMatch(css, /--surface-canvas\) 92%/);
-  });
 
-  it("programmatic jump snaps chrome layout, indicator keeps gliding", () => {
-    const css = readFileSync(
-      new URL("../../app/globals.css", import.meta.url),
-      "utf8",
-    );
+  it("tab switch expands chrome synchronously, indicator keeps gliding", () => {
     assert.match(css, /\[data-instant="true"\] \.dock-shrink/);
-    assert.match(css, /\[data-instant="true"\] \.chrome-collapse/);
+    // Labels fade (opacity only) while layout snaps: no layout motion
+    // under the pill, no hard pop either.
+    assert.match(
+      css,
+      /\[data-instant="true"\] \.chrome-collapse \{\s*transition:\s*opacity/,
+    );
     const hook = readFileSync(
       new URL("../../hooks/useScrollChrome.ts", import.meta.url),
       "utf8",
     );
-    assert.match(hook, /> 320/);
+    // Explicit synchronous notify, not scroll-jump inference (which
+    // missed shallow scrolls and snapped mid-glide on deep ones).
+    assert.match(hook, /notifyScrollChromeTabSwitch/);
+    assert.doesNotMatch(hook, /> 320/);
+    const workspace = readFileSync(
+      new URL("../../components/VaultWorkspace.tsx", import.meta.url),
+      "utf8",
+    );
+    const notifyAt = workspace.indexOf("notifyScrollChromeTabSwitch()");
+    const setTabAt = workspace.indexOf("setActiveTab(id)");
+    assert.ok(notifyAt > -1 && setTabAt > -1 && notifyAt < setTabAt);
     // Tap-focus must not force-expand chrome; keyboard focus only.
     for (const file of ["VaultHeader.tsx", "VaultBottomDock.tsx"]) {
       const src = readFileSync(
