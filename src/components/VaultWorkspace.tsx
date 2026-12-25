@@ -7,9 +7,11 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type Dispatch,
   type SetStateAction,
 } from "react";
+import { flushSync } from "react-dom";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { FileText, Gift, Home, WifiOff } from "lucide-react";
@@ -28,6 +30,7 @@ import {
   updateE2eeVaultItemAction,
 } from "@/app/actions/e2ee";
 import type { SaveVaultItemPayload } from "@/components/AddItemModal";
+import type { ItemDetailSheetProps } from "@/components/ItemDetailSheet";
 import { VaultItemCard } from "@/components/VaultItemCard";
 import { VaultBottomDock } from "@/components/vault/VaultBottomDock";
 import {
@@ -71,6 +74,11 @@ import {
   UNDO_DELETE_WINDOW_MS,
 } from "@/lib/pending-delete";
 import type { VaultSortOption } from "@/lib/vault-sort";
+import {
+  canRunViewTransition,
+  runVaultViewTransition,
+  vaultIdentityTransitionName,
+} from "@/lib/view-transitions";
 import {
   appendBalanceHistory,
   getLocalTodayIso,
@@ -133,10 +141,14 @@ const AddItemModal = dynamic(
     ),
   { ssr: false, loading: ModalLoadingBackdrop }
 );
-const ItemDetailSheet = dynamic(loadItemDetailSheet, {
-  ssr: false,
-  loading: ModalLoadingBackdrop,
-});
+// The detail sheet is loaded manually instead of via next/dynamic (#71):
+// a dynamic() component suspends on first render even after its chunk
+// was preloaded, so the card→detail shared-element morph could never
+// pair on first open. Holding the resolved component in state lets a
+// tap render the sheet synchronously inside the view-transition update
+// once the idle preload lands; before that, the same loading backdrop
+// shows and the sheet slides in as before. Still code-split.
+type ItemDetailSheetComponent = ComponentType<ItemDetailSheetProps>;
 const CashierCodeModal = dynamic(loadCashierCodeModal, {
   ssr: false,
   loading: ModalLoadingBackdrop,
@@ -348,6 +360,39 @@ export function VaultWorkspace({
   const [sortBy, setSortBy] = useState<VaultSortOption>("newest");
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  // Detail sheet component once its chunk resolves (see loader note
+  // above), plus which item opened via the shared-element morph (#71).
+  const [DetailSheet, setDetailSheet] =
+    useState<ItemDetailSheetComponent | null>(null);
+  const [detailMorphItemId, setDetailMorphItemId] = useState<string | null>(
+    null
+  );
+  const detailLoadRef = useRef<Promise<ItemDetailSheetComponent> | null>(
+    null
+  );
+  const ensureDetailSheetLoaded = useCallback(() => {
+    if (!detailLoadRef.current) {
+      detailLoadRef.current = loadItemDetailSheet()
+        .then((component) => {
+          setDetailSheet(() => component);
+          return component;
+        })
+        .catch((error: unknown) => {
+          // Allow the next tap to retry instead of caching the failure.
+          detailLoadRef.current = null;
+          throw error;
+        });
+    }
+    return detailLoadRef.current;
+  }, []);
+  // Warm the detail chunk shortly after mount so the first card tap can
+  // morph; a tap before this lands just opens with the loading backdrop.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void ensureDetailSheetLoaded().catch(() => {});
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [ensureDetailSheetLoaded]);
   const [cashierItemId, setCashierItemId] = useState<string | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<VaultItem | null>(null);
@@ -509,6 +554,23 @@ export function VaultWorkspace({
     },
     [dismissToastVisual, pushToast]
   );
+
+  // A selection made before the detail chunk arrived waits on the
+  // loading backdrop; if the chunk ultimately fails, say so and clear
+  // the selection instead of spinning forever (next tap retries).
+  useEffect(() => {
+    if (!selectedItemId || DetailSheet) return;
+    let cancelled = false;
+    ensureDetailSheetLoaded().catch(() => {
+      if (cancelled) return;
+      setSelectedItemId(null);
+      setDetailMorphItemId(null);
+      showToast("לא הצלחנו לטעון את פרטי הפריט — נסה שוב");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedItemId, DetailSheet, ensureDetailSheetLoaded, showToast]);
 
   // Finalize a pending deletion: the server delete happens only here, when
   // the undo window expires, the toast is dismissed/swiped, the stack cap
@@ -1159,6 +1221,7 @@ export function VaultWorkspace({
 
     setItems((prev) => prev.filter((item) => item.id !== id));
     setSelectedItemId((prev) => (prev === id ? null : prev));
+    setDetailMorphItemId((prev) => (prev === id ? null : prev));
     setCashierItemId((prev) => (prev === id ? null : prev));
 
     const toastId = createLocalId("toast-delete");
@@ -1695,20 +1758,115 @@ export function VaultWorkspace({
     });
   };
 
-  const handleToggleTagFilter = useCallback((tag: string) => {
-    setActiveTagFilter((prev) =>
-      prev !== null && prev.toLowerCase() === tag.toLowerCase() ? null : tag
-    );
+  /**
+   * Discrete list-shape changes (filter / sort / tag) animate items to
+   * their new positions via View Transitions (#71). flushSync makes the
+   * DOM reflect the new list before the browser snapshots it, and keeps
+   * the pressed pill / sort select updating urgently. Search typing,
+   * tab switches (own directional animation), realtime refresh and
+   * delete/undo deliberately stay instant. Unsupported browsers and
+   * reduced-motion run the same update with no animation.
+   */
+  const runListTransition = useCallback((update: () => void) => {
+    runVaultViewTransition("list", () => flushSync(update));
   }, []);
 
+  const handleVoucherFilterChange = useCallback(
+    (filter: VoucherFilter) => {
+      if (filter === voucherFilter) return;
+      runListTransition(() => setVoucherFilter(filter));
+    },
+    [runListTransition, voucherFilter]
+  );
+
+  const handleDocCategoryChange = useCallback(
+    (category: DocumentCategory | "הכל") => {
+      if (category === docCategoryFilter) return;
+      runListTransition(() => setDocCategoryFilter(category));
+    },
+    [runListTransition, docCategoryFilter]
+  );
+
+  const handleSortChange = useCallback(
+    (sort: VaultSortOption) => {
+      if (sort === sortBy) return;
+      runListTransition(() => setSortBy(sort));
+    },
+    [runListTransition, sortBy]
+  );
+
+  const handleToggleTagFilter = useCallback(
+    (tag: string) => {
+      runListTransition(() =>
+        setActiveTagFilter((prev) =>
+          prev !== null && prev.toLowerCase() === tag.toLowerCase()
+            ? null
+            : tag
+        )
+      );
+    },
+    [runListTransition]
+  );
+
+  const handleClearTagFilter = useCallback(() => {
+    if (activeTagFilter === null) return;
+    runListTransition(() => setActiveTagFilter(null));
+  }, [runListTransition, activeTagFilter]);
+
   const handleSelectTagFromSheet = useCallback((tag: string) => {
+    // The sheet is closing over the list; animating cards behind its
+    // exit would fight the Drawer, so this path stays instant.
     setSearchQuery("");
     setActiveTagFilter(tag);
   }, []);
 
-  const handleSelectCard = useCallback((clicked: VaultItem) => {
-    setSelectedItemId(clicked.id);
-  }, []);
+  const handleSelectCard = useCallback(
+    (clicked: VaultItem) => {
+      // Shared-element morph (#71): the card's identity block (icon +
+      // merchant + title) flies into the sheet header. Only when the
+      // sheet can render synchronously (chunk loaded), the card is on
+      // screen, and view transitions are allowed; otherwise the sheet
+      // opens exactly as before (backdrop/slide, or instant under
+      // reduced motion). The card itself stays mounted behind the
+      // sheet, so its identity name is assigned imperatively here and
+      // removed inside the update — the sheet header then owns the
+      // name in the new snapshot, which is what pairs the morph.
+      const identityEl = document.querySelector<HTMLElement>(
+        `#vault-card-${CSS.escape(clicked.id)} [data-vault-identity]`
+      );
+      const rect = identityEl?.getBoundingClientRect();
+      const onScreen =
+        !!rect &&
+        rect.width > 0 &&
+        rect.bottom > 0 &&
+        rect.top < window.innerHeight;
+      if (!DetailSheet || !identityEl || !onScreen || !canRunViewTransition()) {
+        setDetailMorphItemId(null);
+        setSelectedItemId(clicked.id);
+        return;
+      }
+      identityEl.style.viewTransitionName = vaultIdentityTransitionName(
+        clicked.id
+      );
+      identityEl.style.viewTransitionClass = "vault-identity-vt";
+      const started = runVaultViewTransition("detail", () => {
+        identityEl.style.viewTransitionName = "";
+        identityEl.style.viewTransitionClass = "";
+        flushSync(() => {
+          setDetailMorphItemId(clicked.id);
+          setSelectedItemId(clicked.id);
+        });
+      });
+      if (!started) {
+        // Transition refused after the update ran: drop the morph
+        // styling so the sheet still slides in normally.
+        identityEl.style.viewTransitionName = "";
+        identityEl.style.viewTransitionClass = "";
+        setDetailMorphItemId(null);
+      }
+    },
+    [DetailSheet]
+  );
 
   const handleShowCashierCard = useCallback((clicked: BalanceVaultItem) => {
     setCashierItemId(clicked.id);
@@ -1880,37 +2038,31 @@ export function VaultWorkspace({
               searchQuery={searchQuery}
               summary={summary}
               voucherFilter={voucherFilter}
-              onVoucherFilterChange={setVoucherFilter}
+              onVoucherFilterChange={handleVoucherFilterChange}
               allDocumentCategories={allDocumentCategories}
               effectiveDocCategoryFilter={effectiveDocCategoryFilter}
-              onDocCategoryFilterChange={setDocCategoryFilter}
+              onDocCategoryFilterChange={handleDocCategoryChange}
               tabScopedTags={tabScopedTags}
               activeTagFilter={activeTagFilter}
               onToggleTagFilter={handleToggleTagFilter}
-              onClearTagFilter={() => setActiveTagFilter(null)}
+              onClearTagFilter={handleClearTagFilter}
               visibleCount={visibleItems.length}
               effectiveSortBy={effectiveSortBy}
-              onSortChange={setSortBy}
+              onSortChange={handleSortChange}
               onOpenExpiry={() => setIsExpiryOpen(true)}
             />
 
-            {/* Vault Items Grid */}
-            <div
-              key={`${voucherFilter}-${effectiveDocCategoryFilter}-${activeTagFilter ?? ""}`}
-              className={
-                voucherFilter !== "all" ||
-                effectiveDocCategoryFilter !== "הכל" ||
-                activeTagFilter !== null
-                  ? "animate-tab-panel-in"
-                  : undefined
-              }
-            >
+            {/* Vault Items Grid. No filter-keyed remount (#71): cards
+                keep their DOM identity across filter/sort so view
+                transitions can morph them to their new positions. */}
+            <div>
               {visibleItems.length > 0 ? (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5">
-                  {visibleItems.map((item) => (
+                  {visibleItems.map((item, index) => (
                     <VaultItemCard
                       key={item.id}
                       item={item}
+                      index={index}
                       todayIso={todayIso}
                       isCopied={copiedId === item.id}
                       activeTagFilter={activeTagFilter}
@@ -1927,7 +2079,7 @@ export function VaultWorkspace({
                   searchQuery={searchQuery}
                   activeTagFilter={activeTagFilter}
                   onClearSearch={() => setSearchQuery("")}
-                  onClearTagFilter={() => setActiveTagFilter(null)}
+                  onClearTagFilter={handleClearTagFilter}
                   onAddNew={handleOpenAddModal}
                 />
               )}
@@ -1946,37 +2098,48 @@ export function VaultWorkspace({
         onAddNew={handleOpenAddModal}
       />
 
-      {/* Modals & Sheets (Lazy-loaded via next/dynamic) */}
-      {selectedItem && !editingItem && (
-        <ItemDetailSheet
-          key={selectedItem.id}
-          item={selectedItem}
-          todayIso={todayIso}
-          isLiveMode={isLiveMode}
-          isOffline={isOffline}
-          householdId={activeHouseholdId}
-          e2eeVaultKey={e2eeVaultKey}
-          e2eeRsaPrivateKey={e2eeRsaPrivateKey}
-          copiedItemId={copiedId}
-          onClose={() => setSelectedItemId(null)}
-          onEdit={(item) => {
-            if (isOffline) {
-              showToast("עריכה זמינה רק עם חיבור לאינטרנט");
-              return;
-            }
-            setEditingItem(item);
-          }}
-          onCopyCode={handleCopyCode}
-          onDeductBalance={handleDeductBalance}
-          onSetBalance={handleSetBalance}
-          onToggleUsed={handleToggleUsed}
-          onDelete={handleDelete}
-          onAddAttachments={handleAddAttachments}
-          onDeleteAttachment={handleDeleteAttachment}
-          onSelectTag={handleSelectTagFromSheet}
-          onNotify={showToast}
-        />
-      )}
+      {/* Modals & Sheets (lazy-loaded; detail sheet manually, see above) */}
+      {selectedItem &&
+        !editingItem &&
+        (DetailSheet ? (
+          <DetailSheet
+            key={selectedItem.id}
+            item={selectedItem}
+            todayIso={todayIso}
+            isLiveMode={isLiveMode}
+            isOffline={isOffline}
+            morphEnter={detailMorphItemId === selectedItem.id}
+            householdId={activeHouseholdId}
+            e2eeVaultKey={e2eeVaultKey}
+            e2eeRsaPrivateKey={e2eeRsaPrivateKey}
+            copiedItemId={copiedId}
+            onClose={() => {
+              setSelectedItemId(null);
+              setDetailMorphItemId(null);
+            }}
+            onEdit={(item) => {
+              if (isOffline) {
+                showToast("עריכה זמינה רק עם חיבור לאינטרנט");
+                return;
+              }
+              // Returning from edit remounts the sheet; it must slide
+              // in normally, not replay the morph-enter styling.
+              setDetailMorphItemId(null);
+              setEditingItem(item);
+            }}
+            onCopyCode={handleCopyCode}
+            onDeductBalance={handleDeductBalance}
+            onSetBalance={handleSetBalance}
+            onToggleUsed={handleToggleUsed}
+            onDelete={handleDelete}
+            onAddAttachments={handleAddAttachments}
+            onDeleteAttachment={handleDeleteAttachment}
+            onSelectTag={handleSelectTagFromSheet}
+            onNotify={showToast}
+          />
+        ) : (
+          <ModalLoadingBackdrop />
+        ))}
 
       {cashierItem && cashierItem.metadata.cardCode && (
         <CashierCodeModal
@@ -2012,6 +2175,7 @@ export function VaultWorkspace({
           onOpenExistingItem={(itemId) => {
             setIsAddOpen(false);
             setEditingItem(null);
+            setDetailMorphItemId(null);
             setSelectedItemId(itemId);
           }}
           onOpenShortcutSetup={() => {
@@ -2035,7 +2199,10 @@ export function VaultWorkspace({
           isAdmin={isAdmin}
           householdId={activeHouseholdId}
           onClose={() => setIsExpiryOpen(false)}
-          onSelectItem={(itemId) => setSelectedItemId(itemId)}
+          onSelectItem={(itemId) => {
+            setDetailMorphItemId(null);
+            setSelectedItemId(itemId);
+          }}
           onNotify={showToast}
         />
       )}
@@ -2096,6 +2263,7 @@ export function VaultWorkspace({
                   cancelPendingDeletes();
                   setItems([]);
                   setSelectedItemId(null);
+                  setDetailMorphItemId(null);
                   setCashierItemId(null);
                   setEditingItem(null);
                   lockCurrentDevice(activeHouseholdId);

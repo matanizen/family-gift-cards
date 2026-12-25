@@ -25,6 +25,7 @@ import { ItemMetadataCard } from "@/components/detail/ItemMetadataCard";
 import { SmartBalancePanel } from "@/components/SmartBalancePanel";
 import { Drawer, SheetShell } from "@/components/ui/ModalShell";
 import { canEncodeCode128 } from "@/lib/checkout-codes";
+import { vaultIdentityTransitionName } from "@/lib/view-transitions";
 import {
   decryptAttachmentBytes,
   unsealEphemeralKey,
@@ -41,11 +42,18 @@ import {
 /** Re-mint 30-minute Signed URLs proactively once older than 25 minutes */
 const SIGNED_URL_STALE_MS = 25 * 60 * 1000;
 
-interface ItemDetailSheetProps {
+export interface ItemDetailSheetProps {
   item: VaultItem;
   todayIso: string | null;
   isLiveMode: boolean;
   isOffline?: boolean;
+  /**
+   * Opened via the card→detail view-transition morph (#71): the header
+   * identity carries the shared-element name, the sheet/backdrop are
+   * named for their enter animations, and the Drawer slide-up enter is
+   * suppressed so it cannot fight the morph. Exit is unchanged.
+   */
+  morphEnter?: boolean;
   householdId?: string;
   e2eeVaultKey?: CryptoKey | null;
   e2eeRsaPrivateKey?: CryptoKey | null;
@@ -82,6 +90,7 @@ export function ItemDetailSheet({
   todayIso,
   isLiveMode,
   isOffline = false,
+  morphEnter = false,
   householdId,
   e2eeVaultKey = null,
   e2eeRsaPrivateKey = null,
@@ -491,7 +500,8 @@ export function ItemDetailSheet({
         onClose={onClose}
         canClose={!isBusy && viewerIndex === null && !cashierOpen}
         snapPoints={[0.55, 1]}
-        popupClassName="liquid-sheet flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[30px] sm:rounded-[30px]"
+        backdropClassName={morphEnter ? "vault-detail-backdrop-vt" : ""}
+        popupClassName={`liquid-sheet flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[30px] sm:rounded-[30px] ${morphEnter ? "vault-detail-sheet-vt sheet-popup--vt-enter" : ""}`.trim()}
       >
         {({ requestClose }) => (
           <>
@@ -502,7 +512,23 @@ export function ItemDetailSheet({
             </div>
 
             <div className="flex items-start justify-between gap-3 border-b border-hairline/75 px-4 py-3.5 sm:px-5">
-              <div className="flex min-w-0 items-start gap-2.5">
+              {/* Identity block: shared-element target of the card morph
+                  (#71). Named only while morphing so no other transition
+                  can ever pair or duplicate it. */}
+              <div
+                data-vault-identity=""
+                style={
+                  morphEnter
+                    ? {
+                        viewTransitionName: vaultIdentityTransitionName(
+                          item.id
+                        ),
+                        viewTransitionClass: "vault-identity-vt",
+                      }
+                    : undefined
+                }
+                className="flex min-w-0 items-start gap-2.5"
+              >
                 <div
                   className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] shadow-xs ring-1 ring-white/40 dark:ring-white/10 ${typeConfig.accentClass}`}
                 >

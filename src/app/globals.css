@@ -1228,3 +1228,190 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
     transition-duration: 0ms !important;
   }
 }
+
+/* ============================================================================
+ * View Transitions (issue #71): list layout animation + card→detail
+ * shared element. Orchestration and the feature/reduced-motion gate live
+ * in src/lib/view-transitions.ts; `<html data-vt-kind>` (set only while a
+ * transition runs) tells the two kinds apart. Snapshots are the real
+ * pixels, so dark mode and RTL need no rules here — the morph follows
+ * physical positions, which are already direction-correct in RTL, and
+ * the only authored movement is a small vertical rise on the sheet.
+ * ============================================================================ */
+
+/* The transition overlay must never eat taps (e.g. a second filter tap
+ * interrupting the first transition). */
+::view-transition {
+  pointer-events: none;
+}
+
+/* Unnamed content (header, dock, filter bar, page canvas) swaps
+ * instantly: only named cards / identity / sheet animate, never a
+ * whole-page crossfade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+/* --- List: filter / sort / tag -------------------------------------------
+ * Named cards interpolate position+size (the group), entering cards fade
+ * in and leaving cards fade out (old/new), staggered by destination
+ * index, capped at the first 8 items (see vaultCardTransitionClass).
+ * Browsers without view-transition-class ignore the classes and still
+ * morph by name, just without stagger. */
+html[data-vt-kind="list"]::view-transition-group(.vault-card-vt) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Enter/exit crossfade finishes before the move does, so card text
+ * ghosts only briefly while positions interpolate. */
+html[data-vt-kind="list"]::view-transition-old(.vault-card-vt),
+html[data-vt-kind="list"]::view-transition-new(.vault-card-vt) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-vt-kind="list"]::view-transition-group(.vt-stagger-1),
+html[data-vt-kind="list"]::view-transition-old(.vt-stagger-1),
+html[data-vt-kind="list"]::view-transition-new(.vt-stagger-1) {
+  animation-delay: 24ms;
+}
+
+html[data-vt-kind="list"]::view-transition-group(.vt-stagger-2),
+html[data-vt-kind="list"]::view-transition-old(.vt-stagger-2),
+html[data-vt-kind="list"]::view-transition-new(.vt-stagger-2) {
+  animation-delay: 48ms;
+}
+
+html[data-vt-kind="list"]::view-transition-group(.vt-stagger-3),
+html[data-vt-kind="list"]::view-transition-old(.vt-stagger-3),
+html[data-vt-kind="list"]::view-transition-new(.vt-stagger-3) {
+  animation-delay: 72ms;
+}
+
+html[data-vt-kind="list"]::view-transition-group(.vt-stagger-4),
+html[data-vt-kind="list"]::view-transition-old(.vt-stagger-4),
+html[data-vt-kind="list"]::view-transition-new(.vt-stagger-4) {
+  animation-delay: 96ms;
+}
+
+html[data-vt-kind="list"]::view-transition-group(.vt-stagger-5),
+html[data-vt-kind="list"]::view-transition-old(.vt-stagger-5),
+html[data-vt-kind="list"]::view-transition-new(.vt-stagger-5) {
+  animation-delay: 120ms;
+}
+
+html[data-vt-kind="list"]::view-transition-group(.vt-stagger-6),
+html[data-vt-kind="list"]::view-transition-old(.vt-stagger-6),
+html[data-vt-kind="list"]::view-transition-new(.vt-stagger-6) {
+  animation-delay: 144ms;
+}
+
+html[data-vt-kind="list"]::view-transition-group(.vt-stagger-7),
+html[data-vt-kind="list"]::view-transition-old(.vt-stagger-7),
+html[data-vt-kind="list"]::view-transition-new(.vt-stagger-7) {
+  animation-delay: 168ms;
+}
+
+/* --- Detail: card identity → sheet header ---------------------------------
+ * Cards behind the sheet stay put (they are unchanged; animating them
+ * through the backdrop blur would read as noise). The identity block
+ * morphs, the sheet surface rises in under it, the backdrop fades.
+ * Closing keeps the Drawer slide-down exit — no reverse morph, matching
+ * iOS sheet dismissal. */
+html[data-vt-kind="detail"]::view-transition-group(.vault-card-vt),
+html[data-vt-kind="detail"]::view-transition-old(.vault-card-vt),
+html[data-vt-kind="detail"]::view-transition-new(.vault-card-vt) {
+  animation: none;
+}
+
+html[data-vt-kind="detail"]::view-transition-group(.vault-identity-vt) {
+  animation-duration: 340ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Crossfade shorter than the 340ms group move, overlapping enough
+ * that the identity never blinks out between old and new. */
+html[data-vt-kind="detail"]::view-transition-old(.vault-identity-vt) {
+  animation-duration: 200ms;
+  animation-timing-function: ease-out;
+}
+
+html[data-vt-kind="detail"]::view-transition-new(.vault-identity-vt) {
+  animation-duration: 240ms;
+  animation-delay: 40ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vault-detail-sheet-vt {
+  view-transition-name: vault-detail-sheet;
+  view-transition-class: vault-detail-sheet-vt;
+}
+
+.vault-detail-backdrop-vt {
+  view-transition-name: vault-detail-backdrop;
+  view-transition-class: vault-detail-backdrop-vt;
+}
+
+html[data-vt-kind="detail"]::view-transition-group(.vault-detail-sheet-vt),
+html[data-vt-kind="detail"]::view-transition-group(.vault-detail-backdrop-vt),
+html[data-vt-kind="detail"]::view-transition-old(.vault-detail-sheet-vt),
+html[data-vt-kind="detail"]::view-transition-old(.vault-detail-backdrop-vt) {
+  animation: none;
+}
+
+/* Rise only, no fade: the sheet is frosted glass, and fading its
+ * snapshot over the list turns both layers into illegible ghosts. */
+@keyframes vt-sheet-in {
+  from {
+    transform: translateY(28px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+html[data-vt-kind="detail"]::view-transition-new(.vault-detail-sheet-vt) {
+  animation: vt-sheet-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html[data-vt-kind="detail"]::view-transition-new(.vault-detail-backdrop-vt) {
+  animation: vt-fade-in 300ms ease both;
+}
+
+/* While the morph runs, the sheet must already sit at its final
+ * position in the "new" snapshot: suppress the Drawer slide-up enter
+ * (starting style = final snap transform, fully opaque) so the two
+ * animations never fight. Exit (data-ending-style) is untouched.
+ * This block sits after the desktop starting-style rule, so it wins
+ * there too at equal specificity. */
+.sheet-popup--vt-enter[data-starting-style] {
+  transform: translateY(
+    calc(
+      var(--drawer-snap-point-offset, 0px) +
+        var(--drawer-swipe-movement-y, 0px)
+    )
+  );
+  opacity: 1;
+}
+
+/* Belt and braces: the JS gate already refuses to start a transition
+ * under reduced motion; if one somehow runs (setting flipped mid-flight,
+ * future callers), it must not move. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation: none !important;
+  }
+}
