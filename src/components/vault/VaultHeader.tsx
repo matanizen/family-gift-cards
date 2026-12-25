@@ -51,12 +51,20 @@ export function VaultHeader({
   // on scroll up. Focus anywhere inside (search, bell, menu) holds it
   // expanded so it never shrinks under the user's hands / keyboard.
   const [focusWithin, setFocusWithin] = useState(false);
-  const { compact, scrolled } = useScrollChrome(focusWithin);
+  const { compact, scrolled, instant } = useScrollChrome(focusWithin);
 
   return (
     <header
       data-scroll-chrome={compact ? "compact" : "expanded"}
-      onFocus={() => setFocusWithin(true)}
+      data-instant={instant}
+      onFocus={(e) => {
+        // Only keyboard/text-entry focus holds the chrome expanded;
+        // a tap that merely focuses a button must not trigger the
+        // expansion animation under the user's finger.
+        if ((e.target as HTMLElement).matches(":focus-visible")) {
+          setFocusWithin(true);
+        }
+      }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
           setFocusWithin(false);
@@ -76,7 +84,7 @@ export function VaultHeader({
         <div
           aria-hidden="true"
           data-visible={scrolled}
-          className="scroll-edge-fade scroll-edge-fade--top absolute inset-x-6 -bottom-9 -z-10 h-9"
+          className="scroll-edge-fade scroll-edge-fade--top absolute inset-x-8 -bottom-5 -z-10 h-5"
         />
         {/* Top Row: Brand/Title + Clean 2-Orb Action Cluster (Mobile) */}
         <div className="flex items-center justify-between gap-3">

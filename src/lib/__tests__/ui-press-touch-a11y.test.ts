@@ -152,7 +152,11 @@ describe("touch targets ≥44px (issue #68)", () => {
     assert.match(readSrc("components/forms/TagEditor.tsx"), /h-11 w-11/);
     const filters = readSrc("components/vault/VaultFilterBar.tsx");
     assert.equal(filters.match(/min-h-11 shrink-0 rounded-full/g)?.length, 3);
-    assert.match(filters, /control-pill h-11 appearance-none/);
+    // Sort is a popover-menu button (not a native select): 44px pill
+    // trigger, 44px menu rows.
+    assert.match(filters, /control-pill inline-flex h-11/);
+    assert.match(filters, /role="menuitemradio"/);
+    assert.match(filters, /flex min-h-11 w-full items-center justify-between/);
   });
 });
 

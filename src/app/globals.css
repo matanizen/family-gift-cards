@@ -570,14 +570,21 @@ input[type="date"]::-webkit-date-and-time-value {
   transition: padding 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Scroll-edge fade (issue #70): replaces the hard divider where content
- * passes under floating chrome. Purely decorative gradient of the canvas
- * color — never intercepts touches, never carries text. Shown only once
- * content is actually beneath the chrome (data-visible). */
+/* Scroll-edge fade (issue #70, refined after production feedback):
+ * content dissolves under floating chrome instead of hitting a hard
+ * divider. A canvas-colored wash looked like a milky white band over
+ * saturated surfaces (the blue hero), so the effect is now mostly a
+ * masked backdrop blur — it softens whatever is beneath without
+ * painting it — plus a faint canvas tint for separation. Never
+ * intercepts touches, never carries text. Shown only once content is
+ * actually beneath the chrome (data-visible). Reduced transparency
+ * hides it entirely (see that block). */
 .scroll-edge-fade {
   pointer-events: none;
   opacity: 0;
   transition: opacity 240ms ease;
+  backdrop-filter: blur(7px) saturate(1.15);
+  -webkit-backdrop-filter: blur(7px) saturate(1.15);
 }
 
 .scroll-edge-fade[data-visible="true"] {
@@ -587,17 +594,36 @@ input[type="date"]::-webkit-date-and-time-value {
 .scroll-edge-fade--top {
   background-image: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--surface-canvas) 88%, transparent),
-    transparent
+    color-mix(in srgb, var(--surface-canvas) 34%, transparent),
+    transparent 78%
   );
+  mask-image: linear-gradient(to bottom, black, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, black, transparent);
 }
 
 .scroll-edge-fade--bottom {
   background-image: linear-gradient(
     to top,
-    color-mix(in srgb, var(--surface-canvas) 92%, transparent),
-    transparent
+    color-mix(in srgb, var(--surface-canvas) 40%, transparent),
+    transparent 78%
   );
+  mask-image: linear-gradient(to top, black, transparent);
+  -webkit-mask-image: linear-gradient(to top, black, transparent);
+}
+
+/* Instant chrome snap: a programmatic jump (tab switch scrolls to top
+ * instantly) must not animate the dock/header layout expansion while
+ * the tab indicator glides — animating max-width/padding/labels under
+ * a percentage-transform pill reads as a stuck, janky animation. The
+ * hook flags the jump frame with data-instant; layout transitions are
+ * suppressed for that frame only, the indicator keeps gliding. */
+[data-scroll-chrome][data-instant="true"] .chrome-capsule,
+[data-scroll-chrome][data-instant="true"] .chrome-collapse,
+[data-scroll-chrome][data-instant="true"] .dock-shrink,
+[data-scroll-chrome][data-instant="true"] .liquid-dock,
+[data-scroll-chrome][data-instant="true"] button,
+[data-scroll-chrome][data-instant="true"] img {
+  transition: none !important;
 }
 
 /* ============================================================================

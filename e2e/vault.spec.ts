@@ -1050,7 +1050,11 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     // 2. Smart Sort: highest balance first (Dream Card 400 -> BUYME 320 -> ZARA 249)
     const sortSelect = page.locator("#vault-sort-select");
     await expect(sortSelect).toBeVisible();
-    await sortSelect.selectOption("balance_desc");
+    const pickSort = async (value: string) => {
+      await sortSelect.click();
+      await page.locator(`[data-sort-option="${value}"]`).click();
+    };
+    await pickSort("balance_desc");
 
     const cardHeadings = page.locator("main article h3");
     await expect(cardHeadings.nth(0)).toContainText("Dream Card");
@@ -1058,20 +1062,22 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await expect(cardHeadings.nth(2)).toContainText("זיכוי החלפת בגדים");
 
     // 3. Smart Sort: soonest expiry first -> BUYME (earliest expiry) first, no-expiry items last
-    await sortSelect.selectOption("expiry_asc");
+    await pickSort("expiry_asc");
     await expect(cardHeadings.nth(0)).toContainText("BUYME ALL");
     await expect(cardHeadings.nth(1)).toContainText("זיכוי החלפת בגדים");
 
     // 4. Smart Sort: switching to Documents while on balance_desc auto-recovers & hides balance_desc
-    await sortSelect.selectOption("balance_desc");
+    await pickSort("balance_desc");
     await page.locator("#desktop-nav-documents").click();
-    await expect(sortSelect).toHaveValue("newest");
+    await expect(sortSelect).toHaveAttribute("data-value", "newest");
+    await sortSelect.click();
     await expect(
-      sortSelect.locator('option[value="balance_desc"]')
+      page.locator('[data-sort-option="balance_desc"]')
     ).toHaveCount(0);
+    await page.keyboard.press("Escape");
 
     // Hebrew alphabetical sort on Documents works cleanly
-    await sortSelect.selectOption("title_asc");
+    await pickSort("title_asc");
     await expect(cardHeadings.nth(0)).toContainText("ביטוח דירה ותכולה");
 
     // 5. Family Activity Attribution: deduct ₪20 on BUYME -> actorName appears in balance header & history

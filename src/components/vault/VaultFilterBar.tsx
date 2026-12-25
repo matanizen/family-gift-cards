@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertTriangle, ArrowUpDown, Tag, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, ArrowUpDown, Check, ChevronDown, Tag, X } from "lucide-react";
 import type {
   VaultNavTab,
   VaultSummaryMetrics,
@@ -34,6 +35,131 @@ const VOUCHER_FILTER_PILLS: { id: VaultVoucherFilter; label: string }[] = [
   { id: "store_credit", label: "זיכויים" },
   { id: "used", label: "נוצלו" },
 ];
+
+/**
+ * Sort picker as a compact popover menu instead of a native <select>:
+ * the native iOS menu rendered as a big grey block, and a tapped select
+ * matches :focus-visible, leaving the blue focus ring hanging after
+ * touch. A button only rings for keyboard focus. Menu follows the
+ * MobileHeaderMenu popover pattern (solid surface, check on active).
+ */
+function SortMenu({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly { id: VaultSortOption; label: string }[];
+  value: VaultSortOption;
+  onChange: (sort: VaultSortOption) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const activeLabel = options.find((o) => o.id === value)?.label ?? "";
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
+
+  const closeAndRefocus = () => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
+
+  const onMenuKeyDown = (e: React.KeyboardEvent) => {
+    const idx = itemRefs.current.findIndex((el) => el === document.activeElement);
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeAndRefocus();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const dir = e.key === "ArrowDown" ? 1 : -1;
+      const next = (idx + dir + options.length) % options.length;
+      itemRefs.current[next]?.focus();
+    } else if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      itemRefs.current[e.key === "Home" ? 0 : options.length - 1]?.focus();
+    } else if (e.key === "Tab") {
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div ref={containerRef} className="relative shrink-0">
+      <button
+        ref={buttonRef}
+        id="vault-sort-select"
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls="vault-sort-menu"
+        aria-label={`מיון פריטים: ${activeLabel}`}
+        data-value={value}
+        onClick={() => setOpen((prev) => !prev)}
+        onKeyDown={(e) => {
+          if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !open) {
+            e.preventDefault();
+            setOpen(true);
+            requestAnimationFrame(() => {
+              const i = options.findIndex((o) => o.id === value);
+              itemRefs.current[Math.max(0, i)]?.focus();
+            });
+          }
+        }}
+        className="control-pill inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-base font-medium text-ink-secondary transition-colors hover:text-ink sm:text-xs"
+      >
+        <ArrowUpDown className="h-3.5 w-3.5 text-ink-muted" aria-hidden="true" />
+        <span>{activeLabel}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={`h-3.5 w-3.5 text-ink-muted transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+
+      {open && (
+        <div
+          id="vault-sort-menu"
+          role="menu"
+          aria-label="מיון פריטים"
+          onKeyDown={onMenuKeyDown}
+          className="popover-surface animate-popover-in absolute end-0 top-[calc(100%+0.5rem)] z-50 w-56 max-w-[calc(100vw-2rem)] rounded-[22px] p-1.5"
+        >
+          {options.map((opt, i) => {
+            const active = opt.id === value;
+            return (
+              <button
+                key={opt.id}
+                ref={(el) => {
+                  itemRefs.current[i] = el;
+                }}
+                type="button"
+                role="menuitemradio"
+                aria-checked={active}
+                data-sort-option={opt.id}
+                onClick={() => {
+                  onChange(opt.id);
+                  closeAndRefocus();
+                }}
+                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-3 py-2 text-start text-sm transition-colors hover:bg-subtle/80 active:scale-[0.99] ${
+                  active ? "font-semibold text-brand-text" : "font-medium text-ink"
+                }`}
+              >
+                <span>{opt.label}</span>
+                {active && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function VaultFilterBar({
   activeTab,
@@ -235,27 +361,16 @@ export function VaultFilterBar({
         </div>
 
         {(visibleCount > 1 || effectiveSortBy !== "newest") && (
-          <label className="relative inline-flex shrink-0 items-center">
-            <ArrowUpDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-ink-muted" />
-            <select
-              id="vault-sort-select"
-              aria-label="מיון פריטים"
-              value={effectiveSortBy}
-              onChange={(e) => onSortChange(e.target.value as VaultSortOption)}
-              className="control-pill h-11 appearance-none rounded-full pr-7.5 pl-3 text-base font-medium text-ink-secondary transition-colors sm:text-xs"
-            >
-              {VAULT_SORT_OPTIONS.filter(
-                (opt) =>
-                  !opt.vouchersOnly ||
-                  activeTab !== "documents" ||
-                  Boolean(searchQuery)
-              ).map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SortMenu
+            options={VAULT_SORT_OPTIONS.filter(
+              (opt) =>
+                !opt.vouchersOnly ||
+                activeTab !== "documents" ||
+                Boolean(searchQuery)
+            )}
+            value={effectiveSortBy}
+            onChange={onSortChange}
+          />
         )}
       </div>
     </>
