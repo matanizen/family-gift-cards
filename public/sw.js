@@ -254,3 +254,5 @@ self.addEventListener("notificationclick", (event) => {
       })
   );
 });
+
+// Logo refresh: static cache bumped so clients fetch the V-monogram icons.
