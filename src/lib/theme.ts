@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import {
+  DARK_CANVAS_COLOR,
+  LIGHT_CANVAS_COLOR,
+  THEME_COOKIE_NAME,
+} from "@/lib/manifest-colors";
 
 export type ThemePreference = "system" | "light" | "dark";
 
@@ -34,7 +39,20 @@ export function applyThemePreference(pref: ThemePreference): void {
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-color-scheme: dark)").matches;
   const resolvedDark = pref === "dark" || (pref === "system" && prefersDark);
-  const metaColor = resolvedDark ? "#0a1018" : "#edf2f8";
+  const metaColor = resolvedDark ? DARK_CANVAS_COLOR : LIGHT_CANVAS_COLOR;
+
+  // Mirror the choice into a cookie so the manifest route can serve
+  // launch colors for the chosen mode (issue #69); localStorage alone
+  // is invisible to the server.
+  try {
+    const secure =
+      typeof window !== "undefined" && window.location.protocol === "https:"
+        ? "; secure"
+        : "";
+    document.cookie = `${THEME_COOKIE_NAME}=${pref}; path=/; max-age=31536000; samesite=lax${secure}`;
+  } catch {
+    // Ignore cookie restrictions; manifest falls back to the client hint.
+  }
   const allThemeMetas = document.querySelectorAll<HTMLMetaElement>(
     'meta[name="theme-color"]'
   );
@@ -43,9 +61,9 @@ export function applyThemePreference(pref: ThemePreference): void {
       if (pref === "system") {
         const media = tag.getAttribute("media") ?? "";
         if (media.includes("dark")) {
-          tag.content = "#0a1018";
+          tag.content = DARK_CANVAS_COLOR;
         } else if (media.includes("light")) {
-          tag.content = "#edf2f8";
+          tag.content = LIGHT_CANVAS_COLOR;
         } else {
           tag.content = metaColor;
         }

@@ -7,6 +7,19 @@ import type { VaultItem } from "@/types/vault";
  * In Phase 2, this will be replaced by live queries against Supabase PostgreSQL
  * protected by Google OAuth + Row-Level Security (RLS).
  */
+/**
+ * Demo expiry dates are relative to today (issue #69 CI fix): hard-coded
+ * dates turned into a time bomb — demo-buyme-1 expired on 2026-12-24 and
+ * three e2e specs that assume it is active/expiring-soon started failing
+ * on main. Offsets preserve the original ordering and "expiring soon"
+ * semantics forever.
+ */
+function daysFromNow(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 export const DEMO_VAULT_ITEMS: VaultItem[] = [
   {
     id: "demo-buyme-1",
@@ -14,7 +27,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
     title: "BUYME ALL — מתנת חג",
     merchantOrIssuer: "BUYME",
     status: "active",
-    expiresAt: "2026-12-24",
+    expiresAt: daysFromNow(14),
     tags: ["מתנה", "מסעדות", "קניות"],
     notes: "ניתן למימוש במסעדות, אופנה וחנויות רשת. כדאי לנצל לפני סוף החודש!",
     attachments: [
@@ -55,7 +68,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
     title: "Dream Card — קבוצת פוקס",
     merchantOrIssuer: "FOX / Dream Card",
     status: "active",
-    expiresAt: "2027-08-31",
+    expiresAt: daysFromNow(250),
     tags: ["אופנה", "ילדים", "בית"],
     notes: "תקף ב-FOX, FOX Home, Terminal X, American Eagle וללין.",
     attachments: [],
@@ -75,7 +88,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
     title: "זיכוי החלפת בגדים",
     merchantOrIssuer: "ZARA",
     status: "active",
-    expiresAt: "2027-01-10",
+    expiresAt: daysFromNow(31),
     tags: ["אופנה"],
     notes: "התקבל בסניף עזריאלי תל אביב. צילום הקבלה מצורף.",
     attachments: [
@@ -123,7 +136,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
     title: "פוליסת ביטוח חובה ומקיף — רכב משפחתי",
     merchantOrIssuer: "ביטוח ישיר",
     status: "active",
-    expiresAt: "2027-03-01",
+    expiresAt: daysFromNow(67),
     tags: ["רכב", "ביטוח", "2026-2027"],
     notes: "כולל גרירה ושמשות. טלפון מוקד חירום: *5555.",
     attachments: [
@@ -154,7 +167,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
     title: "ביטוח דירה ותכולה",
     merchantOrIssuer: "הפניקס",
     status: "active",
-    expiresAt: "2027-06-15",
+    expiresAt: daysFromNow(173),
     tags: ["בית", "ביטוח"],
     notes: "מכסה נזקי צנרת ורעידת אדמה.",
     attachments: [
@@ -179,7 +192,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
     title: "תעודת אחריות — מכונת כביסה Bosch",
     merchantOrIssuer: "CSB / בוש",
     status: "active",
-    expiresAt: "2029-05-10",
+    expiresAt: daysFromNow(868),
     tags: ["אחריות", "מוצרי חשמל"],
     notes: "אחריות מורחבת ל-3 שנים + חשבונית קנייה.",
     attachments: [
@@ -204,7 +217,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
     title: "שובר ארוחת בוקר זוגית",
     merchantOrIssuer: "בנדיקט",
     status: "used",
-    expiresAt: "2026-12-31",
+    expiresAt: daysFromNow(7),
     tags: ["מסעדות"],
     notes: "נוצל במלואו בנובמבר.",
     attachments: [],

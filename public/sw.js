@@ -4,8 +4,10 @@ const STATIC_CACHE = "family-vault-static-v1";
 const PAGES_CACHE = "family-vault-pages-v1";
 const ACTIVE_CACHES = new Set([STATIC_CACHE, PAGES_CACHE]);
 
+// The manifest is deliberately not precached/cached: its launch colors
+// resolve per theme cookie/client hint (issue #69), so a cached copy
+// would pin the splash to whichever mode was active at install time.
 const PRECACHE_ASSETS = [
-  "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/apple-touch-icon.png",
@@ -16,7 +18,6 @@ function isCacheableStaticPath(pathname) {
     pathname.startsWith("/_next/static/") ||
     pathname.startsWith("/icons/") ||
     pathname === "/apple-touch-icon.png" ||
-    pathname === "/manifest.webmanifest" ||
     pathname === "/favicon.ico"
   );
 }
@@ -58,6 +59,11 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Never intercept the manifest: launch colors are per-theme (issue #69)
+  if (url.pathname === "/manifest.webmanifest") {
+    return;
+  }
 
   // Never cache API, OAuth callback, login, or unauthorized routes
   if (

@@ -1,11 +1,26 @@
 import type { MetadataRoute } from "next";
+import { cookies, headers } from "next/headers";
+import {
+  resolveManifestColors,
+  THEME_COOKIE_NAME,
+} from "@/lib/manifest-colors";
 
 /**
  * Web App Manifest (served automatically by Next.js at /manifest.webmanifest).
  * This tells iOS Safari and Android/Desktop browsers how the site behaves when
  * saved to the Home Screen as a Progressive Web App (PWA).
+ *
+ * background_color/theme_color resolve per request (issue #69): manual
+ * theme cookie first, then the prefers-color-scheme client hint, so a
+ * dark-mode launch splash is dark instead of flashing light. The service
+ * worker deliberately does not cache this response (see public/sw.js).
  */
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const [cookieStore, headerStore] = await Promise.all([cookies(), headers()]);
+  const colors = resolveManifestColors(
+    cookieStore.get(THEME_COOKIE_NAME)?.value,
+    headerStore.get("sec-ch-prefers-color-scheme"),
+  );
   return {
     name: "הכספת המשפחתית",
     short_name: "הכספת",
@@ -16,8 +31,8 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "any",
     dir: "rtl",
     lang: "he",
-    background_color: "#edf2f8",
-    theme_color: "#007aff",
+    background_color: colors.background_color,
+    theme_color: colors.theme_color,
     icons: [
       {
         src: "/icons/icon-192.png",

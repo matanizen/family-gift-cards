@@ -56,7 +56,7 @@ function ratio(a: Rgb, b: Rgb): number {
 }
 
 function token(source: string, name: string): Rgb {
-  const match = source.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`));
+  const match = source.match(new RegExp(`${name}:\\s*(?:light-dark\\()?\\s*(#[0-9a-fA-F]{6})`));
   assert.ok(match, `token ${name} not found`);
   return hex(match[1]);
 }
@@ -114,8 +114,10 @@ describe("hover gating + press feedback (issue #66)", () => {
   });
 
   it("reduced motion: press is opacity-only, no scale anywhere", () => {
+    // From the first reduced-motion block onward (several blocks now:
+    // modal, press, and the global floor from issue #69).
     const reduced = css.slice(
-      css.lastIndexOf("@media (prefers-reduced-motion: reduce)"),
+      css.indexOf("@media (prefers-reduced-motion: reduce)"),
     );
     assert.match(
       reduced,
@@ -223,8 +225,12 @@ describe("focus-visible ≥3:1 + scroll margin (issue #68)", () => {
         `light ring on ${bg}: ${ratio(light, hex(bg)).toFixed(2)}:1`,
       );
     }
-    const darkCss = css.slice(css.indexOf(':root[data-theme="dark"]'));
-    const dark = token(darkCss, "--focus-ring");
+    // Single light-dark(light, dark) declaration (issue #69).
+    const darkMatch = css.match(
+      /--focus-ring:\s*light-dark\(#[0-9a-fA-F]{6},\s*(#[0-9a-fA-F]{6})\)/,
+    );
+    assert.ok(darkMatch, "dark --focus-ring not found");
+    const dark = hex(darkMatch[1]);
     for (const bg of ["#ffffff", "#15202e", "#0a1018", "#000000"]) {
       assert.ok(
         ratio(dark, hex(bg)) >= 3,
