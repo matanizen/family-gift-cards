@@ -118,7 +118,7 @@ describe("forms & aria wiring (#74)", () => {
       .filter(({ source }) => source.includes('role="button"'))
       .map(({ file }) => file);
     assert.deepEqual(offenders, []);
-    assert.match(read("components/VaultItemCard.tsx"), /card-open absolute/);
+    assert.match(read("components/VaultItemCard.tsx"), /card-open pointer-events-none absolute/);
   });
 
   it("decorative icons stay hidden: no icon gets an accessible name", () => {
