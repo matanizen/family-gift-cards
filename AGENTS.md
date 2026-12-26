@@ -82,6 +82,7 @@ small. It loads automatically:
 - `.agents/rules/encryption.md` — when a task involves encryption / E2EE /
   household keys / envelope crypto
 - `.agents/skills/fix-issue-to-pr/` — the issue → fix → verify → PR workflow
+- `.agents/skills/verify-app/` — run the app in demo mode, walk critical flows, attach verification evidence (tests + before/after screenshots) to every PR
 
 If a task clearly falls in one of those areas but the rule didn't load,
 read the file before writing code.
