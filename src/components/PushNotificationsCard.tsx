@@ -273,123 +273,118 @@ export function PushNotificationsCard({
   };
 
   return (
-    <div
+    <section
       id="push-notifications-card"
-      className="rounded-card bg-brand-soft/50 p-4"
+      aria-label="התראות אפליקציה למכשיר"
+      className="rounded-card bg-card-solid p-4"
     >
-      <div className="flex items-start gap-3">
-        <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand-text">
-          <BellRing className="h-4.5 w-4.5" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs type-title text-ink">
-              התראות אפליקציה למכשיר (Push)
-            </h3>
-            {subscription && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-caption font-bold text-success">
-                <CheckCircle2 className="h-3 w-3" />
-                פעיל
-              </span>
-            )}
-          </div>
-
-          <p className="mt-1 text-caption leading-relaxed text-ink-secondary">
-            התראה למסך הנעילה באייפון ובדפדפן 30, 7 ו-1 ימים לפני פג תוקף
-            של שובר או ביטוח.
-          </p>
-
-          {envState === "ios_browser_only" && (
-            <div className="mt-2.5 flex items-start gap-2 rounded-control border border-hairline bg-card/90 px-3 py-2.5 text-caption text-ink-secondary">
-              <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
-              <span>
-                כדי להפעיל התראות באייפון, לחץ על כפתור השיתוף בספארי{" "}
-                <strong className="text-ink">← הוסף למסך הבית</strong>, ופתח את{" "}
-                <strong className="text-ink">הכספת המשפחתית</strong> מהאייקון
-                במסך הבית.
-              </span>
-            </div>
-          )}
-
-          {envState === "unsupported" && (
-            <p className="mt-2 text-caption text-ink-muted">
-              הדפדפן או המכשיר הנוכחי אינם תומכים בהתראות Push.
-            </p>
-          )}
-
-          {envState === "missing_vapid" && (
-            <p className="mt-2 rounded-control border border-hairline bg-card/90 px-3 py-2 text-caption text-ink-secondary">
-              {SERVICE_UNAVAILABLE_MESSAGE}
-            </p>
-          )}
-
-          {envState === "denied" && (
-            <p className="mt-2 text-caption font-medium text-danger">
-              ההתראות חסומות בהגדרות המכשיר/הדפדפן. יש לאפשר התראות עבור הכספת
-              המשפחתית בהגדרות (Settings → Notifications) ולרענן.
-            </p>
-          )}
-
-          {envState === "ready" && (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              {subscription ? (
-                <>
-                  <GlassButton
-                    id="send-test-push-button"
-                    variant="brand"
-                    size="sm"
-                    loading={busy === "testing"}
-                    disabled={busy !== null}
-                    className="px-4"
-                    icon={<Send className="h-3.5 w-3.5" />}
-                    onClick={handleSendTestPush}
-                  >
-                    <span>שלח התראת בדיקה</span>
-                  </GlassButton>
-                  <GlassButton
-                    id="disable-push-button"
-                    variant="glass"
-                    size="sm"
-                    loading={busy === "unsubscribing"}
-                    disabled={busy !== null}
-                    className="hover:border-danger hover:text-danger"
-                    icon={<BellOff className="h-3.5 w-3.5" />}
-                    onClick={handleDisablePush}
-                  >
-                    <span>כבה</span>
-                  </GlassButton>
-                </>
-              ) : (
-                <GlassButton
-                  id="enable-push-button"
-                  variant="brand"
-                  size="sm"
-                  loading={busy === "subscribing"}
-                  disabled={busy !== null}
-                  className="px-4"
-                  icon={<BellRing className="h-3.5 w-3.5" />}
-                  onClick={handleEnablePush}
-                >
-                  <span>הפעל התראות במכשיר זה</span>
-                </GlassButton>
-              )}
-            </div>
-          )}
-
-          {statusMessage && (
-            <p
-              role="status"
-              className={`mt-2 text-caption font-medium ${
-                statusMessage.kind === "success"
-                  ? "text-success"
-                  : "text-danger"
-              }`}
-            >
-              {statusMessage.text}
-            </p>
-          )}
-        </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <BellRing className="h-4 w-4 shrink-0 text-brand-text" />
+        <h3 className="text-subhead type-title text-ink">
+          התראות אפליקציה למכשיר (Push)
+        </h3>
+        {subscription && (
+          <span className="ms-auto inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-caption type-title text-success">
+            <CheckCircle2 className="h-3 w-3" />
+            פעיל
+          </span>
+        )}
       </div>
-    </div>
+
+      <p className="mt-1 text-footnote type-body leading-relaxed text-ink-secondary">
+          התראה למסך הנעילה באייפון ובדפדפן 30, 7 ו-1 ימים לפני פג תוקף
+          של שובר או ביטוח.
+      </p>
+
+      {envState === "ios_browser_only" && (
+        <div className="mt-3 flex items-start gap-2 rounded-control bg-subtle/80 px-3 py-2.5 text-caption type-body text-ink-secondary">
+          <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
+          <span>
+            כדי להפעיל התראות באייפון, לחץ על כפתור השיתוף בספארי{" "}
+            <strong className="text-ink">← הוסף למסך הבית</strong>, ופתח את{" "}
+            <strong className="text-ink">הכספת המשפחתית</strong> מהאייקון
+            במסך הבית.
+          </span>
+        </div>
+      )}
+
+      {envState === "unsupported" && (
+        <p className="mt-2 text-caption type-body text-ink-muted">
+          הדפדפן או המכשיר הנוכחי אינם תומכים בהתראות Push.
+        </p>
+      )}
+
+      {envState === "missing_vapid" && (
+        <p className="mt-3 rounded-control bg-subtle/80 px-3 py-2 text-caption type-body text-ink-secondary">
+          {SERVICE_UNAVAILABLE_MESSAGE}
+        </p>
+      )}
+
+      {envState === "denied" && (
+        <p className="mt-2 text-caption type-body text-danger">
+          ההתראות חסומות בהגדרות המכשיר/הדפדפן. יש לאפשר התראות עבור הכספת
+          המשפחתית בהגדרות (Settings → Notifications) ולרענן.
+        </p>
+      )}
+
+      {envState === "ready" && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {subscription ? (
+            <>
+              <GlassButton
+                id="send-test-push-button"
+                variant="brand"
+                size="sm"
+                loading={busy === "testing"}
+                disabled={busy !== null}
+                className="px-4"
+                icon={<Send className="h-3.5 w-3.5" />}
+                onClick={handleSendTestPush}
+              >
+                <span>שלח התראת בדיקה</span>
+              </GlassButton>
+              <GlassButton
+                id="disable-push-button"
+                variant="glass"
+                size="sm"
+                loading={busy === "unsubscribing"}
+                disabled={busy !== null}
+                className="hover:border-danger hover:text-danger"
+                icon={<BellOff className="h-3.5 w-3.5" />}
+                onClick={handleDisablePush}
+              >
+                <span>כבה</span>
+              </GlassButton>
+            </>
+          ) : (
+            <GlassButton
+              id="enable-push-button"
+              variant="brand"
+              size="sm"
+              loading={busy === "subscribing"}
+              disabled={busy !== null}
+              className="px-4"
+              icon={<BellRing className="h-3.5 w-3.5" />}
+              onClick={handleEnablePush}
+            >
+              <span>הפעל התראות במכשיר זה</span>
+            </GlassButton>
+          )}
+        </div>
+      )}
+
+      {statusMessage && (
+        <p
+          role="status"
+          className={`mt-2 text-caption font-medium ${
+            statusMessage.kind === "success"
+              ? "text-success"
+              : "text-danger"
+          }`}
+        >
+          {statusMessage.text}
+        </p>
+      )}
+    </section>
   );
 }
