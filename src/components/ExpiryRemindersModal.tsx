@@ -176,7 +176,7 @@ export function ExpiryRemindersModal({
     return (
       <li
         key={item.id}
-        className="flex items-center justify-between gap-2.5 rounded-card border border-hairline/80 bg-card-solid shadow-card p-3 transition-colors duration-fast ease-house hover:border-border-strong"
+        className="flex items-center justify-between gap-2.5 rounded-card bg-card-solid p-3 transition-colors duration-fast ease-house hover:bg-subtle"
       >
         <button
           type="button"
@@ -186,7 +186,7 @@ export function ExpiryRemindersModal({
           }}
           className="flex min-w-0 flex-1 items-start gap-2.5 text-right"
         >
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-subtle/85 text-brand-text">
+          <div className="mt-0.5 flex h-9 w-6 shrink-0 items-center justify-center text-brand-text">
             {item.itemType === "gift_card" && <Gift className="h-4 w-4" />}
             {item.itemType === "store_credit" && (
               <ReceiptText className="h-4 w-4" />
@@ -264,10 +264,10 @@ export function ExpiryRemindersModal({
 
       {/* Batch Apple/Google Calendar Export Banner */}
       {allFutureExpiring.length > 0 && (
-        <div className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
+        <div className="rounded-card bg-card-solid p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <div className="text-xs font-bold text-brand-text">
+              <div className="text-xs type-title text-brand-text">
                 סנכרון ליומן האייפון / Google Calendar
               </div>
               <p className="mt-0.5 text-caption leading-relaxed text-ink-secondary">
@@ -293,7 +293,7 @@ export function ExpiryRemindersModal({
         <div className="space-y-5">
           {expired.length > 0 && (
             <section aria-label="פריטים שפג תוקפם">
-              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-danger">
+              <h3 className="mb-2 flex items-center gap-1.5 text-xs type-title text-danger">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 <span>פג תוקף — דורש בדיקה ({expired.length})</span>
               </h3>
@@ -305,7 +305,7 @@ export function ExpiryRemindersModal({
 
           {soon30.length > 0 && (
             <section aria-label="פג תוקף ב-30 הימים הקרובים">
-              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-warning">
+              <h3 className="mb-2 flex items-center gap-1.5 text-xs type-title text-warning">
                 <Clock className="h-3.5 w-3.5" />
                 <span>פג תוקף ב-30 הימים הקרובים ({soon30.length})</span>
               </h3>
@@ -317,7 +317,7 @@ export function ExpiryRemindersModal({
 
           {upcoming90.length > 0 && (
             <section aria-label="תפוגות קרובות בטווח 31 עד 90 ימים">
-              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-ink-secondary">
+              <h3 className="mb-2 flex items-center gap-1.5 text-xs type-title text-ink-secondary">
                 <Bell className="h-3.5 w-3.5 text-brand-text" />
                 <span>תפוגות קרובות (31–90 ימים) ({upcoming90.length})</span>
               </h3>
@@ -338,11 +338,11 @@ export function ExpiryRemindersModal({
       )}
 
       {/* Automated Daily Email Reminders Info / Admin Test */}
-      <div className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
+      <div className="rounded-card bg-card-solid p-4">
         <div className="flex items-start gap-2.5">
           <Mail className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-bold text-ink">
+            <div className="text-xs type-title text-ink">
               התראות מייל אוטומטיות למשפחה
             </div>
             <p className="mt-1 text-caption leading-relaxed text-ink-secondary">

@@ -10,8 +10,8 @@ import {
   Lock,
   Plus,
   ShieldCheck,
-  Sparkles,
   Users,
+  Vault,
 } from "lucide-react";
 import { createHouseholdAction } from "@/app/actions/household";
 import { SignOutButton } from "@/components/SignOutButton";
@@ -137,7 +137,7 @@ export function OnboardingClient({
           className="rounded-card shadow-raised ring-1 ring-white/50"
         />
 
-        <h1 className="mt-4 text-2xl font-bold tracking-tight text-ink">
+        <h1 className="mt-4 text-2xl type-title tracking-tight text-ink">
           {hasExistingVault
             ? "יצירת כספת משפחתית נוספת"
             : "הכספת המשפחתית"}
@@ -171,7 +171,7 @@ export function OnboardingClient({
         role="tablist"
         onKeyDown={onTabListKeyDown}
         aria-label="בחירת פעולה"
-        className="mt-6 rounded-full bg-subtle/85 p-1"
+        className="mt-6 rounded-full bg-subtle/80 p-1"
       >
         <div className="relative grid grid-cols-2">
           <span
@@ -274,7 +274,7 @@ export function OnboardingClient({
             size="lg"
             fullWidth
             loading={submitting}
-            icon={<Sparkles className="h-4 w-4" />}
+            icon={<Vault className="h-4 w-4" />}
           >
             <span>
               {submitting ? "יוצר כספת..." : "צור כספת משפחתית חדשה"}

@@ -766,7 +766,7 @@ export function AddItemModal({
             <div className="flex items-center gap-2.5">
               <Drawer.Title
                 id="add-item-title"
-                className="text-lg font-bold tracking-tight text-ink"
+                className="text-lg type-title tracking-tight text-ink"
               >
                 {isEdit ? "עריכת פריט" : "הוספה לכספת"}
               </Drawer.Title>
@@ -819,7 +819,7 @@ export function AddItemModal({
 
           {/* Dynamic Item Type Picker (Create Mode only) with Gliding Liquid Glass Indicator */}
           {!isEdit && (
-            <div className="rounded-card bg-subtle/75 p-1.5">
+            <div className="rounded-card bg-subtle/70 p-1.5">
               <div className="relative grid grid-cols-3">
                 <span
                   aria-hidden="true"
@@ -1032,12 +1032,12 @@ export function AddItemModal({
               <div
                 id="duplicate-warning-banner"
                 role="status"
-                className="flex flex-col gap-2.5 rounded-control border border-warning/35 bg-warning-soft px-3.5 py-3 text-xs text-warning sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2.5 rounded-control border border-warning/30 bg-warning-soft px-3.5 py-3 text-xs text-warning sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-start gap-2">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   <div className="min-w-0">
-                    <div className="font-bold">
+                    <div className="type-title">
                       שים לב — כבר קיים פריט עם {dup.reason} בכספת
                     </div>
                     <div className="mt-0.5 truncate text-caption opacity-90">
@@ -1080,7 +1080,7 @@ export function AddItemModal({
             id="submit-add-item"
             type="submit"
             disabled={scanStatus === "scanning" || preparingFiles || saving}
-            className="liquid-brand-btn flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold disabled:opacity-60"
+            className="liquid-brand-btn flex h-12 w-full items-center justify-center gap-2 rounded-control text-sm font-semibold disabled:opacity-60"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
             <span>

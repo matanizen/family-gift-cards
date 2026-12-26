@@ -1,11 +1,14 @@
 import { encodePng, type RgbaImage } from "@/lib/splash";
 
 /**
- * V-monogram logo, rendered in code from the same geometry as
- * public/icons/logo.svg (the design source of truth) instead of
- * committed as binary PNGs — the GitHub connector used to ship this
- * repo cannot transport binary files (they land as base64 text), and
- * rendering keeps every icon size pixel-consistent with the SVG.
+ * V-monogram logo, rendered in code instead of committed as binary
+ * PNGs — the GitHub connector used to ship this repo cannot transport
+ * binary files (they land as base64 text), and rendering keeps every
+ * icon size pixel-consistent. LOGO_COLORS below is the single source
+ * for the mark's colors in code (OpenGraph imports it; the static
+ * src/app/icon.svg favicon mirrors these values by hand — keep in sync).
+ * The old public/icons/logo.svg duplicate was removed: nothing
+ * referenced it.
  *
  * Geometry on a 1024 grid: navy diagonal gradient, white + sky-blue
  * V strokes (width 104, round caps, vertex at 512,748), gold slot
@@ -14,11 +17,27 @@ import { encodePng, type RgbaImage } from "@/lib/splash";
 
 type Rgb = [number, number, number];
 
-const BG_FROM: Rgb = [0x0d, 0x2f, 0x66];
-const BG_TO: Rgb = [0x07, 0x1a, 0x3d];
-const WHITE: Rgb = [0xff, 0xff, 0xff];
-const SKY: Rgb = [0x5e, 0xb1, 0xf5];
-const GOLD: Rgb = [0xd9, 0xa9, 0x4f];
+export const LOGO_COLORS = {
+  navyFrom: "#0d2f66",
+  navyTo: "#071a3d",
+  white: "#ffffff",
+  sky: "#5eb1f5",
+  gold: "#d9a94f",
+} as const;
+
+function hexRgb(hex: string): Rgb {
+  return [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+  ];
+}
+
+const BG_FROM = hexRgb(LOGO_COLORS.navyFrom);
+const BG_TO = hexRgb(LOGO_COLORS.navyTo);
+const WHITE = hexRgb(LOGO_COLORS.white);
+const SKY = hexRgb(LOGO_COLORS.sky);
+const GOLD = hexRgb(LOGO_COLORS.gold);
 
 function distToSegment(
   px: number,

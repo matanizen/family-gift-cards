@@ -30,7 +30,7 @@ export function ItemMetadataCard({
   onNotify,
 }: ItemMetadataCardProps) {
   return (
-    <div className="divide-y divide-hairline/70 overflow-hidden rounded-card border border-hairline/80 bg-card-solid shadow-card">
+    <div className="divide-y divide-hairline/70 overflow-hidden rounded-card bg-card-solid">
       {/* Row 1: Expiry Date + Inline Apple Calendar Reminder */}
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
@@ -131,7 +131,7 @@ export function ItemMetadataCard({
           href={redeemUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center justify-between px-4 py-3 text-sm font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-soft/45"
+          className="flex items-center justify-between px-4 py-3 text-sm font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-soft/40"
         >
           <span>מעבר לאתר המימוש</span>
           <ExternalLink className="h-4 w-4 shrink-0" />

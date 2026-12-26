@@ -147,19 +147,19 @@ export function McpBridgeCard({
   return (
     <section
       id="settings-mcp-bridge-card"
-      className="rounded-card border border-hairline/80 bg-card-solid shadow-card"
+      className="rounded-card bg-card-solid"
     >
       <button
         id="settings-mcp-bridge-toggle"
         type="button"
         aria-expanded={expanded}
         onClick={() => void handleToggleExpanded()}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-right transition-colors duration-fast ease-house hover:bg-brand-soft/35 rounded-card"
+        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-right transition-colors duration-fast ease-house hover:bg-brand-soft/30 rounded-card"
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <Bot className="h-4.5 w-4.5 shrink-0 text-brand-text" />
           <div className="min-w-0">
-            <div className="text-xs font-bold text-ink">
+            <div className="text-xs type-title text-ink">
               גישת קריאה לסוכני AI (MCP Bridge)
             </div>
             <div className="text-caption text-ink-muted">
@@ -176,7 +176,7 @@ export function McpBridgeCard({
 
       {expanded && (
         <div className="space-y-3 border-t border-hairline/70 px-4 py-3.5">
-          <div className="flex items-start gap-2 rounded-control bg-brand-soft/35 p-3 text-caption leading-relaxed text-ink-secondary">
+          <div className="flex items-start gap-2 rounded-control bg-brand-soft/30 p-3 text-caption leading-relaxed text-ink-secondary">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
             <div>
               טוקנים אלו מאפשרים <strong className="text-ink">קריאה בלבד</strong>{" "}
@@ -221,7 +221,7 @@ export function McpBridgeCard({
               className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline bg-card px-2.5 py-1 text-caption font-semibold text-ink-secondary hover:border-brand hover:text-brand-text"
             >
               {copiedKey === "url" ? (
-                <Check className="h-3 w-3 text-emerald-600" />
+                <Check className="h-3 w-3 text-success" />
               ) : (
                 <Copy className="h-3 w-3" />
               )}
@@ -233,9 +233,9 @@ export function McpBridgeCard({
           {newRawSecret && (
             <div
               id="mcp-bridge-new-secret-box"
-              className="space-y-2 rounded-control border border-emerald-500/40 bg-emerald-500/10 p-3"
+              className="space-y-2 rounded-control border border-success/40 bg-success-soft p-3"
             >
-              <div className="text-caption font-bold text-emerald-700 dark:text-emerald-300">
+              <div className="text-caption type-title text-success">
                 הטוקן נוצר. העתק ושמור אותו עכשיו — הוא לא יוצג שוב:
               </div>
               <div

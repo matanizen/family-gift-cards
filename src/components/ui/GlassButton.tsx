@@ -12,18 +12,18 @@ export type GlassButtonVariant =
 export type GlassButtonSize = "xs" | "sm" | "md" | "lg";
 
 const VARIANT_CLASSES: Record<GlassButtonVariant, string> = {
-  brand: "liquid-brand-btn font-semibold",
-  glass: "control-pill font-semibold text-ink hover:text-brand-text",
+  brand: "liquid-brand-btn type-action",
+  glass: "control-pill type-action text-ink hover:text-brand-text",
   secondary:
-    "bg-subtle/85 font-semibold text-ink-secondary hover:bg-hairline hover:text-ink",
+    "bg-subtle/80 type-action text-ink-secondary hover:bg-hairline hover:text-ink",
   danger:
     // Hover strengthens the border instead of deepening the tint:
     // danger text on danger/20 drops below AA in dark mode (4.36:1).
-    "border border-danger/20 bg-danger-soft font-semibold text-danger hover:border-danger/45",
+    "border border-danger/20 bg-danger-soft type-action text-danger hover:border-danger/45",
   "danger-solid":
-    "bg-danger-solid font-semibold text-white shadow-card hover:opacity-95",
+    "bg-danger-solid type-action text-white shadow-card hover:opacity-hover",
   ghost:
-    "font-semibold text-ink-secondary hover:bg-subtle hover:text-ink",
+    "type-action text-ink-secondary hover:bg-subtle hover:text-ink",
 };
 
 const SIZE_CLASSES: Record<GlassButtonSize, string> = {
@@ -33,6 +33,15 @@ const SIZE_CLASSES: Record<GlassButtonSize, string> = {
   sm: "h-9 px-3.5 text-xs gap-1.5",
   md: "h-11 px-4 text-sm gap-2",
   lg: "h-12 px-5 text-sm gap-2",
+};
+
+// Pill budget: rounded-full is for chips/icon buttons/badges. Chip-sized
+// buttons (xs/sm) keep the pill; md/lg actions take the control radius.
+const RADIUS_CLASSES: Record<GlassButtonSize, string> = {
+  xs: "rounded-full",
+  sm: "rounded-full",
+  md: "rounded-control",
+  lg: "rounded-control",
 };
 
 const HIT_HEIGHT: Record<GlassButtonSize, string> = {
@@ -54,7 +63,8 @@ export function glassButtonClassName({
   className?: string;
 } = {}): string {
   return [
-    "inline-flex items-center justify-center rounded-full transition-control active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60",
+    "inline-flex items-center justify-center transition-control active:scale-[0.98] disabled:pointer-events-none disabled:opacity-muted",
+    RADIUS_CLASSES[size],
     VARIANT_CLASSES[variant],
     // Direct className use (links) keeps the 44px floor height.
     size === "xs" || size === "sm" ? "h-11" : SIZE_CLASSES[size],
@@ -92,7 +102,7 @@ export function GlassButton({
       type={type}
       disabled={disabled || loading}
       className={[
-        "compact-hit inline-flex items-center justify-center active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60",
+        "compact-hit inline-flex items-center justify-center active:scale-[0.98] disabled:pointer-events-none disabled:opacity-muted",
         HIT_HEIGHT[size],
         fullWidth ? "w-full" : "",
         className,
@@ -103,7 +113,8 @@ export function GlassButton({
     >
       <span
         className={[
-          "compact-visual inline-flex items-center justify-center rounded-full transition-control",
+          "compact-visual inline-flex items-center justify-center transition-control",
+          RADIUS_CLASSES[size],
           VARIANT_CLASSES[variant],
           SIZE_CLASSES[size],
           fullWidth ? "w-full" : "",

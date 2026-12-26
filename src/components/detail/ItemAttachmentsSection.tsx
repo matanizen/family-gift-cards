@@ -32,7 +32,7 @@ export function ItemAttachmentsSection({
   onDeleteAttachment,
 }: ItemAttachmentsSectionProps) {
   return (
-    <div className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-3.5">
+    <div className="rounded-card bg-card-solid p-3.5">
       <input
         ref={quickFileInputRef}
         id="quick-attach-input"
@@ -92,7 +92,7 @@ export function ItemAttachmentsSection({
             return (
               <li
                 key={att.id}
-                className="overflow-hidden rounded-control border border-hairline/75 bg-card/90"
+                className="overflow-hidden rounded-control border border-hairline/70 bg-card/90"
               >
                 {isImage && resolvedUrl && (
                   <button
@@ -108,7 +108,7 @@ export function ItemAttachmentsSection({
                       onError={() => onImageError(att.id)}
                       className="max-h-52 w-full rounded-control object-contain"
                     />
-                    <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-1 text-caption font-medium text-white opacity-90 transition-opacity duration-fast ease-house group-hover:opacity-100">
+                    <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1 text-caption font-medium text-white opacity-90 transition-opacity duration-fast ease-house group-hover:opacity-100">
                       <Expand className="h-3 w-3" />
                       הגדל
                     </span>
@@ -166,7 +166,7 @@ export function ItemAttachmentsSection({
           })}
         </ul>
       ) : (
-        <div className="rounded-control border border-dashed border-hairline/80 bg-subtle/35 px-3.5 py-2.5 text-center text-xs text-ink-muted">
+        <div className="rounded-control border border-dashed border-hairline/80 bg-subtle/30 px-3.5 py-2.5 text-center text-xs text-ink-muted">
           אין קבצים מצורפים. אפשר לצרף תמונות שובר או קבצי PDF.
         </div>
       )}

@@ -110,11 +110,10 @@ describe("dark-mode plumbing: single token source (issue #69)", () => {
       css,
       /@custom-variant dark \{\s*@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme="light"\]\) & \{\s*@slot;\s*\}\s*\}\s*:root\[data-theme="dark"\] & \{\s*@slot;/,
     );
-    // The variant has real consumers to drive.
-    const consumers = ["components/VaultItemCard.tsx", "components/McpBridgeCard.tsx"]
-      .map((file) => readRepo(join("src", file)))
-      .join("\n");
-    assert.match(consumers, /dark:/);
+    // No component needs a dark: color override anymore: the former
+    // consumers (VaultItemCard ring, McpBridgeCard emerald text) moved to
+    // themed tokens, which is the point of the single token source. The
+    // variant definition above stays for any future non-color use.
   });
 });
 
@@ -201,7 +200,7 @@ describe("reduced motion covers sheet, spin, transitions globally (issue #69)", 
       global,
       /\.sheet-popup,\s*\.dialog-popup,\s*\.modal-backdrop \{\s*transition-duration: 200ms !important;/,
     );
-    assert.match(global, /\.toast-motion\[data-exiting\] \{\s*animation-duration: 200ms !important;/);
+    assert.match(global, /\.animate-toast-in,\s*\.animate-toast-out \{\s*animation-duration: 200ms !important;/);
     // Dragging still tracks the finger 1:1.
     assert.match(global, /\.sheet-popup\[data-swiping\][\s\S]*?transition-duration: 0ms !important;/);
     // And the sheet itself is opacity-only (no slide) under reduced motion.

@@ -4,7 +4,7 @@
  * Pure and framework-free so the interruptible-exit state machine can be
  * unit-tested without rendering React. The CSS counterparts of these
  * durations/easing live in `src/app/globals.css` (`.modal-backdrop`,
- * `.sheet-popup`, `.dialog-popup`, `.toast-motion`); keep them in sync.
+ * `.sheet-popup`, `.dialog-popup`, `.animate-toast-out`); keep them in sync.
  */
 
 /** House easing curve (also used by tab/popover transitions). */

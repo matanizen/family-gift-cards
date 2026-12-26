@@ -73,7 +73,7 @@ export function FormField({
     <div className={className}>
       <label
         htmlFor={htmlFor}
-        className="mb-1.5 block text-xs font-semibold text-ink-secondary"
+        className="mb-1.5 block text-xs type-title text-ink-secondary"
       >
         {label}
         {required ? " *" : null}

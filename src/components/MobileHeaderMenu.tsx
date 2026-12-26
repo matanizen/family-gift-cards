@@ -145,7 +145,7 @@ export function MobileHeaderMenu({
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="truncate text-xs font-bold text-ink">
+                    <span className="truncate text-xs type-title text-ink">
                       {currentMember.householdName}
                     </span>
                     {households.length > 1 && (

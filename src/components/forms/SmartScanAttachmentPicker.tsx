@@ -11,7 +11,8 @@ import {
   Paperclip,
   Plus,
   RotateCcw,
-  Sparkles,
+  ScanLine,
+  ScanSearch,
   Trash2,
 } from "lucide-react";
 import type { VaultAttachment } from "@/types/vault";
@@ -57,7 +58,7 @@ export function SmartScanAttachmentPicker({
   onTriggerManualE2eeScan,
 }: SmartScanAttachmentPickerProps) {
   return (
-    <div className="min-w-0 space-y-2.5 rounded-card border border-dashed border-brand/35 bg-brand-soft/55 p-3.5">
+    <div className="min-w-0 space-y-2.5 rounded-card border border-dashed border-brand/30 bg-brand-soft/50 p-3.5">
       <input
         ref={fileInputRef}
         id="smart-scan-file-input"
@@ -76,7 +77,7 @@ export function SmartScanAttachmentPicker({
           onClick={() => fileInputRef.current?.click()}
           className="flex w-full items-center gap-3 text-right transition-opacity duration-fast ease-house disabled:opacity-60"
         >
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-brand/20 bg-brand-soft text-brand-text">
+          <div className="flex h-11 w-8 shrink-0 items-center justify-center text-brand-text">
             {scanStatus === "scanning" || preparingFiles ? (
               <Loader2 className="h-5 w-5 animate-spin" />
             ) : (
@@ -88,7 +89,7 @@ export function SmartScanAttachmentPicker({
               {isE2eeMode && !isEdit ? (
                 <Lock className="h-3.5 w-3.5 shrink-0" />
               ) : (
-                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <ScanLine className="h-3.5 w-3.5 shrink-0" />
               )}
               <span>
                 {isEdit
@@ -138,7 +139,7 @@ export function SmartScanAttachmentPicker({
               <div
                 key={att.id}
                 className={`flex items-center justify-between gap-2.5 rounded-control border border-hairline/80 bg-card/90 px-3 py-2 ${
-                  markedForRemoval ? "opacity-55" : ""
+                  markedForRemoval ? "opacity-disabled" : ""
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -193,7 +194,7 @@ export function SmartScanAttachmentPicker({
             return (
               <div
                 key={attachment.id}
-                className="flex items-center justify-between gap-2.5 rounded-control border border-brand/25 bg-card/90 px-3 py-2"
+                className="flex items-center justify-between gap-2.5 rounded-control border border-brand/20 bg-card/90 px-3 py-2"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   {isPdf ? (
@@ -273,7 +274,7 @@ export function SmartScanAttachmentPicker({
               }}
               className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-3 py-1.5 text-caption font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white disabled:opacity-50"
             >
-              <Sparkles className="h-3 w-3" />
+              <ScanSearch className="h-3 w-3" />
               <span>סרוק מתמונה (חד-פעמי)</span>
             </button>
           </div>

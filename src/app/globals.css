@@ -36,7 +36,8 @@
    * drift. Requires light-dark() support (Safari 17.5+, Chrome 123+). */
   color-scheme: light dark;
 
-  /* Apple iOS 26 Liquid Glass — Silver Mist & Ocean Blue */
+  /* Liquid Glass navigation over silver-mist surfaces; brand is the
+   * vault's own deep petrol ink (below), not iOS systemBlue. */
   --surface-canvas: light-dark(#edf2f8, #0a1018);
   --surface-card: light-dark(rgba(255, 255, 255, 0.74), rgba(22, 32, 46, 0.72));
   --surface-card-solid: light-dark(#ffffff, #15202e);
@@ -53,17 +54,37 @@
      it. All ≥ 4.5:1 for normal text (guarded by contrast-tokens.test). */
   --ink-muted: light-dark(#55687f, #7f91a8); /* light 5.08:1 canvas / 5.72:1 white */
 
-  --brand-primary: light-dark(#007aff, #2997ff); /* accent/fill identity only — not small text */
-  --brand-primary-hover: light-dark(#0062cc, #47a6ff);
-  --brand-text: light-dark(#005ec2, #47a6ff); /* light 4.84:1 soft/canvas; dark 4.87:1 soft/card */
+  /* Brand: deep petrol ink, sampled from the V-monogram's navy field
+   * (#0d2f66→#071a3d) shifted toward teal so it is the vault's own color,
+   * not iOS systemBlue (#007aff/#2997ff), and so the logo's gold slot
+   * (#d9a94f, --gold-mark) reads as its complement. Light primary on
+   * white 6.17:1 / canvas 5.48:1; dark primary on the dark card 7.03:1. */
+  --brand-primary: light-dark(#0f6b7a, #45b8cc); /* accent/fill identity only — not small text */
+  --brand-primary-hover: light-dark(#0c5a68, #63c7d6);
+  --brand-text: light-dark(#0a4f5e, #5ec8d8); /* light 6.98:1 soft/canvas, 9.16:1 white; dark 6.03:1 soft/card */
   /* Focus ring (issue #68): ≥3:1 against every adjacent surface — light
-     #007aff: white 4.02:1, canvas 3.57:1, black 5.23:1; dark #2997ff:
-     white 3.02:1, dark card 5.45:1, black 6.96:1. */
-  --focus-ring: light-dark(#007aff, #2997ff);
-  --brand-soft: light-dark(rgba(0, 122, 255, 0.11), rgba(41, 151, 255, 0.18));
+     #0f6b7a: white 6.17:1, canvas 5.48:1, black 3.40:1; dark uses the
+     mid petrol #2a9db3 (the bright dark primary would fail on white):
+     white 3.20:1, dark card 5.14:1, black 6.57:1. */
+  --focus-ring: light-dark(#0f6b7a, #2a9db3);
+  --brand-soft: light-dark(rgba(15, 107, 122, 0.11), rgba(69, 184, 204, 0.18));
 
   --accent-gold: light-dark(#8f5508, #ffb340);
   --accent-gold-soft: light-dark(rgba(255, 159, 10, 0.14), rgba(255, 179, 64, 0.16));
+  /* Logo gold slot + hero expiry capsule: tokenized so components never
+   * spell the hex. --gold-mark matches src/lib/logo.ts GOLD / icon.svg;
+   * the hero pair is the only gold that sits on the brand hero surface
+   * (#ffe08a on the capsule over the lightest hero point ≥ 7.4:1). */
+  --gold-mark: #d9a94f;
+  --gold-hero-text: #ffe08a;
+  --gold-hero-surface: #3a2a00;
+  /* Checkout code surface: pure white + near-black in BOTH modes —
+   * scanners need the quiet zone, so this pair never follows the theme.
+   * Chrome around the code uses the themed tokens; only the code box
+   * (and its grouped-code readout) uses this pair. */
+  --surface-code: #ffffff;
+  --ink-code: #111111;
+  --border-code: #d7dee8;
 
   --status-success: light-dark(#12713f, #32d74b);
   --status-success-soft: light-dark(rgba(48, 209, 88, 0.14), rgba(50, 215, 75, 0.16));
@@ -73,10 +94,10 @@
   --status-danger-soft: light-dark(rgba(255, 59, 48, 0.12), rgba(255, 69, 58, 0.18));
 
   /* Solid fills carrying white text — same in both modes. White ratios:
-     brand 5.80, danger 6.57, success 6.59, warning 5.80, gold 6.05,
+     brand 7.84, danger 6.57, success 6.59, warning 5.80, gold 6.05,
      WhatsApp 6.37; each still ≥ 4.5:1 at hover:opacity-90 over white. */
-  --brand-solid: #0062cc;
-  --brand-solid-hover: #0052ad; /* white 7.47:1 */
+  --brand-solid: #0c5a68;
+  --brand-solid-hover: #0a4f5e; /* white 9.16:1 */
   --danger-solid: #b42318;
   --success-solid: #0f6b3a;
   --warning-solid: #9c5200;
@@ -91,13 +112,13 @@
   --glass-bg: light-dark(rgba(255, 255, 255, 0.72), rgba(22, 32, 46, 0.7));
   --glass-bg-elevated: light-dark(rgba(255, 255, 255, 0.88), rgba(24, 36, 52, 0.92));
   --glass-bg-sheet: light-dark(rgba(246, 250, 255, 0.92), rgba(18, 27, 39, 0.94));
-  --glass-bg-active: light-dark(rgba(255, 255, 255, 0.96), rgba(41, 151, 255, 0.22));
+  --glass-bg-active: light-dark(rgba(255, 255, 255, 0.96), rgba(69, 184, 204, 0.22));
   --glass-border: light-dark(rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.14));
   --glass-border-outer: light-dark(rgba(15, 35, 66, 0.14), rgba(0, 0, 0, 0.35));
   --glass-specular: light-dark(rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.24));
   --glass-shadow-sm: light-dark(rgba(15, 35, 66, 0.06), rgba(0, 0, 0, 0.32));
   --glass-shadow-lg: light-dark(rgba(15, 45, 92, 0.11), rgba(0, 0, 0, 0.52));
-  --glass-shadow-hover: light-dark(rgba(0, 102, 224, 0.14), rgba(41, 151, 255, 0.2));
+  --glass-shadow-hover: light-dark(rgba(12, 90, 104, 0.14), rgba(69, 184, 204, 0.2));
   --glass-surface: light-dark(rgba(255, 255, 255, 0.92), rgba(18, 27, 39, 0.95));
   /* Floating chrome tint (issue #70): opaque enough that every chrome
      text token stays ≥4.5:1 even over opposite-luminance content
@@ -131,19 +152,22 @@
   --glass-saturate: 180%;
   --tab-indicator-bg: linear-gradient(
     180deg,
-    light-dark(rgba(255, 255, 255, 0.98), rgba(52, 156, 255, 0.28)) 0%,
-    light-dark(rgba(235, 245, 255, 0.94), rgba(26, 114, 224, 0.2)) 100%
+    light-dark(rgba(255, 255, 255, 0.98), rgba(69, 184, 204, 0.28)) 0%,
+    light-dark(rgba(232, 244, 246, 0.94), rgba(42, 157, 179, 0.2)) 100%
   );
-  --tab-indicator-border: light-dark(rgba(0, 122, 255, 0.16), rgba(112, 188, 255, 0.34));
+  --tab-indicator-border: light-dark(rgba(15, 107, 122, 0.16), rgba(94, 200, 216, 0.34));
   --tab-indicator-shadow:
     inset 0 1px 0 light-dark(rgba(255, 255, 255, 1), rgba(255, 255, 255, 0.26)),
-    0 4px 16px -4px light-dark(rgba(0, 122, 255, 0.22), rgba(10, 132, 255, 0.36)),
+    0 4px 16px -4px light-dark(rgba(15, 107, 122, 0.22), rgba(69, 184, 204, 0.36)),
     0 2px 6px -2px light-dark(rgba(15, 35, 66, 0.08), transparent);
+  /* Canvas: the hero card carries the one brand gradient on the vault
+   * screen, so the canvas behind it is calmed to a single faint petrol
+   * wash over a near-flat silver-mist ramp — three saturated mesh blobs
+   * plus the hero read as generic AI-gradient decoration and fought the
+   * glass chrome for contrast. */
   --canvas-mesh:
-    radial-gradient(62% 48% at 88% 4%, light-dark(rgba(10, 132, 255, 0.16), rgba(10, 132, 255, 0.2)) 0%, transparent 66%),
-    radial-gradient(56% 46% at 10% 24%, light-dark(rgba(120, 188, 255, 0.2), rgba(46, 118, 214, 0.14)) 0%, transparent 68%),
-    radial-gradient(52% 44% at 72% 88%, light-dark(rgba(160, 206, 255, 0.16), rgba(20, 92, 184, 0.14)) 0%, transparent 70%),
-    linear-gradient(180deg, light-dark(#f2f6fb, #0a1018) 0%, light-dark(#e7eff8, #0d1522) 100%);
+    radial-gradient(90% 42% at 50% 0%, light-dark(rgba(15, 107, 122, 0.07), rgba(69, 184, 204, 0.08)) 0%, transparent 70%),
+    linear-gradient(180deg, light-dark(#f2f6fb, #0a1018) 0%, light-dark(#e9eff6, #0d1522) 100%);
 }
 
 /* Explicit manual choice pins color-scheme (and therefore every
@@ -179,6 +203,13 @@
   --color-gold: var(--accent-gold);
   --color-gold-soft: var(--accent-gold-soft);
   --color-gold-solid: var(--gold-solid);
+  --color-gold-mark: var(--gold-mark);
+  --color-gold-hero-text: var(--gold-hero-text);
+  --color-gold-hero-surface: var(--gold-hero-surface);
+
+  --color-code: var(--surface-code);
+  --color-code-ink: var(--ink-code);
+  --color-code-border: var(--border-code);
 
   --color-success: var(--status-success);
   --color-success-soft: var(--status-success-soft);
@@ -231,9 +262,11 @@
   /* Shadow scale (issue #73) — three elevations built from the glass
    * shadow tokens so they adapt to dark mode. Stock shadow-sm/lg/xl…
    * are banned in components by the same test. */
+  /* The one card-shadow recipe: .surface-card, .vault-card and the
+   * shadow-card utility all resolve to this — no per-class variants. */
   --shadow-card:
     0 1px 2px var(--glass-shadow-sm),
-    0 6px 16px -8px var(--glass-shadow-lg);
+    0 10px 28px -16px var(--glass-shadow-lg);
   --shadow-raised:
     0 4px 14px -4px var(--glass-shadow-lg),
     0 1px 2px var(--glass-shadow-sm);
@@ -263,6 +296,46 @@
       1, 1, 1, 1, 1
     );
   }
+}
+
+/* Opacity scale: alpha modifiers in components snap to 10-point steps
+ * (…/10 …/90, opacity-50/60/90); the named steps below are the semantic
+ * ones. Documented exceptions keep tuned values: the hero expiry
+ * capsule (/55, /45 — contrast-tested) and the danger-button hover
+ * border (/45 — AA-tuned, see GlassButton). */
+:root {
+  --opacity-disabled: 0.5;
+  --opacity-muted: 0.6;
+  --opacity-press: 0.85;
+  --opacity-hover: 0.9;
+}
+
+@utility opacity-disabled {
+  opacity: var(--opacity-disabled);
+}
+
+@utility opacity-muted {
+  opacity: var(--opacity-muted);
+}
+
+@utility opacity-hover {
+  opacity: var(--opacity-hover);
+}
+
+/* Type roles: body copy is normal weight; semibold is reserved for
+ * titles and actions. Components name the role instead of picking a
+ * weight ad hoc, so hierarchy survives new screens. Amounts/codes keep
+ * their tabular/mono weights — they are data, not body copy. */
+@utility type-body {
+  font-weight: 400;
+}
+
+@utility type-title {
+  font-weight: 600;
+}
+
+@utility type-action {
+  font-weight: 600;
 }
 
 /* Motion durations (issue #73): three steps. Choreographed sequences
@@ -394,7 +467,7 @@ body::before {
     outline-offset: 2px;
   }
 
-  /* On the opaque blue hero the blue ring would vanish (1.0–1.6:1);
+  /* On the opaque petrol hero the petrol ring would vanish;
    * white is ≥4.5:1 there and against the dark expiry capsule. */
   .hero-surface :focus-visible {
     outline-color: #ffffff;
@@ -514,9 +587,7 @@ input[type="date"]::-webkit-date-and-time-value {
 .surface-card {
   background-color: var(--surface-card-solid);
   border: 1px solid var(--border-hairline);
-  box-shadow:
-    0 1px 2px var(--glass-shadow-sm),
-    0 14px 36px -18px var(--glass-shadow-lg);
+  box-shadow: var(--shadow-card);
 }
 
 /* Vault item card — solid content surface, rendered in a loop over all
@@ -524,9 +595,7 @@ input[type="date"]::-webkit-date-and-time-value {
 .vault-card {
   background-color: var(--surface-card-solid);
   border: 1px solid var(--border-hairline);
-  box-shadow:
-    0 1px 3px var(--glass-shadow-sm),
-    0 10px 28px -16px var(--glass-shadow-lg);
+  box-shadow: var(--shadow-card);
   transition:
     transform var(--motion-base) var(--ease-house),
     box-shadow var(--motion-base) var(--ease-house),
@@ -575,10 +644,10 @@ input[type="date"]::-webkit-date-and-time-value {
   box-shadow: 0 1px 2px var(--glass-shadow-sm);
 }
 
-/* Selected filter/tag pill (issue #72 tint restraint): the opaque blue
+/* Selected filter/tag pill (issue #72 tint restraint): the opaque petrol
  * gradient is reserved for the one primary CTA per screen (the dock +
  * orb on the vault screen), so selection reads as a soft brand tint +
- * underline + aria-pressed instead of a second blue surface.
+ * underline + aria-pressed instead of a second brand surface.
  * brand-text on brand-soft is ≥4.5:1 over canvas and white, both modes. */
 .pill-active {
   background-color: var(--brand-soft);
@@ -642,21 +711,21 @@ input[type="date"]::-webkit-date-and-time-value {
   transform: scale(0.93);
 }
 
-/* Ocean Blue Apple Liquid Glass primary action pill / orb */
+/* Petrol-ink primary action (dock orb + the one primary CTA per screen) */
 .liquid-brand-btn {
   color: #ffffff;
   /* Lightest stop keeps white text ≥ 4.5:1 even at hover brightness(1.05):
-     #006bd6 = 5.15:1, 4.77:1 brightened (was #359eff = 2.81:1). */
+     #14707f = 5.75:1, 5.30:1 brightened. */
   background-image: linear-gradient(
     155deg,
-    #006bd6 0%,
-    #005fc4 52%,
-    #004da6 100%
+    #14707f 0%,
+    #0f6b7a 52%,
+    #0a4f5e 100%
   );
   border: 1px solid rgba(255, 255, 255, 0.34);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    0 10px 24px -8px rgba(0, 122, 255, 0.55);
+    0 10px 24px -8px rgba(15, 107, 122, 0.55);
   transition:
     transform var(--motion-fast) var(--ease-house),
     filter var(--motion-fast) ease,
@@ -670,7 +739,7 @@ input[type="date"]::-webkit-date-and-time-value {
     filter: brightness(1.05);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.56),
-      0 14px 28px -8px rgba(0, 122, 255, 0.65);
+      0 14px 28px -8px rgba(15, 107, 122, 0.65);
   }
 }
 
@@ -678,21 +747,23 @@ input[type="date"]::-webkit-date-and-time-value {
   transform: scale(0.96);
 }
 
-/* Ocean Blue hero card — opaque gradient content surface, no glass and
- * no backdrop-filter on it or on the capsules inside it. */
+/* Petrol hero card — the one brand gradient on the vault screen (the
+ * canvas mesh behind it was calmed instead of removing this). Opaque
+ * content surface, no glass and no backdrop-filter on it or on the
+ * capsules inside it. */
 .hero-surface {
   position: relative;
   background-image:
     /* Worst case = light radial composited over the lightest linear stop:
-       white text 5.01:1 (was 2.01:1 for white/80 over the old gradient). */
-    radial-gradient(85% 95% at 18% 8%, rgba(56, 150, 255, 0.28) 0%, transparent 58%),
-    radial-gradient(70% 80% at 92% 95%, rgba(0, 44, 140, 0.5) 0%, transparent 62%),
-    linear-gradient(142deg, #005ec2 0%, #0055b8 48%, #0047a8 100%);
+       white text 6.48:1. */
+    radial-gradient(85% 95% at 18% 8%, rgba(47, 138, 156, 0.28) 0%, transparent 58%),
+    radial-gradient(70% 80% at 92% 95%, rgba(4, 47, 58, 0.5) 0%, transparent 62%),
+    linear-gradient(142deg, #0c5a68 0%, #0a4f5e 48%, #073f4d 100%);
   border: 1px solid rgba(255, 255, 255, 0.34);
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.52),
-    inset 0 -1px 0 rgba(0, 40, 120, 0.25),
-    0 22px 44px -18px rgba(0, 102, 230, 0.52);
+    inset 0 -1px 0 rgba(4, 47, 58, 0.25),
+    0 22px 44px -18px rgba(12, 90, 104, 0.52);
 }
 
 /* Frosted glass sheet / modal chrome (control layer). The dimming
@@ -973,36 +1044,8 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
   opacity: 0;
 }
 
-/* Toast enter/exit. `--toast-shift` is set by the host (top vs bottom). */
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(var(--toast-shift, -8px)) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes toast-out {
-  from {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(var(--toast-shift, -8px)) scale(0.98);
-  }
-}
-
-.toast-motion {
-  animation: toast-in 240ms var(--ease-house);
-}
-
-.toast-motion[data-exiting] {
-  animation: toast-out 220ms var(--ease-house) forwards;
-}
+/* Toast keyframes live once, with the stacked-toast rules below
+ * (.animate-toast-in/out — the only toast classes components use). */
 
 @media (prefers-reduced-motion: reduce) {
   /* Opacity-only: no translation on enter/exit. The sheet still follows
@@ -1028,31 +1071,6 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
     transition-timing-function: ease;
   }
 
-  @keyframes toast-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-
-  @keyframes toast-out {
-    from {
-      opacity: 1;
-    }
-    to {
-      opacity: 0;
-    }
-  }
-
-  .toast-motion {
-    animation-duration: 200ms;
-  }
-
-  .toast-motion[data-exiting] {
-    animation-duration: 200ms;
-  }
 }
 
 /* ============================================================================
@@ -1070,12 +1088,14 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
     opacity 200ms ease;
 }
 
-/* High-contrast pure-white gliding pill for CashierCodeModal */
+/* Gliding pill for the CashierCodeModal format toggle. The modal chrome
+ * follows the theme (only the code box stays pure white), so the pill is
+ * the solid card surface in both modes. */
 .liquid-tab-indicator-cashier {
-  background-color: #ffffff;
+  background-color: var(--surface-card-solid);
   box-shadow:
-    0 2px 8px -2px rgba(0, 0, 0, 0.12),
-    0 1px 2px rgba(0, 0, 0, 0.06);
+    0 2px 8px -2px var(--glass-shadow-lg),
+    0 1px 2px var(--glass-shadow-sm);
   will-change: transform;
   transition: transform 340ms var(--ease-spring);
 }
@@ -1260,7 +1280,8 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
   }
 }
 
-/* Stacked toast enter/exit (undo-delete + info notifications) */
+/* Stacked toast enter/exit (undo-delete + info notifications) — the
+ * single toast keyframes definition. */
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -1294,6 +1315,29 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Opacity-only toast crossfade; declared after the keyframes above so
+   * it actually wins under reduced motion. The global floor below
+   * re-allows the 200ms duration. */
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes toast-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
   .vault-card,
   .control-orb,
   .liquid-brand-btn {
@@ -1316,7 +1360,7 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
    * property) — opacity dips instead, on the card and on buttons. */
   .vault-card:active:not(:has(button:not(.card-open):active)) {
     transform: none;
-    opacity: 0.85;
+    opacity: var(--opacity-press);
   }
 
   .vault-card.opacity-60:active:not(:has(button:not(.card-open):active)) {
@@ -1325,7 +1369,7 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
 
   :where(button, [role="button"], a[href]):active {
     scale: none;
-    opacity: 0.85;
+    opacity: var(--opacity-press);
   }
 
   .liquid-tab-indicator,
@@ -1395,8 +1439,8 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
     transition-duration: 200ms !important;
   }
 
-  .toast-motion,
-  .toast-motion[data-exiting] {
+  .animate-toast-in,
+  .animate-toast-out {
     animation-duration: 200ms !important;
   }
 

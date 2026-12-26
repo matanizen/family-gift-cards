@@ -149,7 +149,7 @@ export function IosShortcutModal({
       bodyClassName="space-y-4"
     >
       {/* Endpoint URL Card */}
-      <div className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-3.5">
+      <div className="rounded-card bg-card-solid p-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-ink-secondary">
             כתובת ה-API לקיצור הדרך
@@ -182,8 +182,8 @@ export function IosShortcutModal({
       </div>
 
       {/* Personal Intake Token Manager */}
-      <div className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
-        <div className="flex items-center gap-2 text-xs font-bold text-ink">
+      <div className="rounded-card bg-card-solid p-4">
+        <div className="flex items-center gap-2 text-xs type-title text-ink">
           <KeyRound className="h-4 w-4 text-brand-text" />
           <span>טוקן אישי</span>
         </div>
@@ -210,7 +210,7 @@ export function IosShortcutModal({
             {revealedSecret && (
               <div className="mt-3 rounded-control border border-success/30 bg-success-soft p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-success">
+                  <span className="text-xs type-title text-success">
                     הטוקן החדש שלך (מוצג פעם אחת בלבד):
                   </span>
                   <button
@@ -251,7 +251,7 @@ export function IosShortcutModal({
                 onChange={(e) => setLabelInput(e.target.value)}
                 placeholder="שם המכשיר (למשל: האייפון שלי)"
                 maxLength={60}
-                className="h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card/90 px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-xs"
+                className="h-9 min-w-0 flex-1 rounded-control border border-hairline bg-card/90 px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-xs"
               />
               <GlassButton
                 id="create-intake-token-button"
@@ -321,12 +321,12 @@ export function IosShortcutModal({
 
           {/* 4-Step Apple Shortcuts Guide */}
           <div className="space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-ink">
+            <div className="flex items-center gap-2 text-xs type-title text-ink">
               <Share2 className="h-4 w-4 text-brand-text" />
               <span>הגדרה ב-Apple Shortcuts</span>
             </div>
             <ol className="space-y-2 text-xs leading-relaxed text-ink-secondary">
-              <li className="flex gap-2.5 rounded-control bg-subtle/65 p-3">
+              <li className="flex gap-2.5 rounded-control bg-subtle/60 p-3">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-solid text-caption font-bold text-white">
                   1
                 </span>
@@ -338,7 +338,7 @@ export function IosShortcutModal({
                   עבור תמונות, קבצי PDF וטקסט.
                 </span>
               </li>
-              <li className="flex gap-2.5 rounded-control bg-subtle/65 p-3">
+              <li className="flex gap-2.5 rounded-control bg-subtle/60 p-3">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-solid text-caption font-bold text-white">
                   2
                 </span>
@@ -354,7 +354,7 @@ export function IosShortcutModal({
                   עם הטוקן האישי שלך.
                 </span>
               </li>
-              <li className="flex gap-2.5 rounded-control bg-subtle/65 p-3">
+              <li className="flex gap-2.5 rounded-control bg-subtle/60 p-3">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-solid text-caption font-bold text-white">
                   3
                 </span>
@@ -371,7 +371,7 @@ export function IosShortcutModal({
                   קבצי PDF וגם הודעות וואטסאפ/SMS.
                 </span>
               </li>
-              <li className="flex gap-2.5 rounded-control bg-subtle/65 p-3">
+              <li className="flex gap-2.5 rounded-control bg-subtle/60 p-3">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-solid text-caption font-bold text-white">
                   4
                 </span>

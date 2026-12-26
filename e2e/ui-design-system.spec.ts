@@ -186,15 +186,19 @@ test.describe("UI Architecture & Liquid Glass Design System — Final Regression
       )
     ).toBe(true);
 
-    // Cashier Mode barcode surface MUST remain pure #FFFFFF even in Dark Mode
+    // Cashier chrome follows the theme; the code surface itself MUST
+    // remain pure #FFFFFF even in Dark Mode (scanner quiet zone).
     await page.locator('button[aria-label="הצג ברקוד לקופאי"]').first().click();
     const cashierModal = page.locator("#cashier-code-modal");
     await expect(cashierModal).toBeVisible();
-    // The popup itself is the pure-white surface (Base UI Dialog shell)
     const cashierBg = await cashierModal.evaluate(
       (el) => window.getComputedStyle(el).backgroundColor
     );
-    expect(cashierBg).toBe("rgb(255, 255, 255)");
+    expect(cashierBg).toBe("rgb(21, 32, 46)"); // dark --surface-card-solid
+    const codeBg = await page
+      .locator("#cashier-code-surface")
+      .evaluate((el) => window.getComputedStyle(el).backgroundColor);
+    expect(codeBg).toBe("rgb(255, 255, 255)");
 
     await page.keyboard.press("Escape");
     await expect(cashierModal).toBeHidden();

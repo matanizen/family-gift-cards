@@ -161,7 +161,7 @@ function SortMenu({
                   closeAndRefocus();
                 }}
                 className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-control px-3 py-2 text-start text-sm transition-colors duration-fast ease-house hover:bg-subtle/80 active:scale-[0.99] ${
-                  active ? "font-semibold text-brand-text" : "font-medium text-ink"
+                  active ? "type-action text-brand-text" : "type-body text-ink"
                 }`}
               >
                 <span>{opt.label}</span>
@@ -374,7 +374,7 @@ export function VaultFilterBar({
                   : "מסמכים חשובים"}
           </h2>
           {!searchQuery && (
-            <span className="rounded-full bg-subtle/85 px-2 py-0.5 text-caption font-medium text-ink-muted tabular-nums">
+            <span className="rounded-full bg-subtle/80 px-2 py-0.5 text-caption font-medium text-ink-muted tabular-nums">
               {visibleCount}
             </span>
           )}

@@ -12,7 +12,7 @@ export default function NotFoundPage() {
         <p className="font-mono text-xs font-bold tracking-widest text-brand-text">
           404
         </p>
-        <h1 className="mt-1 text-xl font-bold tracking-tight text-ink">
+        <h1 className="mt-1 text-xl type-title tracking-tight text-ink">
           העמוד שחיפשת לא נמצא
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-secondary">

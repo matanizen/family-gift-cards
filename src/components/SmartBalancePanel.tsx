@@ -13,8 +13,9 @@ import {
   History,
   Loader2,
   Minus,
+  RefreshCw,
+  ScanSearch,
   SlidersHorizontal,
-  Sparkles,
   WifiOff,
   X,
 } from "lucide-react";
@@ -328,7 +329,7 @@ export function SmartBalancePanel({
   return (
     <div className="space-y-3">
       {/* Main Balance Summary + Interactive Modes */}
-      <div className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-3.5 sm:p-4">
+      <div className="rounded-card bg-card-solid p-3.5 sm:p-4">
         <div className="flex items-baseline justify-between gap-2">
           <div>
             <span className="text-xs font-medium text-ink-muted">
@@ -362,7 +363,7 @@ export function SmartBalancePanel({
             className={`h-full rounded-full transition-progress ${
               isUsed
                 ? "bg-ink-muted"
-                : "bg-gradient-to-l from-brand to-[#38bdf8]"
+                : "bg-gradient-to-l from-brand to-brand-hover"
             }`}
             style={{ width: `${progressPct}%` }}
           />
@@ -376,7 +377,7 @@ export function SmartBalancePanel({
               type="button"
               onClick={handleOneTapCheckBalance}
               data-url={redeemWebsiteUrl}
-              className="flex w-full items-center justify-between gap-2 rounded-full border border-brand/20 bg-brand-soft px-3.5 py-2 text-xs font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white"
+              className="flex w-full items-center justify-between gap-2 rounded-control border border-brand/20 bg-brand-soft px-3.5 py-2 text-xs font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white"
             >
               <span className="flex min-w-0 items-center gap-2">
                 {cardCode ? (
@@ -396,7 +397,7 @@ export function SmartBalancePanel({
         )}
 
         {isOffline ? (
-          <div className="mt-3 flex items-center gap-2 rounded-control border border-warning/25 bg-warning-soft/75 px-3 py-2 text-xs text-warning">
+          <div className="mt-3 flex items-center gap-2 rounded-control border border-warning/20 bg-warning-soft/70 px-3 py-2 text-xs text-warning">
             <WifiOff className="h-3.5 w-3.5 shrink-0" />
             <span>
               מצב לא מקוון — ניתן להציג ברקוד וקודים לקופאי. עדכון יתרה יתאפשר
@@ -410,7 +411,7 @@ export function SmartBalancePanel({
               role="tablist"
               onKeyDown={onTabListKeyDown}
               aria-label="אפשרויות עדכון יתרה"
-              className="mt-3 rounded-full bg-subtle/85 p-0.5"
+              className="mt-3 rounded-full bg-subtle/80 p-0.5"
             >
               <div className="relative grid grid-cols-3">
                 <span
@@ -483,7 +484,7 @@ export function SmartBalancePanel({
                       : "text-ink-secondary hover:text-ink"
                   }`}
                 >
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <RefreshCw className="h-3.5 w-3.5 shrink-0" />
                   <span>מתמונה או הודעה</span>
                 </button>
               </div>
@@ -511,7 +512,7 @@ export function SmartBalancePanel({
                       aria-invalid={deductError ? true : undefined}
                       aria-describedby={deductError ? "deduct-balance-error" : undefined}
                       placeholder={`כמה השתמשת? (${symbol})`}
-                      className="h-10 w-full rounded-full border border-hairline bg-card/90 px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-sm"
+                      className="h-10 w-full rounded-control border border-hairline bg-card/90 px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-sm"
                     />
                   </div>
                   <GlassButton
@@ -559,7 +560,7 @@ export function SmartBalancePanel({
                     aria-invalid={setError ? true : undefined}
                     aria-describedby={setError ? "set-balance-error" : undefined}
                     placeholder={`יתרה נוכחית (${symbol})`}
-                    className="h-10 min-w-0 flex-1 rounded-full border border-hairline bg-card/90 px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-sm"
+                    className="h-10 min-w-0 flex-1 rounded-control border border-hairline bg-card/90 px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-sm"
                   />
                   <GlassButton
                     id="set-balance-submit"
@@ -582,7 +583,7 @@ export function SmartBalancePanel({
                   onChange={(e) => setSetNote(e.target.value)}
                   aria-label="הערה אופציונלית"
                   placeholder="הערה אופציונלית (למשל: אתר BUYME)"
-                  className="h-9 w-full rounded-full border border-hairline bg-card/90 px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-xs"
+                  className="h-9 w-full rounded-control border border-hairline bg-card/90 px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-xs"
                 />
                 {setError && (
                   <p
@@ -665,7 +666,7 @@ export function SmartBalancePanel({
                     {aiAnalyzing ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Sparkles className="h-3.5 w-3.5" />
+                      <ScanSearch className="h-3.5 w-3.5" />
                     )}
                     <span>{aiAnalyzing ? "מנתח..." : "נתח יתרה"}</span>
                   </button>
@@ -685,7 +686,7 @@ export function SmartBalancePanel({
                 {aiSuggestion && (
                   <div
                     id="ai-sync-preview"
-                    className="rounded-control border border-brand/25 bg-brand-soft/65 p-3.5 text-xs"
+                    className="rounded-control border border-brand/20 bg-brand-soft/60 p-3.5 text-xs"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="font-semibold text-brand-text">
@@ -712,7 +713,7 @@ export function SmartBalancePanel({
                         type="button"
                         disabled={aiApplying || isBusy}
                         onClick={handleApplyAiSuggestion}
-                        className="liquid-brand-btn inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold disabled:opacity-60"
+                        className="liquid-brand-btn inline-flex flex-1 items-center justify-center gap-1.5 rounded-control px-3.5 py-2 text-xs font-semibold disabled:opacity-60"
                       >
                         {aiApplying ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -741,7 +742,7 @@ export function SmartBalancePanel({
 
       {/* Collapsible Usage & Balance History Timeline */}
       {history.length > 0 && (
-        <div className="rounded-card border border-hairline/80 bg-card-solid shadow-card">
+        <div className="rounded-card bg-card-solid">
           <button
             id="balance-history-toggle"
             type="button"

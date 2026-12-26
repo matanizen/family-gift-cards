@@ -158,7 +158,7 @@ export function JoinInviteClient({
           <span>הזמנה לכספת משפחתית</span>
         </GlassPill>
 
-        <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink">
+        <h1 className="mt-3 text-2xl type-title tracking-tight text-ink">
           {householdName}
         </h1>
 

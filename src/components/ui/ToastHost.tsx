@@ -88,7 +88,7 @@ function ToastCard({
             }
           : undefined
       }
-      className={`liquid-dock pointer-events-none flex min-h-11 w-full max-w-md touch-pan-y items-center gap-2 rounded-full ps-4 pe-1.5 py-1 text-sm font-semibold text-ink shadow-overlay ${
+      className={`liquid-dock pointer-events-none flex min-h-11 w-full max-w-md touch-pan-y items-center gap-2 rounded-card ps-4 pe-1.5 py-1 text-sm type-body text-ink shadow-overlay ${
         toast.leaving ? "animate-toast-out" : "animate-toast-in"
       }`}
     >
@@ -102,7 +102,7 @@ function ToastCard({
         <button
           type="button"
           onClick={() => onUndo(toast.id)}
-          className="compact-hit pointer-events-auto inline-flex min-h-11 shrink-0 items-center text-sm font-bold text-brand-text"
+          className="compact-hit pointer-events-auto inline-flex min-h-11 shrink-0 items-center text-sm type-action text-brand-text"
         >
           <span className="compact-visual inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-soft px-3.5 transition-colors duration-fast ease-house hover:bg-brand/20">
             <RotateCcw aria-hidden className="h-4 w-4" />

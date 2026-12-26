@@ -191,7 +191,7 @@ export const VaultItemCard = memo(function VaultItemCard({
               transitions snapshot it as part of the card surface. */}
           <div data-vault-identity="" className="flex min-w-0 items-start gap-2.5">
             <div
-              className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-control shadow-card ring-1 ring-white/40 dark:ring-white/10 ${typeConfig.accentClass}`}
+              className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-control ${typeConfig.accentClass}`}
             >
               {item.itemType === "gift_card" && <Gift className="h-[18px] w-[18px]" />}
               {item.itemType === "store_credit" && (
@@ -244,7 +244,7 @@ export const VaultItemCard = memo(function VaultItemCard({
               )}
             </div>
           ) : (
-            <span className="shrink-0 rounded-full bg-subtle/85 px-2.5 py-0.5 text-caption font-medium text-ink-secondary">
+            <span className="shrink-0 rounded-full bg-subtle/80 px-2.5 py-0.5 text-caption font-medium text-ink-secondary">
               {item.metadata.documentCategory}
             </span>
           )}
@@ -258,7 +258,7 @@ export const VaultItemCard = memo(function VaultItemCard({
             <div className="mt-2.5">
               <div className="h-1 w-full overflow-hidden rounded-full bg-subtle/90">
                 <div
-                  className="h-full rounded-full bg-gradient-to-l from-brand to-[#38bdf8] transition-progress"
+                  className="h-full rounded-full bg-gradient-to-l from-brand to-brand-hover transition-progress"
                   style={{ width: `${usagePercent}%` }}
                 />
               </div>
@@ -290,7 +290,7 @@ export const VaultItemCard = memo(function VaultItemCard({
               </span>
             ) : item.expiresAt ? (
               <span className="inline-flex items-center gap-1 text-ink-muted">
-                <Clock className="h-3 w-3 opacity-75" />
+                <Clock className="h-3 w-3 opacity-70" />
                 עד {formatHebrewDate(item.expiresAt)}
               </span>
             ) : (
@@ -299,7 +299,7 @@ export const VaultItemCard = memo(function VaultItemCard({
 
             {item.attachments.length > 0 && (
               <span className="inline-flex items-center gap-0.5 text-caption text-ink-muted tabular-nums">
-                <Paperclip className="h-3 w-3 opacity-75" />
+                <Paperclip className="h-3 w-3 opacity-70" />
                 {item.attachments.length}
               </span>
             )}
@@ -338,7 +338,7 @@ export const VaultItemCard = memo(function VaultItemCard({
                   className={`compact-visual inline-flex h-8 items-center rounded-full px-3 transition-control ${
                     isActiveTag
                       ? "liquid-pill-active font-semibold underline decoration-2 underline-offset-4"
-                      : "bg-subtle/65 text-ink-muted hover:bg-brand-soft hover:text-brand-text"
+                      : "bg-subtle/60 text-ink-muted hover:bg-brand-soft hover:text-brand-text"
                   }`}
                 >
                   #{tag}
@@ -356,7 +356,7 @@ export const VaultItemCard = memo(function VaultItemCard({
 
       {/* Sleek One-Tap Barcode & Copy Checkout Bar */}
       {code && balanceItem && !isUsedOrArchived && (
-        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-hairline/65 pt-2.5">
+        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-hairline/60 pt-2.5">
           <span
             dir="ltr"
             className="truncate font-mono text-xs font-medium tracking-wide text-ink-secondary"

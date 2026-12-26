@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { LOGO_COLORS } from "@/lib/logo";
 
 export const alt = "הכספת המשפחתית — שוברי מתנה, זיכויים ומסמכים";
 export const size = {
@@ -34,7 +35,7 @@ export default function OpenGraphImage() {
           alignItems: "flex-end",
           padding: "64px 72px",
           background:
-            "linear-gradient(135deg, #0057c8 0%, #007aff 48%, #0ea5e9 100%)",
+            `linear-gradient(135deg, ${LOGO_COLORS.navyFrom} 0%, #0c5a68 52%, #0f6b7a 100%)`,
           color: "#ffffff",
           fontFamily: "Heebo, system-ui, -apple-system, sans-serif",
           direction: "rtl",
@@ -64,9 +65,9 @@ export default function OpenGraphImage() {
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            <path d="M4 4l8 16" stroke="#ffffff" />
-            <path d="M20 4l-8 16" stroke="#5eb1f5" />
-            <path d="M7.5 9.5h9" stroke="#d9a94f" />
+            <path d="M4 4l8 16" stroke={LOGO_COLORS.white} />
+            <path d="M20 4l-8 16" stroke={LOGO_COLORS.sky} />
+            <path d="M7.5 9.5h9" stroke={LOGO_COLORS.gold} />
           </svg>
         </div>
         <div
