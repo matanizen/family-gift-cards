@@ -8,7 +8,6 @@ import {
   Copy,
   FileText,
   Gift,
-  Paperclip,
   ReceiptText,
   ScanBarcode,
 } from "lucide-react";
@@ -16,7 +15,6 @@ import { cardSwipeAction, swipeOffset } from "@/lib/gestures";
 import { hapticTick } from "@/lib/haptics";
 import {
   VAULT_TYPE_REGISTRY,
-  formatHebrewDate,
   formatMoney,
   getDaysUntilExpiry,
   isBalanceItem,
@@ -28,10 +26,8 @@ interface VaultItemCardProps {
   item: VaultItem;
   todayIso: string | null;
   isCopied: boolean;
-  activeTagFilter?: string | null;
   onSelect: (item: VaultItem) => void;
   onCopyCode: (itemId: string, code: string) => void;
-  onSelectTag?: (tag: string) => void;
   onShowCashierCode?: (item: BalanceVaultItem) => void;
 }
 
@@ -39,10 +35,8 @@ export const VaultItemCard = memo(function VaultItemCard({
   item,
   todayIso,
   isCopied,
-  activeTagFilter = null,
   onSelect,
   onCopyCode,
-  onSelectTag,
   onShowCashierCode,
 }: VaultItemCardProps) {
   const typeConfig = VAULT_TYPE_REGISTRY[item.itemType];
@@ -86,9 +80,6 @@ export const VaultItemCard = memo(function VaultItemCard({
   } | null>(null);
   const suppressClickRef = useRef(false);
   const swipeEnabled = Boolean(code && balanceItem && !isUsedOrArchived);
-
-  const visibleTags = item.tags.slice(0, 2);
-  const hiddenTagsCount = Math.max(0, item.tags.length - visibleTags.length);
 
   return (
     <article
@@ -173,7 +164,7 @@ export const VaultItemCard = memo(function VaultItemCard({
       {/* Stretched open-button (issue #74): replaces the old
           role-button wrapper that swallowed the h3/meta into one
           giant button name. It covers the card (the ≥44px target),
-          while tag/copy/barcode actions sit above it (relative z-10).
+          while copy/barcode actions sit above it (relative z-10).
           pointer-events-none: mouse/touch clicks land on the article
           onClick and text stays selectable; keyboard/AT activation
           clicks the button itself and bubbles to the same handler. */}
@@ -205,8 +196,6 @@ export const VaultItemCard = memo(function VaultItemCard({
                 <span className="truncate font-medium">
                   {item.merchantOrIssuer}
                 </span>
-                <span className="shrink-0 opacity-40">·</span>
-                <span className="shrink-0">{typeConfig.labelSingular}</span>
               </div>
               <h3 className="mt-0.5 line-clamp-2 text-subhead font-semibold leading-snug tracking-tight text-ink transition-colors duration-fast ease-house group-hover:text-brand-text">
                 {item.title}
@@ -232,16 +221,6 @@ export const VaultItemCard = memo(function VaultItemCard({
                   item.metadata.currency
                 )}
               </div>
-              {item.metadata.remainingBalance !==
-                item.metadata.originalAmount && (
-                <div className="mt-0.5 text-caption text-ink-muted tabular-nums">
-                  מתוך{" "}
-                  {formatMoney(
-                    item.metadata.originalAmount,
-                    item.metadata.currency
-                  )}
-                </div>
-              )}
             </div>
           ) : (
             <span className="shrink-0 rounded-full bg-subtle/80 px-2.5 py-0.5 text-caption font-medium text-ink-secondary">
@@ -265,9 +244,11 @@ export const VaultItemCard = memo(function VaultItemCard({
             </div>
           )}
 
-        {/* Calm Meta Row: Status/Expiry + Inline Attachments + Document Reference */}
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Status row only when it needs attention: decryption error,
+            used, expired, or expiring within 30 days. Far-off expiry,
+            attachments and reference numbers live in the detail sheet. */}
+        {(isUndecryptableE2ee || isUsedOrArchived || isExpired || isExpiringSoon) && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
             {isUndecryptableE2ee ? (
               <span className="text-caption text-danger">
                 לא ניתן לפענח פריט זה עם המפתח הנוכחי
@@ -281,88 +262,19 @@ export const VaultItemCard = memo(function VaultItemCard({
                 <Clock className="h-3 w-3" />
                 פג תוקף
               </span>
-            ) : isExpiringSoon && daysLeft !== null ? (
+            ) : (
               <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-caption font-semibold text-warning">
                 <Clock className="h-3 w-3" />
-                {daysLeft === 0
-                  ? "פג תוקף היום"
-                  : `עוד ${daysLeft} ימים · ${formatHebrewDate(item.expiresAt!)}`}
-              </span>
-            ) : item.expiresAt ? (
-              <span className="inline-flex items-center gap-1 text-ink-muted">
-                <Clock className="h-3 w-3 opacity-70" />
-                עד {formatHebrewDate(item.expiresAt)}
-              </span>
-            ) : (
-              <span className="text-ink-muted">ללא תפוגה</span>
-            )}
-
-            {item.attachments.length > 0 && (
-              <span className="inline-flex items-center gap-0.5 text-caption text-ink-muted tabular-nums">
-                <Paperclip className="h-3 w-3 opacity-70" />
-                {item.attachments.length}
+                {daysLeft === 0 ? "פג תוקף היום" : `עוד ${daysLeft} ימים`}
               </span>
             )}
           </div>
-
-          {!balanceItem && item.metadata.referenceNumber && (
-            <span
-              dir="ltr"
-              className="font-mono text-caption text-ink-muted"
-            >
-              {item.metadata.referenceNumber}
-            </span>
-          )}
-        </div>
+        )}
       </div>
-
-      {/* Quiet Compact Tag Row (max 2 visible so cards stay crisp and scannable) */}
-      {visibleTags.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {visibleTags.map((tag) => {
-            const isActiveTag =
-              activeTagFilter !== null &&
-              activeTagFilter.toLowerCase() === tag.toLowerCase();
-            return (
-              <button
-                key={tag}
-                type="button"
-                aria-pressed={isActiveTag}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectTag?.(tag);
-                }}
-                className="compact-hit relative z-10 inline-flex min-h-11 items-center text-caption font-medium"
-              >
-                <span
-                  className={`compact-visual inline-flex h-8 items-center rounded-full px-3 transition-control ${
-                    isActiveTag
-                      ? "liquid-pill-active font-semibold underline decoration-2 underline-offset-4"
-                      : "bg-subtle/60 text-ink-muted hover:bg-brand-soft hover:text-brand-text"
-                  }`}
-                >
-                  #{tag}
-                </span>
-              </button>
-            );
-          })}
-          {hiddenTagsCount > 0 && (
-            <span className="text-caption font-medium text-ink-muted tabular-nums">
-              +{hiddenTagsCount}
-            </span>
-          )}
-        </div>
-      )}
 
       {/* Sleek One-Tap Barcode & Copy Checkout Bar */}
       {code && balanceItem && !isUsedOrArchived && (
-        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-hairline/60 pt-2.5">
-          <span
-            dir="ltr"
-            className="truncate font-mono text-xs font-medium tracking-wide text-ink-secondary"
-          >
-            {code}
-          </span>
+        <div className="mt-2.5 flex items-center justify-end gap-2 border-t border-hairline/60 pt-2.5">
           <div className="flex shrink-0 items-center gap-1.5">
             {onShowCashierCode && (
               <button

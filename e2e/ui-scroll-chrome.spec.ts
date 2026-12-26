@@ -43,7 +43,9 @@ test.describe("scroll chrome: shrink, capsule, no edge fade (#70)", () => {
     const expanded = await chromeHeights(page);
     expect(expanded.capsule).toBeGreaterThan(60);
 
-    await page.evaluate(() => window.scrollTo(0, 900));
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight)
+    );
     await expect(header).toHaveAttribute("data-scroll-chrome", "compact");
     await expect(dock).toHaveAttribute("data-scroll-chrome", "compact");
     // Let the 280ms shrink transition settle before measuring.
@@ -73,8 +75,9 @@ test.describe("scroll chrome: shrink, capsule, no edge fade (#70)", () => {
       expect(box!.width, selector).toBeGreaterThanOrEqual(43.5);
     }
 
-    // Scroll up restores both.
-    await page.evaluate(() => window.scrollTo(0, 700));
+    // Scroll up restores both. Relative, so the test does not depend
+    // on total page height (leaner cards shorten the list).
+    await page.evaluate(() => window.scrollBy(0, -300));
     await expect(header).toHaveAttribute("data-scroll-chrome", "expanded");
     await expect(dock).toHaveAttribute("data-scroll-chrome", "expanded");
     await page.waitForTimeout(450);
@@ -88,7 +91,9 @@ test.describe("scroll chrome: shrink, capsule, no edge fade (#70)", () => {
   }) => {
     await gotoVault(page);
     const header = page.locator("header[data-scroll-chrome]");
-    await page.evaluate(() => window.scrollTo(0, 900));
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight)
+    );
     await expect(header).toHaveAttribute("data-scroll-chrome", "compact");
 
     await page.locator("#mobile-search-button").click();
@@ -102,7 +107,9 @@ test.describe("scroll chrome: shrink, capsule, no edge fade (#70)", () => {
     const header = page.locator("header[data-scroll-chrome]");
     const dock = page.locator('nav[data-scroll-chrome]');
 
-    await page.evaluate(() => window.scrollTo(0, 900));
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight)
+    );
     await page.waitForTimeout(300);
     await expect(header).toHaveAttribute("data-scroll-chrome", "expanded");
     await expect(dock).toHaveAttribute("data-scroll-chrome", "expanded");

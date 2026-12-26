@@ -172,7 +172,6 @@ describe("aria-pressed + non-color cue (issue #68)", () => {
   it("every toggle/filter/picker exposes aria-pressed", () => {
     const expected: Array<[string, number]> = [
       ["components/vault/VaultFilterBar.tsx", 3], // voucher, doc, tag filters
-      ["components/VaultItemCard.tsx", 1], // card tag filter
       ["components/AddItemModal.tsx", 1], // item-type picker
       ["components/detail/ItemCheckoutPassCard.tsx", 2], // barcode/QR picker
       ["components/CashierCodeModal.tsx", 1], // strip separators

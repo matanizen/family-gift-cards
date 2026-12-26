@@ -600,13 +600,14 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
 
     await page.locator("#submit-add-item").click();
 
-    // 3. Verify card displays custom category & tags, and Documents tab dynamically creates `#doc-filter-חינוך`
+    // 3. Verify card displays custom category (tags live in the detail
+    // sheet since the lean-card change), and Documents tab dynamically
+    // creates `#doc-filter-חינוך`
     const createdCard = page
       .locator("article")
       .filter({ hasText: "אישור רישום לצהרון עירוני" });
     await expect(createdCard).toContainText("חינוך");
-    await expect(createdCard).toContainText("#צהרון");
-    await expect(createdCard).toContainText("#ילדים");
+    await expect(createdCard).not.toContainText("#צהרון");
 
     await page.locator("#desktop-nav-documents").click();
     const customCategoryPill = page.locator("#doc-filter-חינוך");
@@ -634,7 +635,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     );
     await page.locator("#close-detail-sheet").click();
 
-    await expect(createdCard).toContainText("#חוגים");
+    await expect(createdCard).not.toContainText("#חוגים");
     await expect(createdCard).not.toContainText("#ילדים");
 
     // Clicking tag inside ItemDetailSheet closes the sheet and activates tag filter

@@ -2085,10 +2085,8 @@ export function VaultWorkspace({
                       item={item}
                       todayIso={todayIso}
                       isCopied={copiedId === item.id}
-                      activeTagFilter={activeTagFilter}
                       onSelect={handleSelectCard}
                       onCopyCode={handleCopyCode}
-                      onSelectTag={handleToggleTagFilter}
                       onShowCashierCode={handleShowCashierCard}
                     />
                   ))}
