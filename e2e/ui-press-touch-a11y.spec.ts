@@ -102,8 +102,9 @@ test.describe("press feedback, hover gating, touch targets, focus (#66, #68)", (
       expect(tagHeights.visual).toBe(32);
     }
 
+    await page.locator("#mobile-search-button").click();
     await page.locator("#global-search-input").fill("BUYME");
-    const clear = page.locator('button[aria-label="נקה חיפוש"]');
+    const clear = page.locator('button[aria-label="נקה חיפוש"]:visible');
     const box = await clear.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.width).toBeGreaterThanOrEqual(44);
