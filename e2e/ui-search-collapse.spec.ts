@@ -79,13 +79,33 @@ test.describe("mobile search orb morph", () => {
     await expect(input).toHaveValue("עזריאלי");
     await expect(input).toBeFocused();
 
-    // Clear resets the query and keeps the pill open for a new search.
+    // X with text clears ONLY: pill stays open, input keeps focus
+    // (keyboard stays up), full list returns. The X never closes;
+    // only an outside tap or scrolling does.
     await page.locator('button[aria-label="נקה חיפוש"]:visible').click();
     await expect(input).toHaveValue("");
     await expect(header).toHaveAttribute("data-search-open", "true");
+    await expect(input).toBeFocused();
     await expect(page.locator("#vault-card-demo-buyme-1")).toBeVisible();
+    // Empty query: no X at all (no close-on-X path), and no
+    // close-search button anywhere.
+    await expect(
+      page.locator('button[aria-label="נקה חיפוש"]:visible'),
+    ).toHaveCount(0);
+    await expect(page.locator('button[aria-label="סגירת חיפוש"]')).toHaveCount(0);
+
+    // Scrolling after the clear collapses to a PLAIN orb: no active
+    // filter, so no gold dot / "פילטר פעיל" label.
+    await page.waitForTimeout(700);
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await expect(header).toHaveAttribute("data-search-open", "false");
+    await expect(searchButton).toHaveAttribute("aria-label", "חיפוש בכספת");
+    await page.evaluate(() => window.scrollTo(0, 0));
 
     // Escape closes and returns focus to the orb.
+    await searchButton.click();
+    await expect(header).toHaveAttribute("data-search-open", "true");
+    await expect(input).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(header).toHaveAttribute("data-search-open", "false");
     await expect(searchButton).toBeFocused();
