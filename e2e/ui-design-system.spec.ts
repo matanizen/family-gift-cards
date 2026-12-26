@@ -140,6 +140,9 @@ test.describe("UI Architecture & Liquid Glass Design System — Final Regression
     // VaultEmptyState renders on non-matching search and clears cleanly
     await page.locator("#global-search-input").fill("zzzz-no-match-9999");
     await expect(page.locator("#empty-clear-search")).toBeVisible();
+    await expect(
+      page.getByText("לא נמצאו תוצאות עבור ״zzzz-no-match-9999״"),
+    ).toBeVisible();
     await expect(page.locator("#empty-add-item-button")).toBeVisible();
     await page.locator("#empty-clear-search").click();
     await expect(page.locator("#home-balance-hero")).toBeVisible();
