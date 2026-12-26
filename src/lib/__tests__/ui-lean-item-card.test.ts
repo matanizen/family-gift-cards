@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 
 /**
- * Lean item card (approved before/after, 2026-12-26): the existing
+ * Lean item card (approved before/after mockup, 2026-12-26): the existing
  * card design stays exactly as-is, only duplicated/detail-level
  * information leaves the list card. Everything removed here remains
  * in the detail sheet (original amount, full expiry, attachments,
