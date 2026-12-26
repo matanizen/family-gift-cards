@@ -1,14 +1,20 @@
 ---
 trigger: glob
-globs: "src/components/**, **/src/components/**, src/app/globals.css, **/src/app/globals.css"
+globs: "src/components/**, **/src/components/**, src/app/**/*.tsx, **/src/app/**/*.tsx, src/app/globals.css, **/src/app/globals.css"
 description: "UI rules: Liquid Glass only on the navigation layer, WCAG AA contrast, 44px touch targets, Hebrew RTL, reduced motion/transparency, modal focus traps."
 ---
 
 # UI rules
 
-Applies to `src/components/**` and `src/app/globals.css`. This is a Hebrew
-RTL, mobile-first PWA used at checkout counters — legibility and touch
-accuracy beat decoration.
+Applies to `src/components/**`, `src/app/**/*.tsx` and
+`src/app/globals.css`. This is a Hebrew RTL, mobile-first PWA used at
+checkout counters — legibility and touch accuracy beat decoration.
+
+This file is the short version. The canonical spec — spacing scale, type
+guidance, contrast/backdrop rules, motion tokens, icon sizes, RTL debt,
+and the source system behind each rule — is `docs/DESIGN.md`. Read it
+before adding a token, a size, or a new pattern; if this file and
+`docs/DESIGN.md` disagree, DESIGN.md wins.
 
 - **Liquid Glass is for the navigation layer only.** Glass/translucency/
   blur belong to headers, tab bars, floating menus, and sheets' chrome —

@@ -132,7 +132,7 @@ describe("chrome contrast with sharper blur (#72)", () => {
     );
     const darkSheet = rgbaToken(css, "--glass-bg-sheet", "dark");
     assert.ok(
-      ratio(hex("#7f91a8"), composite(darkSheet.rgb, darkSheet.alpha, WHITE)) >= 4.5,
+      ratio(hex("#879ab0"), composite(darkSheet.rgb, darkSheet.alpha, WHITE)) >= 4.5,
     );
   });
 
@@ -143,7 +143,7 @@ describe("chrome contrast with sharper blur (#72)", () => {
     );
     const darkBar = rgbaToken(css, "--chrome-bg", "dark");
     assert.ok(
-      ratio(hex("#7f91a8"), composite(darkBar.rgb, darkBar.alpha, WHITE)) >= 4.5,
+      ratio(hex("#879ab0"), composite(darkBar.rgb, darkBar.alpha, WHITE)) >= 4.5,
     );
   });
 

@@ -52,7 +52,11 @@
      surfaces — light: canvas #edf2f8, glass (white 68% over canvas), each
      *-soft tint over canvas; dark: card-solid #15202e and brand-soft over
      it. All ≥ 4.5:1 for normal text (guarded by contrast-tokens.test). */
-  --ink-muted: light-dark(#55687f, #7f91a8); /* light 5.08:1 canvas / 5.72:1 white */
+  /* Dark value lightened (#7f91a8 → #879ab0) so muted text also passes AA
+     on --surface-subtle over the dark card (4.15:1 → 4.64:1; the four
+     chip call sites) and on --surface-control (4.08:1 → 4.56:1).
+     Guarded by contrast-tokens.test (muted-on-subtle, both modes). */
+  --ink-muted: light-dark(#55687f, #879ab0); /* light 5.08:1 canvas / 5.72:1 white */
 
   /* Brand: deep petrol ink, sampled from the V-monogram's navy field
    * (#0d2f66→#071a3d) shifted toward teal so it is the vault's own color,
@@ -122,7 +126,7 @@
   --glass-surface: light-dark(rgba(255, 255, 255, 0.92), rgba(18, 27, 39, 0.95));
   /* Floating chrome tint (issue #70): opaque enough that every chrome
      text token stays ≥4.5:1 even over opposite-luminance content
-     scrolling beneath (worst case ink-muted 4.71:1). Guarded by
+     scrolling beneath (worst case ink-muted 4.80:1 light / 5.28:1 dark). Guarded by
      src/lib/__tests__/ui-scroll-chrome.test.ts. */
   --chrome-bg: light-dark(rgba(255, 255, 255, 0.92), rgba(18, 27, 39, 0.95));
   /* Continuous specular rim: one gradient around the whole edge (bright
