@@ -176,7 +176,7 @@ export function ExpiryRemindersModal({
     return (
       <li
         key={item.id}
-        className="flex items-center justify-between gap-2.5 rounded-card bg-card-solid p-3 transition-colors duration-fast ease-house hover:bg-subtle"
+        className="flex items-center justify-between gap-2.5 py-3 first:pt-1 last:pb-1"
       >
         <button
           type="button"
@@ -194,10 +194,10 @@ export function ExpiryRemindersModal({
             {item.itemType === "document" && <FileText className="h-4 w-4" />}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-semibold text-ink">
+            <div className="truncate text-subhead type-title text-ink">
               {item.title}
             </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-ink-muted">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-footnote type-body text-ink-muted">
               <span>{item.merchantOrIssuer}</span>
               {item.expiresAt && (
                 <span>· {formatHebrewDate(item.expiresAt)}</span>
@@ -226,7 +226,7 @@ export function ExpiryRemindersModal({
             type="button"
             onClick={() => handleExportSingle(item)}
             aria-label={`הוסף תזכורת ליומן עבור ${item.title}`}
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-hairline bg-card/90 px-3 text-xs font-semibold text-brand-text transition-colors duration-fast ease-house hover:border-brand hover:bg-brand-solid hover:text-white"
+            className="inline-flex h-11 shrink-0 items-center gap-1 rounded-full border border-hairline px-3 text-xs type-action text-brand-text transition-colors duration-fast ease-house hover:border-brand hover:bg-brand-solid hover:text-white"
           >
             <CalendarPlus className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">ליומן</span>
@@ -247,12 +247,12 @@ export function ExpiryRemindersModal({
       titleId="expiry-modal-title"
       closeButtonId="close-expiry-modal"
       title="תזכורות ותאריכי תפוגה"
-      subtitle="מעקב אוטומטי והוספה ליומן האייפון"
+      subtitle="התראות למכשיר, ליומן ולמייל לפני תפוגה"
       icon={<Bell className="h-5 w-5" />}
-      iconTone="gold"
+      iconTone="brand"
       maxWidth="lg"
       sheetClassName="max-h-[90dvh]"
-      bodyClassName="space-y-5"
+      bodyClassName="space-y-3"
       snapPoints={[0.55, 1]}
     >
       {/* Native App Push Notifications Card (iPhone Home Screen PWA & Desktop) */}
@@ -264,40 +264,47 @@ export function ExpiryRemindersModal({
 
       {/* Batch Apple/Google Calendar Export Banner */}
       {allFutureExpiring.length > 0 && (
-        <div className="rounded-card bg-card-solid p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <div className="text-xs type-title text-brand-text">
-                סנכרון ליומן האייפון / Google Calendar
-              </div>
-              <p className="mt-0.5 text-caption leading-relaxed text-ink-secondary">
-                מוריד קובץ יומן (.ics) עם התראות מובנות 14 ימים ו-3 ימים לפני
-                כל תפוגה.
-              </p>
-            </div>
+        <section
+          aria-label="סנכרון ליומן"
+          className="rounded-card bg-card-solid p-4"
+        >
+          <div className="flex items-center gap-1.5">
+            <CalendarPlus className="h-4 w-4 shrink-0 text-brand-text" />
+            <h3 className="text-subhead type-title text-ink">
+              סנכרון ליומן האייפון / Google Calendar
+            </h3>
+          </div>
+          <p className="mt-1 text-footnote type-body leading-relaxed text-ink-secondary">
+            מוריד קובץ יומן (.ics) עם התראות מובנות 14 ימים ו-3 ימים לפני כל
+            תפוגה.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <GlassButton
               id="export-all-calendar-button"
               variant="brand"
               size="sm"
-              className="h-10 shrink-0 px-4"
+              className="px-4"
               icon={<CalendarPlus className="h-4 w-4" />}
               onClick={handleExportAll}
             >
               <span>ייצא הכל ({allFutureExpiring.length})</span>
             </GlassButton>
           </div>
-        </div>
+        </section>
       )}
 
       {hasAny ? (
-        <div className="space-y-5">
+        <section
+          aria-label="תאריכי תפוגה"
+          className="space-y-4 rounded-card bg-card-solid p-4"
+        >
           {expired.length > 0 && (
             <section aria-label="פריטים שפג תוקפם">
-              <h3 className="mb-2 flex items-center gap-1.5 text-xs type-title text-danger">
+              <h3 className="mb-1 flex items-center gap-1.5 text-xs type-title text-danger">
                 <AlertTriangle className="h-3.5 w-3.5" />
                 <span>פג תוקף — דורש בדיקה ({expired.length})</span>
               </h3>
-              <ul className="space-y-2">
+              <ul className="divide-y divide-hairline">
                 {expired.map((row) => renderRow(row, "danger"))}
               </ul>
             </section>
@@ -305,11 +312,11 @@ export function ExpiryRemindersModal({
 
           {soon30.length > 0 && (
             <section aria-label="פג תוקף ב-30 הימים הקרובים">
-              <h3 className="mb-2 flex items-center gap-1.5 text-xs type-title text-warning">
+              <h3 className="mb-1 flex items-center gap-1.5 text-xs type-title text-warning">
                 <Clock className="h-3.5 w-3.5" />
                 <span>פג תוקף ב-30 הימים הקרובים ({soon30.length})</span>
               </h3>
-              <ul className="space-y-2">
+              <ul className="divide-y divide-hairline">
                 {soon30.map((row) => renderRow(row, "warning"))}
               </ul>
             </section>
@@ -317,71 +324,77 @@ export function ExpiryRemindersModal({
 
           {upcoming90.length > 0 && (
             <section aria-label="תפוגות קרובות בטווח 31 עד 90 ימים">
-              <h3 className="mb-2 flex items-center gap-1.5 text-xs type-title text-ink-secondary">
+              <h3 className="mb-1 flex items-center gap-1.5 text-xs type-title text-ink-secondary">
                 <Bell className="h-3.5 w-3.5 text-brand-text" />
                 <span>תפוגות קרובות (31–90 ימים) ({upcoming90.length})</span>
               </h3>
-              <ul className="space-y-2">
+              <ul className="divide-y divide-hairline">
                 {upcoming90.map((row) => renderRow(row, "neutral"))}
               </ul>
             </section>
           )}
-        </div>
+        </section>
       ) : (
-        <div className="rounded-card border border-dashed border-hairline bg-card/80 px-5 py-8 text-center">
-          <CheckCircle2 className="mx-auto h-8 w-8 text-success" />
-          <p className="mt-2.5 text-sm font-semibold text-ink">אין תפוגות קרובות</p>
-          <p className="mt-1 text-xs text-ink-muted">
+        <section
+          aria-label="תאריכי תפוגה"
+          className="rounded-card bg-card-solid p-4"
+        >
+          <div className="flex items-center gap-1.5">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+            <h3 className="text-subhead type-title text-ink">
+              אין תפוגות קרובות
+            </h3>
+          </div>
+          <p className="mt-1 text-footnote type-body leading-relaxed text-ink-secondary">
             אין פריטים פעילים שפג תוקפם ב-90 הימים הקרובים.
           </p>
-        </div>
+        </section>
       )}
 
       {/* Automated Daily Email Reminders Info / Admin Test */}
-      <div className="rounded-card bg-card-solid p-4">
-        <div className="flex items-start gap-2.5">
-          <Mail className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
-          <div className="min-w-0 flex-1">
-            <div className="text-xs type-title text-ink">
-              התראות מייל אוטומטיות למשפחה
-            </div>
-            <p className="mt-1 text-caption leading-relaxed text-ink-secondary">
-              מדי בוקר נשלח מייל מרוכז לכל חברי המשפחה 30, 7 ו-1 ימים לפני
-              תפוגת שובר או פוליסה.
-            </p>
-
-            {isLiveMode && isAdmin && (
-              <div className="mt-3">
-                <GlassButton
-                  id="send-test-email-button"
-                  variant="glass"
-                  size="sm"
-                  loading={sendingTest}
-                  icon={<Mail className="h-3.5 w-3.5" />}
-                  onClick={handleSendTestEmail}
-                >
-                  <span>
-                    {sendingTest ? "שולח..." : "שלח מייל בדיקה אליי"}
-                  </span>
-                </GlassButton>
-              </div>
-            )}
-
-            {emailStatus && (
-              <p
-                role="status"
-                className={`mt-2 text-caption font-medium ${
-                  emailStatus.kind === "success"
-                    ? "text-success"
-                    : "text-ink-secondary"
-                }`}
-              >
-                {emailStatus.text}
-              </p>
-            )}
-          </div>
+      <section
+        aria-label="התראות מייל"
+        className="rounded-card bg-card-solid p-4"
+      >
+        <div className="flex items-center gap-1.5">
+          <Mail className="h-4 w-4 shrink-0 text-brand-text" />
+          <h3 className="text-subhead type-title text-ink">
+            התראות מייל אוטומטיות למשפחה
+          </h3>
         </div>
-      </div>
+        <p className="mt-1 text-footnote type-body leading-relaxed text-ink-secondary">
+          מדי בוקר נשלח מייל מרוכז לכל חברי המשפחה 30, 7 ו-1 ימים לפני
+          תפוגת שובר או פוליסה.
+        </p>
+
+        {isLiveMode && isAdmin && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <GlassButton
+              id="send-test-email-button"
+              variant="glass"
+              size="sm"
+              loading={sendingTest}
+              icon={<Mail className="h-3.5 w-3.5" />}
+              onClick={handleSendTestEmail}
+            >
+              <span>{sendingTest ? "שולח..." : "שלח מייל בדיקה אליי"}</span>
+            </GlassButton>
+          </div>
+        )}
+
+        {emailStatus && (
+          <p
+            role="status"
+            className={`mt-2 text-caption font-medium ${
+              emailStatus.kind === "success"
+                ? "text-success"
+                : "text-ink-secondary"
+            }`}
+          >
+            {emailStatus.text}
+          </p>
+        )}
+      </section>
     </ModalSheet>
   );
 }
