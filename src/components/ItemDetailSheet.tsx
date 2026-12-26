@@ -532,12 +532,12 @@ export function ItemDetailSheet({
                 <div
                   className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-control ${typeConfig.accentClass}`}
                 >
-                  {item.itemType === "gift_card" && <Gift className="h-[18px] w-[18px]" />}
+                  {item.itemType === "gift_card" && <Gift className="h-4.5 w-4.5" />}
                   {item.itemType === "store_credit" && (
-                    <ReceiptText className="h-[18px] w-[18px]" />
+                    <ReceiptText className="h-4.5 w-4.5" />
                   )}
                   {item.itemType === "document" && (
-                    <FileText className="h-[18px] w-[18px]" />
+                    <FileText className="h-4.5 w-4.5" />
                   )}
                 </div>
                 <div className="min-w-0">

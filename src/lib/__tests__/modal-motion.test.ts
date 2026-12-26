@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
   INITIAL_MODAL_PRESENCE,
@@ -138,13 +139,44 @@ describe("transitionModalPresence (interruptible exit)", () => {
 });
 
 describe("modal motion timing budget", () => {
-  it("exits stay inside the 200-280ms house budget", () => {
+  it("exits stay inside the 180-280ms house budget (exits shorter than entrances)", () => {
     for (const ms of [MODAL_EXIT_MS, MODAL_BACKDROP_MS, TOAST_EXIT_MS]) {
-      assert.ok(ms >= 200 && ms <= 280, `${ms}ms outside 200-280ms`);
+      assert.ok(ms >= 180 && ms <= 280, `${ms}ms outside 180-280ms`);
     }
   });
 
   it("the stuck-exit fallback fires only after the exit would have finished", () => {
     assert.ok(MODAL_EXIT_FALLBACK_MS > MODAL_EXIT_MS);
+  });
+
+  // The JS constants mirror CSS literals in globals.css; without this
+  // guard they drift (TOAST_EXIT_MS was 220 against a 180ms CSS exit,
+  // holding an invisible toast mounted for 40ms). One source of truth
+  // would need CSS custom properties read at runtime — until then the
+  // mirror is enforced here.
+  it("JS constants match the CSS literals they mirror", () => {
+    const css = readFileSync(
+      new URL("../../app/globals.css", import.meta.url),
+      "utf8",
+    );
+    assert.match(
+      css,
+      new RegExp(`\\.animate-toast-out \\{\\s*animation: toast-out ${TOAST_EXIT_MS}ms`),
+      "toast-out CSS duration must equal TOAST_EXIT_MS",
+    );
+    assert.match(
+      css,
+      new RegExp(
+        `\\.modal-backdrop \\{[^}]*transition: opacity ${MODAL_BACKDROP_MS}ms`,
+      ),
+      "modal-backdrop CSS duration must equal MODAL_BACKDROP_MS",
+    );
+    assert.match(
+      css,
+      new RegExp(
+        `\\.sheet-popup\\[data-ending-style\\] \\{[^}]*calc\\(var\\(--drawer-swipe-strength, 1\\) \\* ${MODAL_EXIT_MS}ms\\)`,
+      ),
+      "sheet exit CSS duration must equal MODAL_EXIT_MS",
+    );
   });
 });

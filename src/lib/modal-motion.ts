@@ -16,8 +16,13 @@ export const MODAL_EXIT_MS = 280;
 /** Backdrop fade duration (slightly shorter so the sheet leads). */
 export const MODAL_BACKDROP_MS = 260;
 
-/** Toast exit duration. */
-export const TOAST_EXIT_MS = 220;
+/**
+ * Toast exit duration. Must match the `.animate-toast-out` animation in
+ * globals.css (180ms): useExitPresence unmounts after this long, so a
+ * larger value only holds an invisible toast mounted (this was 220
+ * against a 180ms CSS exit). Guarded by modal-motion.test.
+ */
+export const TOAST_EXIT_MS = 180;
 
 /**
  * Safety net: if a CSS transition never reports completion (element hidden,

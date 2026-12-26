@@ -135,6 +135,49 @@ describe("light-mode text tokens (issue #61)", () => {
   }
 });
 
+describe("muted text on the subtle surface (docs/DESIGN.md §4)", () => {
+  // Regression guard: dark ink-muted on --surface-subtle over the dark
+  // card was 4.15:1 (below AA) at the four chip call sites
+  // (MobileHeaderMenu, VaultItemCard, VaultSettingsModal,
+  // VaultFilterBar). The dark token was lightened to fix the pair
+  // itself rather than each call site, so the pair is guarded here.
+  it("light ink-muted is ≥ AA on subtle over canvas and over white", () => {
+    const subtle = rgbaToken(css, "--surface-subtle");
+    const canvas = token(css, "--surface-canvas");
+    for (const [label, bg] of [
+      ["subtle over canvas", composite(subtle.rgb, subtle.alpha, canvas)],
+      ["subtle over white", composite(subtle.rgb, subtle.alpha, WHITE)],
+    ] as Array<[string, Rgb]>) {
+      assert.ok(
+        ratio(token(css, "--ink-muted"), bg) >= AA,
+        `light ink-muted on ${label}: ${ratio(token(css, "--ink-muted"), bg).toFixed(2)}:1`,
+      );
+    }
+  });
+
+  it("dark ink-muted is ≥ AA on subtle over the dark card and canvas", () => {
+    const subtle = darkRgbaToken(css, "--surface-subtle");
+    const card = darkToken(css, "--surface-card-solid");
+    const canvas = darkToken(css, "--surface-canvas");
+    for (const [label, bg] of [
+      ["subtle over dark card", composite(subtle.rgb, subtle.alpha, card)],
+      ["subtle over dark canvas", composite(subtle.rgb, subtle.alpha, canvas)],
+      // Chips also render at bg-subtle/80 and /90 (alpha scaled down,
+      // background closer to the card, ratio higher) — guard one anyway
+      // so a future alpha change cannot silently break the pair.
+      [
+        "subtle/80 over dark card",
+        composite(subtle.rgb, subtle.alpha * 0.8, card),
+      ],
+    ] as Array<[string, Rgb]>) {
+      assert.ok(
+        ratio(darkToken(css, "--ink-muted"), bg) >= AA,
+        `dark ink-muted on ${label}: ${ratio(darkToken(css, "--ink-muted"), bg).toFixed(2)}:1`,
+      );
+    }
+  });
+});
+
 describe("solid fills carrying white text (both modes)", () => {
   for (const name of [
     "--brand-solid",
