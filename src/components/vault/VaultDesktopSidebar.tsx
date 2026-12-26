@@ -73,7 +73,7 @@ export function VaultDesktopSidebar({
             className="rounded-control shadow-card ring-1 ring-white/50"
           />
           <div>
-            <div className="text-base font-bold tracking-tight text-ink">
+            <div className="text-base type-title tracking-tight text-ink">
               הכספת המשפחתית
             </div>
             <div className="text-xs text-ink-muted">
@@ -86,7 +86,7 @@ export function VaultDesktopSidebar({
           id="desktop-add-button"
           type="button"
           onClick={onAddNew}
-          className="liquid-brand-btn mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-white"
+          className="liquid-brand-btn mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-control text-sm font-semibold text-white"
         >
           <Plus className="h-4.5 w-4.5" />
           הוספה חדשה
@@ -96,7 +96,7 @@ export function VaultDesktopSidebar({
           <div className="relative grid grid-rows-3 gap-1.5">
             <span
               aria-hidden="true"
-              className="liquid-tab-indicator pointer-events-none absolute inset-x-0 top-0 h-11 rounded-full"
+              className="liquid-tab-indicator pointer-events-none absolute inset-x-0 top-0 h-11 rounded-control"
               style={{
                 transform: `translate3d(0, calc(${Math.max(0, activeNavIndex)} * (100% + 6px)), 0)`,
                 opacity: activeNavIndex >= 0 ? 1 : 0,
@@ -111,10 +111,10 @@ export function VaultDesktopSidebar({
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => onNavigateTab(id)}
-                  className={`relative z-10 flex h-11 w-full items-center gap-3 rounded-full px-4 text-sm transition-colors duration-base ease-house ${
+                  className={`relative z-10 flex h-11 w-full items-center gap-3 rounded-control px-4 text-sm transition-colors duration-base ease-house ${
                     active
-                      ? "font-semibold text-brand-text"
-                      : "font-medium text-ink-secondary hover:bg-subtle/60 hover:text-ink"
+                      ? "type-action text-brand-text"
+                      : "type-body text-ink-secondary hover:bg-subtle/60 hover:text-ink"
                   }`}
                 >
                   <Icon
@@ -138,7 +138,7 @@ export function VaultDesktopSidebar({
             id="desktop-expiry-reminders-button"
             type="button"
             onClick={onOpenExpiry}
-            className="flex w-full items-center justify-between gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors duration-fast ease-house hover:bg-subtle hover:text-ink"
+            className="flex w-full items-center justify-between gap-2 rounded-control px-4 py-2.5 text-sm type-body text-ink-secondary transition-colors duration-fast ease-house hover:bg-subtle hover:text-ink"
           >
             <span className="flex items-center gap-3">
               <Bell className="h-4.5 w-4.5" />
@@ -155,7 +155,7 @@ export function VaultDesktopSidebar({
             id="desktop-shortcut-button"
             type="button"
             onClick={onOpenShortcut}
-            className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors duration-fast ease-house hover:bg-subtle hover:text-ink"
+            className="flex w-full items-center gap-3 rounded-control px-4 py-2.5 text-sm type-body text-ink-secondary transition-colors duration-fast ease-house hover:bg-subtle hover:text-ink"
           >
             <Smartphone className="h-4.5 w-4.5" />
             <span>שיתוף מהאייפון</span>
@@ -165,7 +165,7 @@ export function VaultDesktopSidebar({
             id="desktop-settings-button"
             type="button"
             onClick={onOpenSettings}
-            className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors duration-fast ease-house hover:bg-subtle hover:text-ink"
+            className="flex w-full items-center gap-3 rounded-control px-4 py-2.5 text-sm type-body text-ink-secondary transition-colors duration-fast ease-house hover:bg-subtle hover:text-ink"
           >
             <Settings className="h-4.5 w-4.5" />
             <span>הגדרות וגיבוי</span>
@@ -176,7 +176,7 @@ export function VaultDesktopSidebar({
               id="desktop-family-members-button"
               type="button"
               onClick={onOpenMembers}
-              className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors duration-fast ease-house hover:bg-subtle hover:text-ink"
+              className="flex w-full items-center gap-3 rounded-control px-4 py-2.5 text-sm type-body text-ink-secondary transition-colors duration-fast ease-house hover:bg-subtle hover:text-ink"
             >
               <Users className="h-4.5 w-4.5" />
               <span>חברי המשפחה והזמנות</span>
@@ -215,7 +215,7 @@ export function VaultDesktopSidebar({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="mt-2 flex w-full items-center justify-between gap-2 rounded-full bg-card/80 px-2.5 py-1 text-caption font-semibold text-ink-secondary transition-colors duration-fast ease-house hover:text-brand-text"
+            className="mt-2 flex w-full items-center justify-between gap-2 rounded-control bg-card/80 px-2.5 py-1 text-caption font-semibold text-ink-secondary transition-colors duration-fast ease-house hover:text-brand-text"
           >
             <span className="truncate">{currentMember.householdName}</span>
             {households.length > 1 && (
@@ -228,7 +228,7 @@ export function VaultDesktopSidebar({
             <SignOutButton
               id="desktop-sign-out-button"
               label="התנתק מהחשבון"
-              className="w-full justify-start rounded-full px-2 py-1"
+              className="w-full justify-start rounded-control px-2 py-1"
             />
           </div>
         </div>

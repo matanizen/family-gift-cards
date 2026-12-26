@@ -16,26 +16,26 @@ export default function GlobalError({
 
   return (
     <html lang="he" dir="rtl">
-      <body className="flex min-h-dvh items-center justify-center bg-[#edf2f8] px-4 py-10 text-[#0f172a] antialiased">
-        <div className="w-full max-w-md rounded-sheet border border-black/5 bg-white p-8 text-center shadow-overlay">
-          <h1 className="text-xl font-bold tracking-tight">
+      <body className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-10 text-ink antialiased">
+        <div className="w-full max-w-md rounded-sheet border border-hairline bg-card-solid p-8 text-center shadow-overlay">
+          <h1 className="text-xl type-title tracking-tight">
             אירעה תקלה בלתי צפויה
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+          <p className="mt-2 text-sm type-body leading-relaxed text-ink-secondary">
             נסה לטעון מחדש את הדף.
           </p>
           <div className="mt-6 flex items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => reset()}
-              className="rounded-full bg-[#0062cc] px-5 py-2.5 text-sm font-semibold text-white shadow-card hover:bg-[#0052ad]"
+              className="rounded-control bg-brand-solid px-5 py-2.5 text-sm type-action text-white shadow-card hover:bg-brand-solid-hover"
             >
               נסה שוב
             </button>
             <button
               type="button"
               onClick={() => reloadToAppPath("/")}
-              className="rounded-full border border-[#cbd5e1] bg-white px-5 py-2.5 text-sm font-semibold text-[#334155] hover:bg-[#f8fafc]"
+              className="rounded-control border border-hairline bg-card-solid px-5 py-2.5 text-sm type-action text-ink-secondary hover:bg-subtle"
             >
               חזרה לדף הבית
             </button>

@@ -511,7 +511,7 @@ export function ItemDetailSheet({
               <div className="h-1 w-9 rounded-full bg-ink-muted/30" />
             </div>
 
-            <div className="flex items-start justify-between gap-3 border-b border-hairline/75 px-4 py-3.5 sm:px-5">
+            <div className="flex items-start justify-between gap-3 border-b border-hairline/70 px-4 py-3.5 sm:px-5">
               {/* Identity block: shared-element target of the card morph
                   (#71). Named only while morphing so no other transition
                   can ever pair or duplicate it. */}
@@ -530,7 +530,7 @@ export function ItemDetailSheet({
                 className="flex min-w-0 items-start gap-2.5"
               >
                 <div
-                  className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-control shadow-card ring-1 ring-white/40 dark:ring-white/10 ${typeConfig.accentClass}`}
+                  className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-control ${typeConfig.accentClass}`}
                 >
                   {item.itemType === "gift_card" && <Gift className="h-[18px] w-[18px]" />}
                   {item.itemType === "store_credit" && (
@@ -541,12 +541,12 @@ export function ItemDetailSheet({
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-medium text-ink-muted">
+                  <p className="truncate text-xs type-body text-ink-muted">
                     {item.merchantOrIssuer} · {typeConfig.labelSingular}
                   </p>
                   <Drawer.Title
                     id="detail-sheet-title"
-                    className="mt-0.5 break-words text-headline font-bold leading-snug tracking-tight text-ink"
+                    className="mt-0.5 break-words text-headline type-title leading-snug tracking-tight text-ink"
                   >
                     {item.title}
                   </Drawer.Title>
@@ -638,9 +638,9 @@ export function ItemDetailSheet({
           </div>
 
           {/* Pinned Action Footer with Two-Step Delete Confirmation */}
-          <div className="shrink-0 border-t border-hairline/75 bg-card-solid px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-5">
+          <div className="shrink-0 border-t border-hairline/70 bg-card-solid px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-5">
             {confirmDelete ? (
-              <div className="flex items-center justify-between gap-2 rounded-control border border-danger/25 bg-danger-soft/75 px-3 py-2">
+              <div className="flex items-center justify-between gap-2 rounded-control border border-danger/20 bg-danger-soft/70 px-3 py-2">
                 <span className="text-xs font-semibold text-danger">
                   למחוק את הפריט לצמיתות?
                 </span>
@@ -682,7 +682,7 @@ export function ItemDetailSheet({
                         : undefined
                     }
                     onClick={handleToggleUsedClick}
-                    className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold transition-control active:scale-[0.99] disabled:opacity-60 sm:text-sm ${
+                    className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-control px-4 py-2.5 text-xs font-semibold transition-control active:scale-[0.99] disabled:opacity-60 sm:text-sm ${
                       isUsed
                         ? "bg-subtle text-ink hover:bg-hairline"
                         : "bg-success-soft text-success hover:bg-success-solid hover:text-white"

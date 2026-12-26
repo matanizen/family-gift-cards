@@ -257,7 +257,7 @@ export function VaultHeader({
               <div className="min-w-0">
                 <h1
                   key={searchQuery ? "search" : activeTab}
-                  className={`truncate font-bold leading-tight tracking-tight text-ink transition-[font-size] duration-slow ease-house lg:text-2xl ${
+                  className={`truncate type-title leading-tight tracking-tight text-ink transition-[font-size] duration-slow ease-house lg:text-2xl ${
                     compact ? "text-sm" : "text-base"
                   } ${
                     tabTransitionDir !== "none" || searchQuery

@@ -1197,15 +1197,19 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     ).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
-    // 3. Scanner Safety Guarantee: Cashier Mode stays strictly pure white (#FFFFFF) in Dark Mode!
+    // 3. Scanner guarantee: the code surface stays pure white (#FFFFFF)
+    // in Dark Mode, while the modal chrome follows the dark theme.
     await page.locator("#quick-barcode-demo-fox-2").click();
     const cashierModal = page.locator("#cashier-code-modal");
     await expect(cashierModal).toBeVisible();
-    // The popup itself is the pure-white surface (Base UI Dialog shell)
-    const cashierSurfaceBg = await cashierModal.evaluate(
+    const cashierChromeBg = await cashierModal.evaluate(
       (el) => getComputedStyle(el).backgroundColor
     );
-    expect(cashierSurfaceBg).toBe("rgb(255, 255, 255)");
+    expect(cashierChromeBg).toBe("rgb(21, 32, 46)"); // dark card-solid
+    const codeSurfaceBg = await page
+      .locator("#cashier-code-surface")
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(codeSurfaceBg).toBe("rgb(255, 255, 255)");
     await page.locator("#close-cashier-modal").click();
 
     // 4. Export Excel-friendly UTF-8 BOM CSV backup

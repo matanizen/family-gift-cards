@@ -261,8 +261,8 @@ export function E2eeUpgradeWizardModal({
     >
           {step === 1 && (
             <div className="space-y-4">
-              <div className="rounded-card border border-brand/25 bg-brand-soft/40 p-4 text-xs leading-relaxed text-ink-secondary">
-                <div className="flex items-center gap-2 font-bold text-brand-text">
+              <div className="rounded-card bg-brand-soft/40 p-4 text-xs leading-relaxed text-ink-secondary">
+                <div className="flex items-center gap-2 type-title text-brand-text">
                   <Lock className="h-4 w-4 shrink-0" />
                   <span>מה משתנה בהצפנה מקצה לקצה?</span>
                 </div>
@@ -287,8 +287,8 @@ export function E2eeUpgradeWizardModal({
                 </ul>
               </div>
 
-              <div className="rounded-card border border-warning/35 bg-warning-soft/50 p-4 text-xs leading-relaxed text-ink-secondary">
-                <div className="flex items-center gap-2 font-bold text-warning">
+              <div className="rounded-card bg-warning-soft/50 p-4 text-xs leading-relaxed text-ink-secondary">
+                <div className="flex items-center gap-2 type-title text-warning">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>חשוב לדעת לפני ההפעלה</span>
                 </div>
@@ -305,7 +305,7 @@ export function E2eeUpgradeWizardModal({
                 id="e2ee-wizard-next-step"
                 type="button"
                 onClick={() => setStep(2)}
-                className="liquid-brand-btn flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold"
+                className="liquid-brand-btn flex h-12 w-full items-center justify-center gap-2 rounded-control text-sm font-semibold"
               >
                 <span>הבנתי, המשך להגדרת סיסמה ומפתח שחזור</span>
               </button>
@@ -370,8 +370,8 @@ export function E2eeUpgradeWizardModal({
               </div>
 
               {/* 24-Char Recovery Key Box */}
-              <div className="space-y-2.5 rounded-card border border-brand/25 bg-card/80 p-4">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+              <div className="space-y-2.5 rounded-card bg-card/80 p-4">
+                <div className="flex items-center gap-1.5 text-xs type-title text-ink">
                   <KeyRound className="h-4 w-4 text-brand-text" />
                   <span>מפתח השחזור שלך — שמור אותו במקום בטוח</span>
                 </div>
@@ -389,7 +389,7 @@ export function E2eeUpgradeWizardModal({
                     className="flex items-center justify-center gap-1.5 rounded-full border border-hairline bg-card py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand-text"
                   >
                     {copiedRecovery ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <Check className="h-3.5 w-3.5 text-success" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
@@ -455,7 +455,7 @@ export function E2eeUpgradeWizardModal({
                 <Loader2 className="h-8 w-8 animate-spin" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-ink">
+                <h3 className="text-base type-title text-ink">
                   מצפין את הכספת בדפדפן...
                 </h3>
                 <p className="mt-1 text-xs text-ink-secondary">

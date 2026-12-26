@@ -15,10 +15,11 @@ const MAX_WIDTH_CLASSES: Record<ModalSheetMaxWidth, string> = {
   "2xl": "sm:max-w-2xl",
 };
 
+// Plain colored glyph, no icon tile in every sheet header.
 const ICON_TONE_CLASSES: Record<ModalSheetIconTone, string> = {
-  brand: "bg-brand-soft text-brand-text",
-  gold: "bg-gold-soft text-gold",
-  danger: "bg-danger-soft text-danger",
+  brand: "text-brand-text",
+  gold: "text-gold",
+  danger: "text-danger",
 };
 
 export interface ModalSheetProps {
@@ -118,7 +119,7 @@ export function ModalSheet({
                 <div className="flex min-w-0 items-center gap-2.5">
                   {icon ? (
                     <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-control ${ICON_TONE_CLASSES[iconTone]}`}
+                      className={`flex h-10 w-7 shrink-0 items-center justify-center ${ICON_TONE_CLASSES[iconTone]}`}
                     >
                       {icon}
                     </div>
@@ -127,7 +128,7 @@ export function ModalSheet({
                     {title ? (
                       <Drawer.Title
                         id={titleId}
-                        className="truncate text-base font-bold tracking-tight text-ink"
+                        className="truncate text-base type-title tracking-tight text-ink"
                       >
                         {title}
                       </Drawer.Title>

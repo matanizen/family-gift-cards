@@ -117,12 +117,12 @@ describe("chrome contrast with sharper blur (#72)", () => {
     const lightDock = rgbaToken(css, "--chrome-bg");
     const overBlack = composite(lightDock.rgb, lightDock.alpha, BLACK);
     assert.ok(ratio(hex("#475b74"), overBlack) >= 4.5, "secondary over black");
-    assert.ok(ratio(hex("#005ec2"), overBlack) >= 4.5, "brand-text over black");
+    assert.ok(ratio(hex("#0a4f5e"), overBlack) >= 4.5, "brand-text over black");
 
     const darkDock = rgbaToken(css, "--chrome-bg", "dark");
     const overWhite = composite(darkDock.rgb, darkDock.alpha, WHITE);
     assert.ok(ratio(hex("#b4c2d4"), overWhite) >= 4.5, "secondary over white");
-    assert.ok(ratio(hex("#47a6ff"), overWhite) >= 4.5, "brand-text over white");
+    assert.ok(ratio(hex("#5ec8d8"), overWhite) >= 4.5, "brand-text over white");
   });
 
   it("sheet muted text ≥4.5:1 over the extreme backdrop, both modes", () => {
@@ -150,10 +150,10 @@ describe("chrome contrast with sharper blur (#72)", () => {
   it("selected pill: brand-text on brand-soft ≥4.5:1, both modes", () => {
     const soft = rgbaToken(css, "--brand-soft");
     const overCanvas = composite(soft.rgb, soft.alpha, hex("#edf2f8"));
-    assert.ok(ratio(hex("#005ec2"), overCanvas) >= 4.5);
+    assert.ok(ratio(hex("#0a4f5e"), overCanvas) >= 4.5);
     const darkSoft = rgbaToken(css, "--brand-soft", "dark");
     const overCard = composite(darkSoft.rgb, darkSoft.alpha, hex("#15202e"));
-    assert.ok(ratio(hex("#47a6ff"), overCard) >= 4.5);
+    assert.ok(ratio(hex("#5ec8d8"), overCard) >= 4.5);
   });
 });
 

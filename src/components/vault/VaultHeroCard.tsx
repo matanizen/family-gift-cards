@@ -19,7 +19,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div className="min-w-0">
           <div className="flex items-center justify-between gap-2 sm:block">
-            <p className="text-caption font-medium tracking-wide text-white sm:text-xs">
+            <p className="text-caption type-body tracking-wide text-white sm:text-xs">
               יתרת שוברים וזיכויים זמינה
             </p>
           </div>
@@ -33,7 +33,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
                 {summary.secondaryCurrencies.map((curr) => (
                   <span
                     key={curr}
-                    className="rounded-full border border-white/25 bg-black/20 px-2.5 py-0.5 text-caption font-semibold"
+                    className="rounded-full border border-white/20 bg-black/20 px-2.5 py-0.5 text-caption font-semibold"
                   >
                     + {formatMoney(summary.totalsByCurrency[curr], curr)}
                   </span>
@@ -44,7 +44,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
         </div>
 
         {/* Counter capsule on the opaque hero surface */}
-        <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-white/22 bg-black/20 px-3 py-1.5 text-xs sm:px-3.5 sm:text-xs">
+        <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-white/20 bg-black/20 px-3 py-1.5 text-xs sm:px-3.5 sm:text-xs">
           <div className="flex items-center gap-1.5">
             <span className="font-bold tabular-nums">
               {summary.activeVouchersCount}
@@ -53,7 +53,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
           </div>
           <span
             aria-hidden="true"
-            className="h-3.5 w-px shrink-0 bg-white/25"
+            className="h-3.5 w-px shrink-0 bg-white/20"
           />
           <div className="flex items-center gap-1.5">
             <span className="font-bold tabular-nums">
@@ -70,11 +70,11 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
           id="expiring-soon-banner"
           type="button"
           onClick={onOpenExpiry}
-          className="mt-3.5 flex w-full items-center justify-between gap-2.5 rounded-control border border-[#ffe08a]/40 bg-[#3a2a00]/55 px-3.5 py-2 text-right text-xs transition-control hover:bg-[#3a2a00]/45 active:scale-[0.99]"
+          className="mt-3.5 flex w-full items-center justify-between gap-2.5 rounded-control border border-gold-hero-text/40 bg-gold-hero-surface/55 px-3.5 py-2 text-right text-xs transition-control hover:bg-gold-hero-surface/45 active:scale-[0.99]"
         >
           <div className="flex min-w-0 items-center gap-2">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#FFE08A]" />
-            <span className="truncate font-medium">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-gold-hero-text" />
+            <span className="truncate type-body">
               {summary.expiringSoon.length > 0
                 ? summary.expiringSoon.length === 1
                   ? `פג תוקף בקרוב: ${summary.expiringSoon[0].title}`
@@ -82,7 +82,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
                 : `${summary.expiredActive.length} פריטים שפג תוקפם — לחץ לבדיקה`}
             </span>
           </div>
-          <span className="shrink-0 text-caption font-semibold text-[#FFE08A]">
+          <span className="shrink-0 text-caption type-action text-gold-hero-text">
             לתזכורות
           </span>
         </button>

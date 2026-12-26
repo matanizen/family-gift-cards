@@ -11,7 +11,7 @@ export type GlassPillVariant =
 export type GlassPillSize = "xs" | "sm" | "md";
 
 const VARIANT_CLASSES: Record<GlassPillVariant, string> = {
-  subtle: "bg-subtle/85 text-ink-secondary",
+  subtle: "bg-subtle/80 text-ink-secondary",
   brand: "bg-brand-soft text-brand-text",
   warning: "bg-warning-soft text-warning",
   danger: "bg-danger-soft text-danger",
@@ -41,7 +41,7 @@ export function GlassPill({
   return (
     <span
       className={[
-        "inline-flex items-center rounded-full font-semibold",
+        "inline-flex items-center rounded-full type-action",
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         className,

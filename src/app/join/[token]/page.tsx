@@ -32,7 +32,7 @@ function InvalidInviteCard({
       <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-control bg-warning-soft text-warning">
         <Icon className="h-7 w-7" />
       </div>
-      <h1 className="mt-5 text-xl font-bold tracking-tight text-ink">
+      <h1 className="mt-5 text-xl type-title tracking-tight text-ink">
         {title}
       </h1>
       <p className="mt-2.5 text-sm leading-relaxed text-ink-secondary">

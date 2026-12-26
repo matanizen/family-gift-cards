@@ -42,7 +42,7 @@ export default function GlobalError({
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-control bg-danger-soft text-danger">
           <AlertTriangle className="h-7 w-7" />
         </div>
-        <h1 className="mt-5 text-xl font-bold tracking-tight text-ink">
+        <h1 className="mt-5 text-xl type-title tracking-tight text-ink">
           {isOfflineChunkError
             ? "מסך זה זמין רק עם חיבור לאינטרנט"
             : isChunkError
@@ -59,7 +59,7 @@ export default function GlobalError({
         <button
           type="button"
           onClick={handleRetry}
-          className="liquid-brand-btn mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold"
+          className="liquid-brand-btn mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-control px-4 text-sm font-semibold"
         >
           <RotateCcw className="h-4 w-4" />
           {isOfflineChunkError

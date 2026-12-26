@@ -153,7 +153,7 @@ export function AttachmentViewerModal({
         <div className="min-w-0 flex-1">
           <div
             dir="ltr"
-            className="truncate text-right font-mono text-xs font-medium text-white/95"
+            className="truncate text-right font-mono text-xs font-medium text-white/90"
           >
             {current.fileName}
           </div>
@@ -182,7 +182,7 @@ export function AttachmentViewerModal({
                   )
                 }
                 aria-label="הקטן תצוגה"
-                className="flex h-9 w-9 items-center justify-center rounded-control bg-white/10 text-white transition-colors duration-fast ease-house hover:bg-white/20 disabled:opacity-35"
+                className="flex h-9 w-9 items-center justify-center rounded-control bg-white/10 text-white transition-colors duration-fast ease-house hover:bg-white/20 disabled:opacity-40"
               >
                 <ZoomOut className="h-4 w-4" />
               </button>
@@ -206,7 +206,7 @@ export function AttachmentViewerModal({
                   )
                 }
                 aria-label="הגדל תצוגה"
-                className="flex h-9 w-9 items-center justify-center rounded-control bg-white/10 text-white transition-colors duration-fast ease-house hover:bg-white/20 disabled:opacity-35"
+                className="flex h-9 w-9 items-center justify-center rounded-control bg-white/10 text-white transition-colors duration-fast ease-house hover:bg-white/20 disabled:opacity-40"
               >
                 <ZoomIn className="h-4 w-4" />
               </button>
@@ -237,7 +237,7 @@ export function AttachmentViewerModal({
             type="button"
             onClick={requestClose}
             aria-label="סגור תצוגה"
-            className="flex h-9 w-9 items-center justify-center rounded-control bg-white/15 text-white transition-colors duration-fast ease-house hover:bg-white/25"
+            className="flex h-9 w-9 items-center justify-center rounded-control bg-white/20 text-white transition-colors duration-fast ease-house hover:bg-white/30"
           >
             <X className="h-4.5 w-4.5" />
           </button>
@@ -340,12 +340,12 @@ export function AttachmentViewerModal({
             <iframe
               src={current.url}
               title={current.fileName}
-              className="hidden h-[78dvh] w-full rounded-control border border-white/15 bg-white sm:block"
+              className="hidden h-[78dvh] w-full rounded-control border border-white/20 bg-white sm:block"
             />
-            <div className="flex w-full max-w-[270px] flex-col items-center rounded-card border border-white/15 bg-white/10 px-5 py-7 text-center sm:hidden">
-              <FileText className="h-12 w-12 text-[#F3C87D]" />
+            <div className="flex w-full max-w-[270px] flex-col items-center rounded-card border border-white/20 bg-white/10 px-5 py-7 text-center sm:hidden">
+              <FileText className="h-12 w-12 text-gold-mark" />
               <p className="mt-3 text-sm font-semibold">תצוגת PDF במובייל</p>
-              <p className="mt-1.5 text-xs leading-relaxed text-white/75">
+              <p className="mt-1.5 text-xs leading-relaxed text-white/70">
                 {isBlobUrl
                   ? "קובץ PDF מוצפן שפוענח בדפדפן — פתח בשיתוף iOS או הורד לצפייה בכל העמודים."
                   : "לצפייה נוחה בכל העמודים, הגדלה ושיתוף באייפון — פתח את המסמך בנגן ה-PDF המובנה."}
@@ -363,7 +363,7 @@ export function AttachmentViewerModal({
                   <a
                     href={current.url}
                     download={current.fileName}
-                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-control bg-white/15 px-4 text-xs font-semibold text-white"
+                    className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-control bg-white/20 px-4 text-xs font-semibold text-white"
                   >
                     <Download className="h-3.5 w-3.5" />
                     הורד למכשיר
@@ -384,7 +384,7 @@ export function AttachmentViewerModal({
           </div>
         ) : (
           <div
-            className={`rounded-card border border-white/15 bg-white/10 p-7 text-center ${
+            className={`rounded-card border border-white/20 bg-white/10 p-7 text-center ${
               hasMultiple ? "mx-10 sm:mx-16" : ""
             }`}
           >
@@ -417,7 +417,7 @@ export function AttachmentViewerModal({
                 goTo((safeIndex - 1 + attachments.length) % attachments.length)
               }
               aria-label="קובץ קודם"
-              className="fixed right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white hover:bg-black/85 sm:right-4 sm:h-11 sm:w-11"
+              className="fixed right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white hover:bg-black/80 sm:right-4 sm:h-11 sm:w-11"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -426,7 +426,7 @@ export function AttachmentViewerModal({
               type="button"
               onClick={() => goTo((safeIndex + 1) % attachments.length)}
               aria-label="קובץ הבא"
-              className="fixed left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white hover:bg-black/85 sm:left-4 sm:h-11 sm:w-11"
+              className="fixed left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white hover:bg-black/80 sm:left-4 sm:h-11 sm:w-11"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -449,7 +449,7 @@ export function AttachmentViewerModal({
                 onClick={() => goTo(i)}
                 className={`flex h-12 min-w-12 items-center justify-center overflow-hidden rounded-control border-2 px-2 text-caption transition-control ${
                   active
-                    ? "border-[#F3C87D] bg-white/15"
+                    ? "border-gold-mark bg-white/20"
                     : "border-transparent bg-white/5 opacity-60 hover:opacity-90"
                 }`}
               >

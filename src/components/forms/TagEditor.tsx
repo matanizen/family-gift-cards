@@ -82,7 +82,7 @@ export function TagEditor({
             type="button"
             disabled={!tagDraft.trim()}
             onClick={() => onAddTags(tagDraft)}
-            className="compact-hit inline-flex h-11 shrink-0 items-center text-xs font-semibold text-brand-text disabled:opacity-45"
+            className="compact-hit inline-flex h-11 shrink-0 items-center text-xs font-semibold text-brand-text disabled:opacity-disabled"
           >
             <span className="compact-visual inline-flex h-9 items-center gap-1 rounded-full border border-brand/30 bg-brand-soft px-4 transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white">
               <Plus className="h-3.5 w-3.5" />

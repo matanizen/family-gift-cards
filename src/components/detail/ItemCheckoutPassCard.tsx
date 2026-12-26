@@ -43,7 +43,7 @@ export function ItemCheckoutPassCard({
     <>
       {/* Unified Checkout Pass Card (Code + Barcode/QR + PIN on one solid, max-contrast surface) */}
       {(cardCode || pinCode) && (
-        <div className="divide-y divide-hairline/70 overflow-hidden rounded-card border border-hairline/80 bg-card-solid shadow-card">
+        <div className="divide-y divide-hairline/70 overflow-hidden rounded-card bg-card-solid">
           {cardCode && (
             <div className="flex items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0 flex-1 text-right">
@@ -86,7 +86,7 @@ export function ItemCheckoutPassCard({
           {cardCode && showScanner && (
             <div id="checkout-code-card" className="p-3.5">
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex rounded-full bg-subtle/85 p-0.5">
+                <div className="inline-flex rounded-full bg-subtle/80 p-0.5">
                   <div className="relative grid grid-cols-2">
                     <span
                       aria-hidden="true"
@@ -146,7 +146,7 @@ export function ItemCheckoutPassCard({
                 type="button"
                 onClick={onOpenCashier}
                 aria-label="הגדל ברקוד או קוד QR לסריקה בקופה"
-                className="block w-full rounded-control border border-neutral-200 bg-white px-3 py-3 transition-colors duration-fast ease-house hover:border-brand/50"
+                className="block w-full rounded-control border border-code-border bg-code px-3 py-3 transition-colors duration-fast ease-house hover:border-brand/50"
               >
                 <div key={effectiveCodeFormat} className="animate-tab-panel-in">
                   <CheckoutCodeSvg
@@ -158,7 +158,7 @@ export function ItemCheckoutPassCard({
                 </div>
                 <span
                   dir="ltr"
-                  className="mt-1.5 block truncate text-center font-mono text-caption font-semibold tracking-wider text-neutral-700"
+                  className="mt-1.5 block truncate text-center font-mono text-caption font-semibold tracking-wider text-code-ink/80"
                 >
                   {cardCode}
                 </span>
@@ -208,7 +208,7 @@ export function ItemCheckoutPassCard({
 
       {/* Document Reference / Policy Number Box with One-Tap Copy */}
       {docRefNumber && (
-        <div className="flex items-center justify-between gap-3 rounded-card border border-hairline/80 bg-card-solid shadow-card px-4 py-3">
+        <div className="flex items-center justify-between gap-3 rounded-card bg-card-solid px-4 py-3">
           <div className="min-w-0 flex-1 text-right">
             <div className="text-caption font-medium text-ink-muted">
               מספר פוליסה / אסמכתא

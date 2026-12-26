@@ -21,8 +21,8 @@ import {
   ScanBarcode,
   Settings,
   Shield,
+  ScanLine,
   Smartphone,
-  Sparkles,
   Sun,
   Trash2,
   UserX,
@@ -328,9 +328,9 @@ export function VaultSettingsModal({
     >
           {/* Household Switcher & Management (Live Mode) */}
           {isLiveMode && currentMember && (
-            <section className="space-y-3 rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
+            <section className="space-y-3 rounded-card bg-card-solid p-4">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+                <div className="flex items-center gap-1.5 text-xs type-title text-ink">
                   <Home className="h-4 w-4 text-brand-text" />
                   <span>הכספות המשפחתיות שלי</span>
                 </div>
@@ -362,7 +362,7 @@ export function VaultSettingsModal({
                         }`}
                       >
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="truncate text-xs font-bold">
+                          <span className="truncate text-xs type-title">
                             {vault.name}
                           </span>
                           {vault.role === "admin" && (
@@ -390,7 +390,7 @@ export function VaultSettingsModal({
               <Link
                 href="/onboarding?mode=new"
                 onClick={onClose}
-                className="flex items-center justify-center gap-1.5 rounded-full border border-dashed border-brand/40 bg-brand-soft/25 px-3 py-2 text-xs font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-soft/50"
+                className="flex items-center justify-center gap-1.5 rounded-full border border-dashed border-brand/40 bg-brand-soft/20 px-3 py-2 text-xs font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-soft/50"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>צור או הצטרף לכספת נוספת</span>
@@ -452,7 +452,7 @@ export function VaultSettingsModal({
                   <span className="text-caption font-semibold text-ink-secondary">
                     מצב הצפנה
                   </span>
-                  <span className="text-caption font-bold text-brand-text">
+                  <span className="text-caption type-title text-brand-text">
                     {currentMember.encryptionMode === "e2ee"
                       ? "הצפנה מקצה לקצה"
                       : "הצפנה בשרת"}
@@ -470,7 +470,7 @@ export function VaultSettingsModal({
                         type="button"
                         disabled={isBusy}
                         onClick={onLockE2eeDevice}
-                        className="flex w-full items-center justify-center gap-1.5 rounded-full border border-hairline bg-card/90 py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand-text disabled:opacity-50"
+                        className="flex w-full items-center justify-center gap-1.5 rounded-control border border-hairline bg-card/90 py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand-text disabled:opacity-50"
                       >
                         <Lock className="h-3.5 w-3.5 text-brand-text" />
                         <span>נעל כספת במכשיר זה</span>
@@ -491,7 +491,7 @@ export function VaultSettingsModal({
                         type="button"
                         disabled={isBusy}
                         onClick={onOpenE2eeUpgrade}
-                        className="flex w-full items-center justify-center gap-1.5 rounded-full border border-brand/35 bg-brand-soft/45 py-2 text-xs font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-soft disabled:opacity-50"
+                        className="flex w-full items-center justify-center gap-1.5 rounded-control border border-brand/30 bg-brand-soft/40 py-2 text-xs font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-soft disabled:opacity-50"
                       >
                         <Lock className="h-3.5 w-3.5" />
                         <span>הפעל הצפנה מקצה לקצה</span>
@@ -504,8 +504,8 @@ export function VaultSettingsModal({
           )}
 
           {/* Theme Switcher */}
-          <section className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
-            <h3 className="text-xs font-bold text-ink">ערכת נושא ותצוגה</h3>
+          <section className="rounded-card bg-card-solid p-4">
+            <h3 className="text-xs type-title text-ink">ערכת נושא ותצוגה</h3>
             <p className="mt-0.5 text-caption text-ink-muted">
               בחר בין תצוגה אוטומטית לפי האייפון, מצב בהיר או מצב כהה.
             </p>
@@ -513,7 +513,7 @@ export function VaultSettingsModal({
             <div
               role="radiogroup"
               aria-label="בחירת ערכת נושא"
-              className="mt-3 rounded-full bg-subtle/85 p-1"
+              className="mt-3 rounded-full bg-subtle/80 p-1"
             >
               <div className="relative grid grid-cols-3">
                 <span
@@ -561,9 +561,9 @@ export function VaultSettingsModal({
           </section>
 
           {/* One-Tap Backup Export */}
-          <section className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
+          <section className="rounded-card bg-card-solid p-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+              <div className="flex items-center gap-1.5 text-xs type-title text-ink">
                 <Download className="h-4 w-4 text-brand-text" />
                 <span>גיבוי וייצוא הכספת</span>
               </div>
@@ -610,12 +610,12 @@ export function VaultSettingsModal({
             id="settings-open-shortcut-button"
             type="button"
             onClick={onOpenShortcutSetup}
-            className="flex w-full items-center justify-between gap-3 rounded-card border border-hairline/80 bg-card-solid shadow-card px-4 py-3.5 text-right transition-colors duration-fast ease-house hover:border-brand/40 hover:bg-brand-soft/45"
+            className="flex w-full items-center justify-between gap-3 rounded-card bg-card-solid px-4 py-3.5 text-right transition-colors duration-fast ease-house hover:bg-brand-soft/40"
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <Smartphone className="h-4.5 w-4.5 shrink-0 text-brand-text" />
               <div className="min-w-0">
-                <div className="text-xs font-bold text-ink">
+                <div className="text-xs type-title text-ink">
                   שיתוף ישיר מהאייפון (Shortcuts)
                 </div>
                 <div className="text-caption text-ink-muted">
@@ -642,9 +642,9 @@ export function VaultSettingsModal({
           {isLiveMode && usage && (
             <section
               id="settings-usage-quotas"
-              className="space-y-3 rounded-card border border-hairline/80 bg-card-solid shadow-card p-4"
+              className="space-y-3 rounded-card bg-card-solid p-4"
             >
-              <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+              <div className="flex items-center gap-1.5 text-xs type-title text-ink">
                 <HardDrive className="h-4 w-4 text-brand-text" />
                 <span>שימוש ומכסות הכספת</span>
               </div>
@@ -676,7 +676,7 @@ export function VaultSettingsModal({
 
               <div className="flex items-center justify-between rounded-control bg-subtle/70 px-3 py-2 text-caption">
                 <span className="flex items-center gap-1.5 text-ink-secondary">
-                  <Sparkles className="h-3.5 w-3.5 text-brand-text" />
+                  <ScanLine className="h-3.5 w-3.5 text-brand-text" />
                   <span>סריקות מתמונה היום</span>
                 </span>
                 <span className="font-bold text-ink tabular-nums">
@@ -688,8 +688,8 @@ export function VaultSettingsModal({
 
           {/* Danger Zone: Leave / Delete Vault (Live Mode) */}
           {isLiveMode && currentMember && (
-            <section className="space-y-2.5 rounded-card border border-danger/20 bg-danger-soft/30 p-4">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-danger">
+            <section className="space-y-2.5 rounded-card bg-danger-soft/30 p-4">
+              <div className="flex items-center gap-1.5 text-xs type-title text-danger">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span>אזור מתקדם — עזיבה או מחיקת כספת</span>
               </div>
@@ -704,7 +704,7 @@ export function VaultSettingsModal({
                     setShowDeleteBox(false);
                     setHouseholdError(null);
                   }}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-danger/30 bg-card/90 px-3.5 py-2 text-xs font-semibold text-danger transition-colors duration-fast ease-house hover:bg-danger-soft disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-control border border-danger/30 bg-card/90 px-3.5 py-2 text-xs font-semibold text-danger transition-colors duration-fast ease-house hover:bg-danger-soft disabled:opacity-50"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>עזוב את הכספת הזו</span>
@@ -720,7 +720,7 @@ export function VaultSettingsModal({
                       type="button"
                       disabled={leaving}
                       onClick={() => setConfirmLeave(false)}
-                      className="flex-1 rounded-full border border-hairline bg-card py-1.5 text-xs font-semibold text-ink-secondary"
+                      className="flex-1 rounded-control border border-hairline bg-card py-1.5 text-xs font-semibold text-ink-secondary"
                     >
                       ביטול
                     </button>
@@ -728,7 +728,7 @@ export function VaultSettingsModal({
                       type="button"
                       disabled={leaving}
                       onClick={handleLeaveHousehold}
-                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-danger-solid py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-control bg-danger-solid py-1.5 text-xs font-semibold text-white disabled:opacity-60"
                     >
                       {leaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       <span>אשר עזיבה</span>
@@ -749,7 +749,7 @@ export function VaultSettingsModal({
                       setDeleteConfirmText("");
                       setHouseholdError(null);
                     }}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-full bg-danger/10 px-3.5 py-2 text-xs font-semibold text-danger transition-colors duration-fast ease-house hover:bg-danger-solid hover:text-white disabled:opacity-50"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-control bg-danger/10 px-3.5 py-2 text-xs font-semibold text-danger transition-colors duration-fast ease-house hover:bg-danger-solid hover:text-white disabled:opacity-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>מחק כספת וכל הנתונים לצמיתות</span>
@@ -782,7 +782,7 @@ export function VaultSettingsModal({
                         type="button"
                         disabled={deletingVault}
                         onClick={() => setShowDeleteBox(false)}
-                        className="flex-1 rounded-full border border-hairline bg-card py-1.5 text-xs font-semibold text-ink-secondary"
+                        className="flex-1 rounded-control border border-hairline bg-card py-1.5 text-xs font-semibold text-ink-secondary"
                       >
                         ביטול
                       </button>
@@ -793,7 +793,7 @@ export function VaultSettingsModal({
                           deleteConfirmText.trim() !==
                             currentMember.householdName.trim()
                         }
-                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-danger-solid py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-control bg-danger-solid py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                       >
                         {deletingVault && (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -817,7 +817,7 @@ export function VaultSettingsModal({
                     setDeleteAccountEmail("");
                     setHouseholdError(null);
                   }}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-danger/25 bg-card/80 px-3.5 py-2 text-xs font-semibold text-danger/90 transition-colors duration-fast ease-house hover:bg-danger-solid hover:text-white disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-control border border-danger/20 bg-card/80 px-3.5 py-2 text-xs font-semibold text-danger/90 transition-colors duration-fast ease-house hover:bg-danger-solid hover:text-white disabled:opacity-50"
                 >
                   <UserX className="h-3.5 w-3.5" />
                   <span>מחק את החשבון האישי שלי לצמיתות</span>
@@ -853,7 +853,7 @@ export function VaultSettingsModal({
                       type="button"
                       disabled={deletingAccount}
                       onClick={() => setShowDeleteAccountBox(false)}
-                      className="flex-1 rounded-full border border-hairline bg-card py-1.5 text-xs font-semibold text-ink-secondary"
+                      className="flex-1 rounded-control border border-hairline bg-card py-1.5 text-xs font-semibold text-ink-secondary"
                     >
                       ביטול
                     </button>
@@ -865,7 +865,7 @@ export function VaultSettingsModal({
                         deleteAccountEmail.trim().toLowerCase() !==
                           currentMember.email.trim().toLowerCase()
                       }
-                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-danger-solid py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-control bg-danger-solid py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                     >
                       {deletingAccount && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />

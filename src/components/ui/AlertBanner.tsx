@@ -10,9 +10,9 @@ export type AlertBannerVariant = "error" | "warning" | "info" | "success";
 
 const VARIANT_CLASSES: Record<AlertBannerVariant, string> = {
   error: "border-danger/20 bg-danger-soft text-danger",
-  warning: "border-warning/25 bg-warning-soft text-warning",
+  warning: "border-warning/20 bg-warning-soft text-warning",
   info: "border-brand/20 bg-brand-soft/60 text-brand-text",
-  success: "border-success/25 bg-success-soft text-success",
+  success: "border-success/20 bg-success-soft text-success",
 };
 
 const DEFAULT_ICONS: Record<AlertBannerVariant, typeof AlertCircle> = {
@@ -52,7 +52,7 @@ export function AlertBanner({
       id={id}
       role={resolvedRole}
       className={[
-        "rounded-control border px-3.5 py-2.5 text-xs font-medium",
+        "rounded-control border px-3.5 py-2.5 text-xs type-body",
         centered
           ? "text-center"
           : "flex items-start gap-2.5 text-right",

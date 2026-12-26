@@ -85,8 +85,8 @@ export function VaultBottomDock({
                     compact ? "gap-0 py-1" : "gap-0.5 py-2"
                   } ${
                     active
-                      ? "font-semibold text-brand-text"
-                      : "font-medium text-ink-secondary hover:text-ink"
+                      ? "type-action text-brand-text"
+                      : "type-body text-ink-secondary hover:text-ink"
                   }`}
                 >
                   <Icon

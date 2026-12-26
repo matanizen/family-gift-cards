@@ -121,9 +121,9 @@ describe("hover gating + press feedback (issue #66)", () => {
     );
     assert.match(
       reduced,
-      /\.vault-card:active:not\(:has\(button:not\(\.card-open\):active\)\) \{\s*transform: none;\s*opacity: 0\.85;/,
+      /\.vault-card:active:not\(:has\(button:not\(\.card-open\):active\)\) \{\s*transform: none;\s*opacity: var\(--opacity-press\);/,
     );
-    assert.match(reduced, /:active \{\s*scale: none;\s*opacity: 0\.85;/);
+    assert.match(reduced, /:active \{\s*scale: none;\s*opacity: var\(--opacity-press\);/);
   });
 });
 
@@ -257,7 +257,7 @@ describe("focus-visible ≥3:1 + scroll margin (issue #68)", () => {
     }
     // Hero override: white ring on the lightest hero point.
     assert.match(css, /\.hero-surface :focus-visible \{\s*outline-color: #ffffff;/);
-    assert.ok(ratio(hex("#ffffff"), hex("#005ec2")) >= 3);
+    assert.ok(ratio(hex("#ffffff"), hex("#0c5a68")) >= 3);
   });
 
   it("scroll padding clears the sticky header", () => {

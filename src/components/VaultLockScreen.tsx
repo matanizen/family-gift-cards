@@ -145,7 +145,7 @@ export function VaultLockScreen({
             </div>
           </div>
 
-          <h1 className="mt-4 text-xl font-bold tracking-tight text-ink">
+          <h1 className="mt-4 text-xl type-title tracking-tight text-ink">
             {currentMember.householdName} נעולה
           </h1>
           <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-ink-secondary">
@@ -159,7 +159,7 @@ export function VaultLockScreen({
           role="tablist"
           onKeyDown={onTabListKeyDown}
           aria-label="שיטת פתיחת הכספת"
-          className="mt-5 rounded-full bg-subtle/85 p-1"
+          className="mt-5 rounded-full bg-subtle/80 p-1"
         >
           <div className="relative grid grid-cols-2">
             <span
@@ -295,7 +295,7 @@ export function VaultLockScreen({
             id="vault-unlock-submit"
             type="submit"
             disabled={unlocking || switchingHouseholdId !== null}
-            className="liquid-brand-btn flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold disabled:opacity-60"
+            className="liquid-brand-btn flex h-12 w-full items-center justify-center gap-2 rounded-control text-sm font-semibold disabled:opacity-60"
           >
             {unlocking ? (
               <Loader2 className="h-4 w-4 animate-spin" />

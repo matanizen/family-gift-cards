@@ -41,7 +41,9 @@ interface ScreenWakeLockSentinel {
 }
 
 /**
- * Full-screen high-contrast bright-white "Show to Cashier" checkout modal.
+ * "Show to Cashier" checkout modal. Chrome follows the theme (tokens,
+ * dark mode included); only the code surface itself stays pure white
+ * (--surface-code) in both modes for scanner quiet zones.
  * Keeps the screen awake via the Screen Wake Lock API (where supported), renders
  * crisp vector Code 128 & QR codes with full quiet zones, offers 1-tap full-screen
  * landscape stretching for borderline 2D scanners, groups long numeric codes into
@@ -126,18 +128,18 @@ export function CashierCodeModal({
       dialogId="cashier-code-modal"
       backdropClassName="modal-backdrop--strong"
       viewportClassName="items-center justify-center p-3 sm:p-6"
-      popupClassName="flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-sheet bg-white text-[#111111] shadow-overlay"
+      popupClassName="flex max-h-[94dvh] w-full max-w-md flex-col overflow-hidden rounded-sheet bg-card-solid text-ink shadow-overlay"
     >
       {({ requestClose }) => (
         <>
         {/* Top Bar: Merchant, Balance & Close */}
-        <div className="flex items-start justify-between gap-3 border-b border-neutral-200 px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="truncate text-xs font-semibold text-neutral-500">
+              <span className="truncate text-xs type-title text-ink-muted">
                 {item.merchantOrIssuer}
               </span>
-              <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-[#005ec2] tabular-nums">
+              <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs type-action text-brand-text tabular-nums">
                 {formatMoney(
                   item.metadata.remainingBalance,
                   item.metadata.currency
@@ -146,7 +148,7 @@ export function CashierCodeModal({
             </div>
             <Dialog.Title
               id="cashier-modal-title"
-              className="mt-0.5 truncate text-base font-bold text-neutral-900"
+              className="mt-0.5 truncate text-base type-title text-ink"
             >
               {item.title}
             </Dialog.Title>
@@ -157,20 +159,20 @@ export function CashierCodeModal({
             type="button"
             onClick={requestClose}
             aria-label="סגור תצוגת קופה"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-neutral-700 transition-colors duration-fast ease-house hover:bg-neutral-200 hover:text-black"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-control text-ink-secondary transition-colors duration-fast ease-house hover:bg-hairline hover:text-ink"
           >
             <X className="h-4.5 w-4.5" />
           </button>
         </div>
 
-        {/* Scrollable Pure-White High-Contrast Scanning Surface */}
+        {/* Scrollable scanning surface (themed chrome, white code box) */}
         <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5">
           {/* Format Toggle: Barcode vs QR with Gliding Pill Indicator */}
           <div
             role="tablist"
             onKeyDown={onTabListKeyDown}
             aria-label="פורמט סריקה"
-            className="rounded-full bg-neutral-100 p-1"
+            className="rounded-full bg-control p-1"
           >
             <div className="relative grid grid-cols-2">
               <span
@@ -190,10 +192,10 @@ export function CashierCodeModal({
                 tabIndex={effectiveFormat === "barcode" ? 0 : -1}
                 disabled={!activeSupportsBarcode}
                 onClick={() => setFormat("barcode")}
-                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors duration-base ease-house disabled:opacity-40 ${
+                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs type-action transition-colors duration-base ease-house disabled:opacity-disabled ${
                   effectiveFormat === "barcode"
-                    ? "text-neutral-950"
-                    : "text-neutral-600 hover:text-neutral-900"
+                    ? "text-ink"
+                    : "text-ink-secondary hover:text-ink"
                 }`}
               >
                 <ScanBarcode className="h-4 w-4" />
@@ -206,10 +208,10 @@ export function CashierCodeModal({
                 aria-selected={effectiveFormat === "qr"}
                 tabIndex={effectiveFormat === "qr" ? 0 : -1}
                 onClick={() => setFormat("qr")}
-                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold transition-colors duration-base ease-house ${
+                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs type-action transition-colors duration-base ease-house ${
                   effectiveFormat === "qr"
-                    ? "text-neutral-950"
-                    : "text-neutral-600 hover:text-neutral-900"
+                    ? "text-ink"
+                    : "text-ink-secondary hover:text-ink"
                 }`}
               >
                 <QrCode className="h-4 w-4" />
@@ -218,8 +220,11 @@ export function CashierCodeModal({
             </div>
           </div>
 
-          {/* Pure White High-Contrast Code Box */}
-          <div className="rounded-control border-2 border-neutral-200 bg-white px-4 py-6">
+          {/* Pure-white code box in both modes (scanner quiet zone) */}
+          <div
+            id="cashier-code-surface"
+            className="rounded-control border-2 border-code-border bg-code px-4 py-6 text-code-ink"
+          >
             <div key={effectiveFormat} className="animate-tab-panel-in">
               <CheckoutCodeSvg
                 value={activeCode}
@@ -232,7 +237,7 @@ export function CashierCodeModal({
             <div
               id="cashier-active-code"
               dir="ltr"
-              className="mt-4 select-all break-all text-center font-mono text-xl font-bold tracking-wider text-black"
+              className="mt-4 select-all break-all text-center font-mono text-xl font-bold tracking-wider text-code-ink"
             >
               {activeCode}
             </div>
@@ -240,14 +245,14 @@ export function CashierCodeModal({
             {groupedCode !== activeCode && (
               <div
                 id="cashier-grouped-code"
-                className="mt-2.5 flex flex-col items-center gap-0.5 rounded-control bg-neutral-100 px-3 py-2 text-center"
+                className="mt-2.5 flex flex-col items-center gap-0.5 rounded-control border border-code-border bg-code px-3 py-2 text-center"
               >
-                <span className="text-caption font-semibold text-neutral-500">
+                <span className="text-caption type-title text-code-ink/70">
                   תצוגה מחולקת להקלדה מהירה בקופה
                 </span>
                 <span
                   dir="ltr"
-                  className="font-mono text-lg font-extrabold tracking-[0.14em] text-black tabular-nums"
+                  className="font-mono text-lg font-extrabold tracking-[0.14em] text-code-ink tabular-nums"
                 >
                   {groupedCode}
                 </span>
@@ -261,10 +266,10 @@ export function CashierCodeModal({
               id="cashier-copy-code"
               type="button"
               onClick={() => onCopyCode(item.id, activeCode)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors duration-fast ease-house ${
+              className={`inline-flex items-center gap-1.5 rounded-control px-4 py-2 text-xs type-action transition-colors duration-fast ease-house ${
                 isCopied
-                  ? "bg-emerald-100 text-emerald-800"
-                  : "bg-neutral-900 text-white hover:bg-neutral-800"
+                  ? "bg-success-soft text-success"
+                  : "bg-brand-solid text-white hover:bg-brand-solid-hover"
               }`}
             >
               {isCopied ? (
@@ -284,7 +289,7 @@ export function CashierCodeModal({
               id="cashier-landscape-toggle"
               type="button"
               onClick={() => setIsLandscape(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-4 py-2 text-xs font-semibold text-neutral-800 transition-colors duration-fast ease-house hover:bg-neutral-100"
+              className="inline-flex items-center gap-1.5 rounded-control border border-hairline bg-card-solid px-4 py-2 text-xs type-action text-ink transition-colors duration-fast ease-house hover:bg-control"
             >
               <Maximize2 className="h-3.5 w-3.5" />
               <span>מסך רחב</span>
@@ -296,10 +301,10 @@ export function CashierCodeModal({
                 type="button"
                 aria-pressed={stripSeparators}
                 onClick={() => setStripSeparators((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-colors duration-fast ease-house ${
+                className={`inline-flex items-center gap-1.5 rounded-control border px-4 py-2 text-xs type-action transition-colors duration-fast ease-house ${
                   stripSeparators
-                    ? "border-neutral-900 bg-neutral-900 text-white"
-                    : "border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100"
+                    ? "border-brand-solid bg-brand-solid text-white"
+                    : "border-hairline bg-card-solid text-ink-secondary hover:bg-control"
                 }`}
               >
                 <span>{stripSeparators ? "קוד ללא מקפים ✓" : "ללא מקפים"}</span>
@@ -311,15 +316,15 @@ export function CashierCodeModal({
           {pinCode && (
             <div
               id="cashier-pin-box"
-              className="flex items-center justify-between gap-3 rounded-control border border-neutral-200 bg-neutral-50 px-4 py-3"
+              className="flex items-center justify-between gap-3 rounded-control border border-hairline bg-control px-4 py-3"
             >
-              <div className="flex items-center gap-2 text-xs font-semibold text-neutral-600">
-                <KeyRound className="h-4 w-4 text-neutral-800" />
+              <div className="flex items-center gap-2 text-xs type-title text-ink-secondary">
+                <KeyRound className="h-4 w-4 text-ink" />
                 <span>קוד סודי (PIN / CVV)</span>
               </div>
               <span
                 dir="ltr"
-                className="select-all font-mono text-lg font-bold tracking-widest text-black"
+                className="select-all font-mono text-lg font-bold tracking-widest text-ink"
               >
                 {pinCode}
               </span>
@@ -327,8 +332,8 @@ export function CashierCodeModal({
           )}
 
           {/* Subtle Brightness & Laser Fallback Tip */}
-          <p className="flex items-center justify-center gap-1.5 text-center text-caption leading-relaxed text-neutral-500">
-            <Sun className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+          <p className="flex items-center justify-center gap-1.5 text-center text-caption leading-relaxed text-ink-muted">
+            <Sun className="h-3.5 w-3.5 shrink-0 text-gold" />
             <span>
               העלה בהירות מסך לסריקה מהירה · סורק לייזר ישן לא קורא מסך? לחץ
               &quot;מסך רחב&quot; להקראה והקלדה נוחה
@@ -336,11 +341,11 @@ export function CashierCodeModal({
           </p>
         </div>
 
-      {/* Full-Screen Pure-White Rotated Landscape Barcode / Large-Print Overlay */}
+      {/* Full-screen landscape code overlay: white code surface in both modes */}
       {isLandscape && (
         <div
           id="cashier-landscape-overlay"
-          className="fixed inset-0 z-[75] flex flex-col items-center justify-center bg-white p-4 text-[#111111]"
+          className="fixed inset-0 z-[75] flex flex-col items-center justify-center bg-code p-4 text-code-ink"
           onClick={(e) => e.stopPropagation()}
         >
           <button
@@ -348,17 +353,17 @@ export function CashierCodeModal({
             type="button"
             onClick={() => setIsLandscape(false)}
             aria-label="צא ממסך רחב"
-            className="fixed top-4 right-4 z-10 inline-flex items-center gap-1.5 rounded-full bg-neutral-900 px-3.5 py-2 text-xs font-bold text-white shadow-raised hover:bg-neutral-800"
+            className="fixed top-4 right-4 z-10 inline-flex items-center gap-1.5 rounded-control bg-brand-solid px-3.5 py-2 text-xs type-action text-white shadow-raised hover:bg-brand-solid-hover"
           >
             <Minimize2 className="h-3.5 w-3.5" />
             <span>חזרה</span>
           </button>
 
-          <div className="flex w-[min(84dvh,560px)] rotate-90 flex-col items-center justify-center gap-4 bg-white px-4 py-3 sm:w-[min(90vw,680px)] sm:rotate-0">
-            <div className="text-center text-xs font-bold text-neutral-500">
+          <div className="flex w-[min(84dvh,560px)] rotate-90 flex-col items-center justify-center gap-4 bg-code px-4 py-3 sm:w-[min(90vw,680px)] sm:rotate-0">
+            <div className="text-center text-xs type-title text-code-ink/70">
               {item.merchantOrIssuer} · {item.title}
             </div>
-            <div className="w-full bg-white px-2">
+            <div className="w-full bg-code px-2">
               <CheckoutCodeSvg
                 value={activeCode}
                 format={effectiveFormat}
@@ -368,13 +373,13 @@ export function CashierCodeModal({
             </div>
             <div
               dir="ltr"
-              className="select-all text-center font-mono text-2xl font-extrabold tracking-[0.14em] text-black tabular-nums sm:text-3xl"
+              className="select-all text-center font-mono text-2xl font-extrabold tracking-[0.14em] text-code-ink tabular-nums sm:text-3xl"
             >
               {groupedCode}
             </div>
             {pinCode && (
-              <div className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-neutral-100 px-4 py-1.5 text-sm font-bold text-black">
-                <span className="text-xs font-semibold text-neutral-600">
+              <div className="inline-flex items-center gap-2 rounded-full border border-code-border bg-code px-4 py-1.5 text-sm type-title text-code-ink">
+                <span className="text-xs type-title text-code-ink/70">
                   PIN:
                 </span>
                 <span dir="ltr" className="font-mono tracking-widest">

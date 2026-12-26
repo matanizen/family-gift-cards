@@ -97,7 +97,7 @@ function ModalLoadingBackdrop() {
   return (
     <div
       aria-busy="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30"
     >
       <div className="h-9 w-9 animate-spin rounded-full border-3 border-white/30 border-t-white" />
     </div>
@@ -1926,8 +1926,8 @@ export function VaultWorkspace({
       return (
         <main id="main-content" tabIndex={-1} className="pt-safe pb-safe flex min-h-dvh items-center justify-center safe-inline-4 py-10 outline-none">
           <div className="surface-card flex w-full max-w-sm flex-col items-center gap-3 rounded-sheet p-8 text-center">
-            <div className="h-9 w-9 animate-spin rounded-full border-3 border-brand/25 border-t-brand" />
-            <p className="text-xs font-medium text-ink-secondary">
+            <div className="h-9 w-9 animate-spin rounded-full border-3 border-brand/20 border-t-brand" />
+            <p className="text-xs type-body text-ink-secondary">
               בודק מפתח הצפנה במכשיר...
             </p>
           </div>
@@ -2024,7 +2024,7 @@ export function VaultWorkspace({
             <div
               id="offline-mode-banner"
               role="status"
-              className="mb-3.5 flex items-center justify-between gap-3 rounded-card border border-warning/35 bg-card-solid px-3.5 py-2.5 text-xs text-warning shadow-card"
+              className="mb-3.5 flex items-center justify-between gap-3 rounded-card border border-warning/30 bg-card-solid px-3.5 py-2.5 text-xs text-warning shadow-card"
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <WifiOff className="h-4 w-4 shrink-0" />

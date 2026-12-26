@@ -78,7 +78,7 @@ export default function LoginPage({
           className="rounded-card shadow-raised ring-1 ring-white/50"
         />
 
-        <h1 className="mt-5 text-2xl font-bold tracking-tight text-ink">
+        <h1 className="mt-5 text-2xl type-title tracking-tight text-ink">
           הכספת המשפחתית
         </h1>
         <p className="mt-2 max-w-xs text-sm leading-relaxed text-ink-secondary">
