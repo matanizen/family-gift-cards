@@ -208,12 +208,12 @@ export function useVaultRealtime({
   const handleManualRefresh = useCallback(() => {
     if (!isLiveMode) return;
     if (isOffline) {
-      showToast("אין חיבור לאינטרנט — הסנכרון יתבצע אוטומטית כשיחזור החיבור");
+      showToast("אין חיבור לאינטרנט");
       return;
     }
     setIsRefreshing(true);
     onRefreshRef.current();
-    showToast("מסנכרן נתונים מהענן...");
+    showToast("מרענן...");
     if (refreshTimerRef.current !== null) {
       window.clearTimeout(refreshTimerRef.current);
     }

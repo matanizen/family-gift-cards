@@ -7,6 +7,7 @@ import {
   isExpectedHouseholdMatch,
 } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 import {
   getVapidConfig,
   sendPushToSubscriptions,
@@ -106,10 +107,10 @@ export async function subscribePushAction(input: {
   if (error) {
     console.error("[subscribePushAction] Upsert failed:", error);
     if (error.message?.toLowerCase().includes("push_subscriptions")) {
-      return {
-        error:
-          "טבלת ההתראות עדיין לא נוצרה ב-Supabase. יש להריץ את מיגרציית ה-SQL (003_push_subscriptions.sql).",
-      };
+      console.error(
+        "[subscribePushAction] Migration 003_push_subscriptions.sql is missing."
+      );
+      return { error: SERVICE_UNAVAILABLE_MESSAGE };
     }
     return { error: "שמירת ההתראה נכשלה. נסה שוב." };
   }
@@ -169,10 +170,10 @@ export async function sendTestPushAction(
   }
 
   if (!getVapidConfig()) {
-    return {
-      error:
-        "מפתחות VAPID עדיין לא הוגדרו ב-Vercel (NEXT_PUBLIC_VAPID_PUBLIC_KEY ו-VAPID_PRIVATE_KEY).",
-    };
+    console.error(
+      "[sendTestPushAction] VAPID keys are not configured (NEXT_PUBLIC_VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY)."
+    );
+    return { error: SERVICE_UNAVAILABLE_MESSAGE };
   }
 
   const supabase = await createSupabaseServerClient();
@@ -199,7 +200,7 @@ export async function sendTestPushAction(
 
   const result = await sendPushToSubscriptions(subs, {
     title: auth.member.householdName || "הכספת המשפחתית",
-    body: "ההתראות פועלות! תקבל תזכורת אוטומטית לפני פג תוקף של שוברים ומסמכים.",
+    body: "ההתראות פועלות. תקבל תזכורת לפני פג תוקף של שוברים ומסמכים.",
     url: "/",
     tag: "family-vault-test",
   });

@@ -17,6 +17,7 @@ import {
   type HouseholdInviteSummary,
 } from "@/lib/invites";
 import { getHouseholdUsageSnapshot } from "@/lib/quotas";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   createSupabaseServerClient,
@@ -95,7 +96,8 @@ export async function createHouseholdAction(input: {
   displayName: string;
 }): Promise<{ householdId?: string; householdName?: string; error?: string }> {
   if (!isSupabaseConfigured()) {
-    return { error: "מצב דמו מקומי — התחברות בענן לא הוגדרה." };
+    console.error("[createHouseholdAction] Supabase is not configured.");
+    return { error: SERVICE_UNAVAILABLE_MESSAGE };
   }
 
   const parsed = createHouseholdSchema.safeParse(input);
@@ -132,7 +134,7 @@ export async function createHouseholdAction(input: {
       };
     }
     return {
-      error: "יצירת הכספת נכשלה. ודא שמיגרציית 005 הורצה ב-Supabase ונסה שוב.",
+      error: SERVICE_UNAVAILABLE_MESSAGE,
     };
   }
 
@@ -426,7 +428,8 @@ export async function deleteMyAccountAction(input: {
   confirmEmail: string;
 }): Promise<{ ok?: boolean; error?: string }> {
   if (!isSupabaseConfigured()) {
-    return { error: "מחיקת חשבון אינה זמינה במצב תצוגת דמו." };
+    console.error("[deleteMyAccountAction] Supabase is not configured.");
+    return { error: SERVICE_UNAVAILABLE_MESSAGE };
   }
 
   const supabase = await createSupabaseServerClient();
@@ -448,10 +451,10 @@ export async function deleteMyAccountAction(input: {
 
   const adminClient = createSupabaseServiceRoleClient();
   if (!adminClient) {
-    return {
-      error:
-        "מחיקת חשבון אוטומטית דורשת הגדרת SUPABASE_SERVICE_ROLE_KEY בשרת.",
-    };
+    console.error(
+      "[deleteMyAccountAction] SUPABASE_SERVICE_ROLE_KEY is not configured."
+    );
+    return { error: SERVICE_UNAVAILABLE_MESSAGE };
   }
 
   const deletion = await executeAccountDeletion({
@@ -636,7 +639,8 @@ export async function acceptHouseholdInviteAction(input: {
   error?: string;
 }> {
   if (!isSupabaseConfigured()) {
-    return { error: "מצב דמו מקומי — לא ניתן להצטרף לקישור הזמנה ללא חיבור ענן." };
+    console.error("[acceptInviteAction] Supabase is not configured.");
+    return { error: SERVICE_UNAVAILABLE_MESSAGE };
   }
 
   const parsed = acceptInviteSchema.safeParse(input);
@@ -658,10 +662,10 @@ export async function acceptHouseholdInviteAction(input: {
 
   const service = createSupabaseServiceRoleClient();
   if (!service) {
-    return {
-      error:
-        "קישורי הזמנה דורשים הגדרת מפתח שירות (SUPABASE_SERVICE_ROLE_KEY) בשרת.",
-    };
+    console.error(
+      "[acceptInviteAction] SUPABASE_SERVICE_ROLE_KEY is not configured."
+    );
+    return { error: SERVICE_UNAVAILABLE_MESSAGE };
   }
 
   const email = user.email.trim().toLowerCase();

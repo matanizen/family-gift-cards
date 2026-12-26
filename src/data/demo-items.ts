@@ -1,11 +1,8 @@
 import type { VaultItem } from "@/types/vault";
 
 /**
- * Phase 1 Demo Data
- *
- * Used while building and validating the UI shell and PWA experience.
- * In Phase 2, this will be replaced by live queries against Supabase PostgreSQL
- * protected by Google OAuth + Row-Level Security (RLS).
+ * Sample items shown only when the app runs without a configured backend
+ * (demo mode). Names and codes are fictional.
  */
 /**
  * Demo expiry dates are relative to today (issue #69 CI fix): hard-coded
@@ -29,7 +26,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
     status: "active",
     expiresAt: daysFromNow(14),
     tags: ["מתנה", "מסעדות", "קניות"],
-    notes: "ניתן למימוש במסעדות, אופנה וחנויות רשת. כדאי לנצל לפני סוף החודש!",
+    notes: "ניתן למימוש במסעדות, אופנה וחנויות רשת.",
     attachments: [
       {
         id: "att-1",
@@ -38,7 +35,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
         fileSizeBytes: 248120,
       },
     ],
-    createdByName: "מתן",
+    createdByName: "דנה",
     createdAt: "2026-11-15T10:00:00Z",
     metadata: {
       originalAmount: 500,
@@ -57,7 +54,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
           newBalance: 320,
           delta: -180,
           note: "ארוחת ערב משפחתית",
-          actorName: "מתן",
+          actorName: "דנה",
         },
       ],
     },
@@ -72,7 +69,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
     tags: ["אופנה", "ילדים", "בית"],
     notes: "תקף ב-FOX, FOX Home, Terminal X, American Eagle וללין.",
     attachments: [],
-    createdByName: "מתן",
+    createdByName: "דנה",
     createdAt: "2026-10-02T14:20:00Z",
     metadata: {
       originalAmount: 400,
@@ -99,7 +96,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
         fileSizeBytes: 412900,
       },
     ],
-    createdByName: "מתן",
+    createdByName: "דנה",
     createdAt: "2026-11-28T17:45:00Z",
     metadata: {
       originalAmount: 249,
@@ -120,7 +117,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
     tags: ["פארם", "משפחה"],
     notes: "ללא תאריך תפוגה — להציג קוד בקופה.",
     attachments: [],
-    createdByName: "מתן",
+    createdByName: "דנה",
     createdAt: "2026-09-12T08:15:00Z",
     metadata: {
       originalAmount: 135,
@@ -153,7 +150,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
         fileSizeBytes: 540200,
       },
     ],
-    createdByName: "מתן",
+    createdByName: "דנה",
     createdAt: "2026-03-02T09:00:00Z",
     metadata: {
       documentCategory: "רכב",
@@ -178,7 +175,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
         fileSizeBytes: 980500,
       },
     ],
-    createdByName: "מתן",
+    createdByName: "דנה",
     createdAt: "2026-06-16T11:30:00Z",
     metadata: {
       documentCategory: "בית",
@@ -203,7 +200,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
         fileSizeBytes: 615300,
       },
     ],
-    createdByName: "מתן",
+    createdByName: "דנה",
     createdAt: "2026-05-11T15:10:00Z",
     metadata: {
       documentCategory: "אחריות",
@@ -221,7 +218,7 @@ export const DEMO_VAULT_ITEMS: VaultItem[] = [
     tags: ["מסעדות"],
     notes: "נוצל במלואו בנובמבר.",
     attachments: [],
-    createdByName: "מתן",
+    createdByName: "דנה",
     createdAt: "2026-08-10T12:00:00Z",
     metadata: {
       originalAmount: 220,

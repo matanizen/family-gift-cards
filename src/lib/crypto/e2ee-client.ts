@@ -49,7 +49,7 @@ export interface DecryptedE2eeItemPayload {
 function getSubtle(): SubtleCrypto {
   if (typeof globalThis.crypto === "undefined" || !globalThis.crypto.subtle) {
     throw new Error(
-      "הדפדפן אינו תומך בהצפנת Web Crypto (נדרש חיבור HTTPS מאובטח)."
+      "הדפדפן אינו תומך בהצפנה מקצה לקצה."
     );
   }
   return globalThis.crypto.subtle;

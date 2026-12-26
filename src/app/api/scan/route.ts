@@ -6,6 +6,7 @@ import {
   extractVaultItemWithGemini,
 } from "@/lib/gemini-extract";
 import { consumeHouseholdAiScanQuota } from "@/lib/quotas";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { VAULT_STORAGE_BUCKET } from "@/lib/vault-repository";
 import { inferMimeTypeFromName } from "@/types/vault";
@@ -69,20 +70,18 @@ export async function POST(request: NextRequest) {
     );
   }
   if (auth.status === "unconfigured" && process.env.NODE_ENV === "production") {
+    console.error("[/api/scan] Supabase is not configured in production.");
     return NextResponse.json(
-      { error: "יש להגדיר את חיבור Supabase לפני הפעלת סריקת AI בפרודקשן." },
+      { error: SERVICE_UNAVAILABLE_MESSAGE },
       { status: 503 }
     );
   }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
+    console.error("[/api/scan] GEMINI_API_KEY is not configured.");
     return NextResponse.json(
-      {
-        error:
-          "סריקת AI עדיין לא מוגדרת בשרת (חסר GEMINI_API_KEY). ניתן להוסיף את המפתח ב-Vercel Environment Variables או למלא ידנית.",
-        code: "MISSING_API_KEY",
-      },
+      { error: SERVICE_UNAVAILABLE_MESSAGE, code: "MISSING_API_KEY" },
       { status: 503 }
     );
   }

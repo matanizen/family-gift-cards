@@ -140,7 +140,7 @@ export function FamilyMembersModal({
       setShowEmbedKeyPrompt(false);
       setEmbedPassphrase("");
       setInvites((prev) => [res.invite!, ...prev]);
-      onNotify("קישור הזמנה ל-7 ימים נוצר — מוכן לשיתוף בוואטסאפ");
+      onNotify("קישור ההזמנה נוצר");
     } catch {
       setInviteError("שגיאת תקשורת ביצירת קישור ההזמנה. נסה שוב.");
     } finally {
@@ -164,7 +164,7 @@ export function FamilyMembersModal({
       setHasEmbeddedKey(true);
       setShowEmbedKeyPrompt(false);
       setEmbedPassphrase("");
-      onNotify("מפתח הגישה צורף לקישור (נשאר בדפדפן ובוואטסאפ בלבד)");
+      onNotify("מפתח הגישה צורף לקישור");
     } catch {
       setInviteError("סיסמת הכספת שגויה. נסה שוב.");
     } finally {
@@ -296,12 +296,11 @@ export function FamilyMembersModal({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold text-ink">
                 <Link2 className="h-4 w-4 text-brand-text" />
-                <span>הזמנה מהירה בוואטסאפ (ללא הקלדת מייל)</span>
+                <span>הזמנה בוואטסאפ</span>
               </div>
             </div>
             <p className="text-caption leading-relaxed text-ink-secondary">
-              צור קישור הזמנה זמני ל-7 ימים ושלח לבן/בת הזוג בוואטסאפ. לחיצה
-              אחת מחברת אותם ישירות לכספת שלכם.
+              צור קישור הזמנה ל-7 ימים ושלח אותו לחבר משפחה בוואטסאפ.
             </p>
 
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -371,7 +370,7 @@ export function FamilyMembersModal({
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
-                    <span>{copiedInvite ? "הועתק!" : "העתק"}</span>
+                    <span>{copiedInvite ? "הועתק" : "העתק"}</span>
                   </button>
                   {canNativeShare && (
                     <button
@@ -391,7 +390,7 @@ export function FamilyMembersModal({
                     <div className="flex items-center gap-1.5 rounded-control bg-brand-soft/60 px-3 py-1.5 text-caption font-medium text-brand-text">
                       <KeyRound className="h-3.5 w-3.5 shrink-0" />
                       <span>
-                        מפתח הפתיחה (#vk) צורף לקישור — לעולם לא נשלח לשרת!
+                        מפתח הפתיחה צורף לקישור ואינו נשלח לשרת.
                       </span>
                     </div>
                   ) : showEmbedKeyPrompt ? (
@@ -401,7 +400,7 @@ export function FamilyMembersModal({
                     >
                       <p className="text-caption text-ink-secondary">
                         הזן את סיסמת הכספת כדי לצרף את מפתח הפתיחה לקישור
-                        הוואטסאפ (בן/בת הזוג יצטרפו ללא הקלדת סיסמה):
+                        הוואטסאפ, כדי שהמצטרף לא יצטרך להקליד סיסמה:
                       </p>
                       <div className="flex items-center gap-2">
                         <input

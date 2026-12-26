@@ -95,15 +95,15 @@ export function SmartScanAttachmentPicker({
                   ? "צרף תמונות או קבצי PDF"
                   : isE2eeMode
                     ? "צרף תמונות או PDF (מוצפן מקצה לקצה)"
-                    : "סריקה חכמה מתמונה או PDF"}
+                    : "סריקה מתמונה או PDF"}
               </span>
             </div>
             <p className="mt-0.5 text-xs text-ink-secondary">
               {isEdit
                 ? "ניתן לצרף מספר תמונות או מסמכי PDF (עד 50MB לקובץ)"
                 : isE2eeMode
-                  ? "יוצפנו בדפדפן לפני השמירה — ניתן להפעיל סריקת AI ידנית לאחר הצירוף"
-                  : "העלה תמונה או PDF למילוי אוטומטי עם AI (עד 50MB)"}
+                  ? "יוצפנו בדפדפן לפני השמירה. אפשר לסרוק מתמונה ידנית לאחר הצירוף"
+                  : "העלה תמונה או PDF למילוי אוטומטי (עד 50MB)"}
             </p>
           </div>
         </button>
@@ -255,8 +255,8 @@ export function SmartScanAttachmentPicker({
             <div className="flex items-start gap-2">
               <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-text" />
               <span className="leading-relaxed">
-                מצב Zero-Knowledge: הקובץ לא נשלח ל-AI אוטומטית ויישמר מוצפן
-                בלבד.
+                בהצפנה מקצה לקצה הקובץ לא נשלח לסריקה אוטומטית ויישמר
+                מוצפן בלבד.
               </span>
             </div>
             <button
@@ -274,7 +274,7 @@ export function SmartScanAttachmentPicker({
               className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-3 py-1.5 text-caption font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-solid hover:text-white disabled:opacity-50"
             >
               <Sparkles className="h-3 w-3" />
-              <span>סרוק עם AI (חד-פעמי)</span>
+              <span>סרוק מתמונה (חד-פעמי)</span>
             </button>
           </div>
         )}

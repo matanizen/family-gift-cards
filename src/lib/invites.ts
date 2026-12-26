@@ -48,6 +48,9 @@ export async function previewHouseholdInvite(
 
   const service = createSupabaseServiceRoleClient();
   if (!service) {
+    console.error(
+      "[previewHouseholdInvite] SUPABASE_SERVICE_ROLE_KEY is not configured."
+    );
     return { status: "unconfigured" };
   }
 

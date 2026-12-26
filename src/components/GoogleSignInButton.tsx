@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 import { sanitizeInternalRedirectPath } from "@/lib/invite-utils";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 
 interface GoogleSignInButtonProps {
   nextPath?: string;
@@ -44,7 +45,8 @@ export function GoogleSignInButton({
         setLoading(false);
       }
     } catch {
-      setError("חיבור ההתחברות עדיין לא הוגדר בסביבה זו.");
+      console.error("[GoogleSignInButton] Sign-in is not configured.");
+      setError(SERVICE_UNAVAILABLE_MESSAGE);
       setLoading(false);
     }
   };

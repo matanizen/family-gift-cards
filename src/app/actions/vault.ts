@@ -41,7 +41,7 @@ const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024; // 50 MB per file
 const MAX_ENCRYPTED_ATTACHMENT_BYTES = MAX_ATTACHMENT_BYTES + 64; // AES-256-GCM 16-byte tag headroom
 const MAX_FILES_PER_UPLOAD = 6;
 const STANDARD_MODE_ONLY_ERROR =
-  "הכספת פועלת במצב הצפנה מקצה לקצה. רענן את הדף כדי להמשיך באופן מאובטח.";
+  "הכספת פועלת במצב הצפנה מקצה לקצה. רענן את הדף ונסה שוב.";
 const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",

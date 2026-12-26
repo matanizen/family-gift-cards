@@ -18,7 +18,7 @@ import {
   generateVaultItemIcs,
 } from "@/lib/ics-calendar";
 import {
-  buildRecommendAppWhatsAppUrl,
+  buildWhatsAppInviteUrl,
   extractInviteDestination,
   sanitizeInternalRedirectPath,
 } from "@/lib/invite-utils";
@@ -202,8 +202,15 @@ describe("invite-utils", () => {
     );
     assert.equal(extractInviteDestination("   "), null);
 
-    const waUrl = buildRecommendAppWhatsAppUrl("https://family-gift-cards.vercel.app");
+    const waUrl = buildWhatsAppInviteUrl({
+      householdName: "משפחת לוי",
+      inviteUrl: "https://family-gift-cards.vercel.app/join/tok_9988776655",
+    });
     assert.ok(waUrl.startsWith("https://wa.me/?text="));
-    assert.ok(!waUrl.includes("/join/"));
+    const decoded = decodeURIComponent(waUrl);
+    assert.ok(decoded.includes("הוזמנת להצטרף לכספת המשפחתית"));
+    assert.ok(decoded.includes("/join/tok_9988776655"));
+    assert.ok(!decoded.includes("ממליץ"));
+    assert.ok(!decoded.includes("בחינם"));
   });
 });

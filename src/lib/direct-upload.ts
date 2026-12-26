@@ -67,12 +67,13 @@ function formatUploadErrorHebrew(rawMessage: string): string {
     lower.includes("payload too large") ||
     lower.includes("413")
   ) {
-    return "הקובץ גדול מהמגבלה המוגדרת כרגע בדלי האחסון ב-Supabase. יש להריץ את עדכון ה-SQL ל-50MB.";
+    console.error("[direct-upload] Storage size limit rejected the file:", rawMessage);
+    return "הקובץ גדול מהמגבלה המותרת כרגע.";
   }
   if (lower.includes("row-level security") || lower.includes("unauthorized")) {
     return "אין הרשאת העלאה לאחסון. נסה להתחבר מחדש.";
   }
-  return "העלאת הקובץ לענן נכשלה. נסה שוב.";
+  return "העלאת הקובץ נכשלה. נסה שוב.";
 }
 
 /**

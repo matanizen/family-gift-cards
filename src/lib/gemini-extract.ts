@@ -9,6 +9,7 @@ import {
   scannedVaultItemSchema,
   type ScannedVaultItem,
 } from "@/lib/scan-schema";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 import { DOCUMENT_CATEGORIES } from "@/types/vault";
 
 export const MAX_INLINE_GEMINI_BYTES = 15 * 1024 * 1024; // Switch to Gemini Files API above 15 MB
@@ -171,11 +172,11 @@ export function classifyGeminiError(error: unknown): {
     lower.includes("api_key_invalid") ||
     lower.includes("permission_denied")
   ) {
+    console.error("[gemini-extract] Gemini auth error:", rawMessage);
     return {
       status: 502,
       code: "GEMINI_AUTH_ERROR",
-      message:
-        "מפתח ה-GEMINI_API_KEY אינו תקין או ללא הרשאה. בדוק שהמפתח הועתק נכון ב-Vercel Environment Variables.",
+      message: SERVICE_UNAVAILABLE_MESSAGE,
     };
   }
 
@@ -185,20 +186,20 @@ export function classifyGeminiError(error: unknown): {
     lower.includes("resource_exhausted") ||
     lower.includes("rate limit")
   ) {
+    console.error("[gemini-extract] Gemini quota exceeded:", rawMessage);
     return {
       status: 429,
       code: "GEMINI_QUOTA_EXCEEDED",
-      message:
-        "חרגנו ממכסת הבקשות החינמית של Gemini כרגע. נסה שוב בעוד דקה או בדוק את המכסה ב-Google AI Studio.",
+      message: SERVICE_UNAVAILABLE_MESSAGE,
     };
   }
 
   if (httpStatus === 404 || lower.includes("not found")) {
+    console.error("[gemini-extract] Gemini model not found:", rawMessage);
     return {
       status: 502,
       code: "GEMINI_MODEL_NOT_FOUND",
-      message:
-        "מודל ה-Gemini שהוגדר אינו זמין כרגע. נסה להגדיר GEMINI_MODEL ב-Vercel או לעדכן גרסה.",
+      message: SERVICE_UNAVAILABLE_MESSAGE,
     };
   }
 
@@ -207,7 +208,7 @@ export function classifyGeminiError(error: unknown): {
       status: 400,
       code: "GEMINI_INVALID_REQUEST",
       message:
-        "Gemini לא הצליח לעבד את הקובץ שנשלח. נסה לצלם שוב בפורמט JPG או PNG.",
+        "לא הצלחנו לקרוא את הקובץ. נסה תמונה או PDF ברורים יותר.",
     };
   }
 
@@ -333,7 +334,7 @@ export async function extractVaultItemWithGemini({
           ok: false,
           status: 422,
           error:
-            "ה-AI לא הצליח לחלץ פרטים מהתוכן. נסה קובץ או טקסט ברורים יותר.",
+            "לא הצלחנו לחלץ פרטים מהתוכן. נסה קובץ או טקסט ברורים יותר.",
           geminiUploadedFileName,
         };
       }

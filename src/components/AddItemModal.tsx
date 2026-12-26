@@ -85,7 +85,7 @@ function createLocalId(prefix: string): string {
 export function AddItemModal({
   defaultType = "gift_card",
   editingItem = null,
-  createdByName = "מתן",
+  createdByName = "אני",
   householdId,
   isLiveMode = false,
   isE2eeMode = false,
@@ -295,7 +295,7 @@ export function AddItemModal({
     if (scanFile.size > DIRECT_SCAN_MAX_BYTES && !isLiveMode) {
       setScanStatus("success");
       setScanMessage(
-        "הקובץ צורף ויישמר עם הפריט (סריקת AI לקבצים מעל 4MB זמינה במצב ענן מחובר)."
+        "הקובץ צורף ויישמר עם הפריט. סריקה מתמונה לקבצים גדולים זמינה עם חיבור לאינטרנט."
       );
       return;
     }
@@ -307,8 +307,8 @@ export function AddItemModal({
     setScanStatus("scanning");
     setScanMessage(
       scanningPdf
-        ? "קורא ומנתח את מסמך ה-PDF עם AI למילוי אוטומטי..."
-        : "מנתח את התמונה עם AI למילוי אוטומטי..."
+        ? "קורא את מסמך ה-PDF..."
+        : "קורא את התמונה..."
     );
 
     try {

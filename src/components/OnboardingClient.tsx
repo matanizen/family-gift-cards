@@ -27,6 +27,7 @@ import {
   PageShell,
 } from "@/components/ui";
 import { extractInviteDestination } from "@/lib/invite-utils";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 import {
   clearOfflinePagesCache,
   reloadToAppPath,
@@ -70,7 +71,7 @@ export function OnboardingClient({
     }
 
     if (!isLiveMode) {
-      setError("מצב דמו מקומי — ליצירת כספת בענן יש לחבר Supabase.");
+      setError(SERVICE_UNAVAILABLE_MESSAGE);
       return;
     }
 
@@ -139,12 +140,12 @@ export function OnboardingClient({
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-ink">
           {hasExistingVault
             ? "יצירת כספת משפחתית נוספת"
-            : "ברוכים הבאים לכספת המשפחתית"}
+            : "הכספת המשפחתית"}
         </h1>
         <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-ink-secondary">
           {hasExistingVault
-            ? "תוכל לנהל מספר כספות במקביל (למשל הכספת הביתית + כספת ההורים) ולהחליף ביניהן בלחיצה."
-            : "פתחו כספת משפחתית פרטית ומוצפנת תוך שניות, או הצטרפו לכספת קיימת עם קישור הזמנה."}
+            ? "תוכל לנהל מספר כספות במקביל (למשל הכספת הביתית וכספת ההורים) ולהחליף ביניהן."
+            : "צור כספת משפחתית חדשה, או הצטרף לכספת קיימת עם קישור הזמנה."}
         </p>
 
         {email && (
@@ -256,7 +257,7 @@ export function OnboardingClient({
               maxLength={60}
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="למשל: מתן / דנה"
+              placeholder="למשל: דנה"
             />
           </FormField>
 
@@ -276,7 +277,7 @@ export function OnboardingClient({
             icon={<Sparkles className="h-4 w-4" />}
           >
             <span>
-              {submitting ? "יוצר כספת מאובטחת..." : "צור כספת משפחתית חדשה"}
+              {submitting ? "יוצר כספת..." : "צור כספת משפחתית חדשה"}
             </span>
           </GlassButton>
         </form>
@@ -324,11 +325,11 @@ export function OnboardingClient({
       <div className="mt-6 space-y-1.5 rounded-card border border-hairline/80 bg-card-solid shadow-card p-3.5 text-xs text-ink-secondary">
         <div className="flex items-center gap-1.5 font-semibold text-brand-text">
           <ShieldCheck className="h-4 w-4 shrink-0" />
-          <span>פרטיות מלאה בין משפחות</span>
+          <span>מי רואה את הכספת</span>
         </div>
         <p className="text-caption leading-relaxed text-ink-muted">
-          לכל משפחה כספת מבודדת לחלוטין עם הצפנת AES-256-GCM לקודים, PIN
-          והערות. תוכל להזמין את בן/בת הזוג בוואטסאפ מיד לאחר ההקמה.
+          קודי שובר ו-PIN מוצפנים; רק חברי המשפחה שהזמנת רואים את הכספת.
+          תוכל להזמין את בן/בת הזוג בוואטסאפ מיד לאחר ההקמה.
         </p>
       </div>
 

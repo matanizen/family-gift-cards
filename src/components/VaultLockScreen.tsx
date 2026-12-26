@@ -149,7 +149,7 @@ export function VaultLockScreen({
             {currentMember.householdName} נעולה
           </h1>
           <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-ink-secondary">
-            כספת זו מוגנת ב<strong>הצפנה מקצה לקצה (Zero-Knowledge)</strong>.
+            כספת זו מוגנת ב<strong>הצפנה מקצה לקצה</strong>.
             הזן את סיסמת הכספת המשפחתית כדי לפענח את הפריטים במכשיר זה.
           </p>
         </div>
@@ -278,7 +278,7 @@ export function VaultLockScreen({
               onChange={(e) => setRememberDevice(e.target.checked)}
               className="h-4 w-4 rounded-control border-hairline accent-brand"
             />
-            <span>זכור מפתח מאובטח במכשיר זה (לפתיחה מהירה באייפון)</span>
+            <span>זכור את המפתח במכשיר זה</span>
           </label>
 
           {error && (

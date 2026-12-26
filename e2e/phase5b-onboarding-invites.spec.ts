@@ -108,7 +108,7 @@ test.describe("Phase 5B — Invite Utils, Onboarding, Legal Pages & Settings Lin
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
       "מדיניות פרטיות"
     );
-    await expect(page.getByText("הצפנת מעטפה AES-256-GCM:")).toBeVisible();
+    await expect(page.getByText("במצב הרגיל השרת מפענח קודים.")).toBeVisible();
 
     await page.getByRole("link", { name: "מעבר לתנאי השימוש" }).click();
     await page.waitForURL("**/terms");

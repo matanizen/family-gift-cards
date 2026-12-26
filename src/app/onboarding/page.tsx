@@ -24,7 +24,7 @@ async function OnboardingLoader({
     return (
       <OnboardingClient
         email="demo@family-vault.local"
-        defaultDisplayName="מתן"
+        defaultDisplayName=""
         isLiveMode={false}
         hasExistingVault={true}
       />

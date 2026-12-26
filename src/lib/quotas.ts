@@ -113,7 +113,7 @@ export async function consumeHouseholdAiScanQuota(
         used,
         limit: effectiveLimit,
         remaining: 0,
-        errorHebrew: `הכספת הגיעה למכסת הסריקות היומית (${effectiveLimit} סריקות AI ביום). ניתן להמשיך להזין פרטים ידנית, והמכסה תתאפס בחצות.`,
+        errorHebrew: `הכספת הגיעה למכסת הסריקות היומית (${effectiveLimit} סריקות מתמונה ביום). אפשר להמשיך להזין פרטים ידנית, והמכסה תתאפס בחצות.`,
       };
     }
 

@@ -161,9 +161,9 @@ export function ExpiryRemindersModal({
       daysLeft < 0
         ? `פג לפני ${Math.abs(daysLeft)} ימים`
         : daysLeft === 0
-          ? "פג היום!"
+          ? "פג היום"
           : daysLeft === 1
-            ? "פג מחר!"
+            ? "פג מחר"
             : `בעוד ${daysLeft} ימים`;
 
     const badgeClasses =
@@ -330,7 +330,7 @@ export function ExpiryRemindersModal({
       ) : (
         <div className="rounded-card border border-dashed border-hairline bg-card/80 px-5 py-8 text-center">
           <CheckCircle2 className="mx-auto h-8 w-8 text-success" />
-          <p className="mt-2.5 text-sm font-semibold text-ink">הכל רגוע!</p>
+          <p className="mt-2.5 text-sm font-semibold text-ink">אין תפוגות קרובות</p>
           <p className="mt-1 text-xs text-ink-muted">
             אין פריטים פעילים שפג תוקפם ב-90 הימים הקרובים.
           </p>
@@ -346,8 +346,8 @@ export function ExpiryRemindersModal({
               התראות מייל אוטומטיות למשפחה
             </div>
             <p className="mt-1 text-caption leading-relaxed text-ink-secondary">
-              המערכת בודקת מדי בוקר ושולחת מייל מרוכז לכל חברי המשפחה 30, 7 ו-1
-              ימים לפני תפוגת שובר או פוליסה (דורש הגדרת Resend ב-Vercel).
+              מדי בוקר נשלח מייל מרוכז לכל חברי המשפחה 30, 7 ו-1 ימים לפני
+              תפוגת שובר או פוליסה.
             </p>
 
             {isLiveMode && isAdmin && (
