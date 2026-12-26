@@ -38,9 +38,12 @@ export interface VaultHeaderProps {
  *
  * Collapse triggers: scrolling the list (the user finished searching
  * and started browsing — this also blurs, dismissing the keyboard),
- * blur, Escape, or the close button. Collapsing never clears the
- * query: the filter stays active, the orb shows a gold dot, and
- * reopening restores the query intact.
+ * tapping outside the pill (blur), or Escape. The X inside the pill
+ * NEVER closes it: with text it only clears the query and keeps the
+ * pill open and focused for a new search; with an empty query there
+ * is no X at all. Collapsing never clears the query: the filter
+ * stays active, the orb shows a gold dot, and reopening restores
+ * the query intact.
  */
 const SEARCH_ORB_OFFSET = 104;
 const SCROLL_COLLAPSE_DELTA = 48;
@@ -178,35 +181,29 @@ export function VaultHeader({
         placeholder="חיפוש חנות, ביטוח, קוד, סניף..."
         className="control-pill h-11 w-full rounded-full pr-10 pl-11 text-base text-ink placeholder:text-ink-muted transition-control sm:text-sm"
       />
-      {mobile && !searchQuery ? (
+      {searchQuery && (
         <button
           type="button"
-          aria-label="סגירת חיפוש"
-          tabIndex={searchOpen ? undefined : -1}
-          onClick={() => closeSearch(true)}
+          aria-label="נקה חיפוש"
+          tabIndex={mobile && !searchOpen ? -1 : undefined}
+          // Keep focus in the input: on iOS a tap on a button does
+          // not focus it, so without preventDefault the input blurs
+          // with relatedTarget=null, which reads as "tap outside"
+          // and collapses the pill (and drops the keyboard).
+          // Clearing must leave the pill open and focused; only an
+          // outside tap or scrolling closes it. No X when empty.
+          onPointerDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onSearchChange("");
+            if (mobile) searchInputRef.current?.focus({ preventScroll: true });
+          }}
           className="absolute left-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-secondary hover:text-ink"
         >
           <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ink-muted/20">
             <X className="h-3.5 w-3.5" />
           </span>
         </button>
-      ) : (
-        searchQuery && (
-          <button
-            type="button"
-            aria-label="נקה חיפוש"
-            tabIndex={mobile && !searchOpen ? -1 : undefined}
-            onClick={() => {
-              onSearchChange("");
-              if (mobile) searchInputRef.current?.focus({ preventScroll: true });
-            }}
-            className="absolute left-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-secondary hover:text-ink"
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ink-muted/20">
-              <X className="h-3.5 w-3.5" />
-            </span>
-          </button>
-        )
       )}
     </>
   );
