@@ -83,8 +83,8 @@ test.describe("glass material refinement (#72)", () => {
     });
     expect(activePill?.ariaPressed).toBe("true");
     expect(activePill?.backgroundImage).toBe("none");
-    // brand-text, not white-on-blue.
-    expect(activePill?.color).toBe("rgb(0, 94, 194)");
+    // brand-text (petrol #0a4f5e), not white-on-brand.
+    expect(activePill?.color).toBe("rgb(10, 79, 94)");
   });
 
   test("rim and dock survive dark mode", async ({ page }) => {
