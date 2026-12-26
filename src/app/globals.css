@@ -732,14 +732,49 @@ input[type="date"]::-webkit-date-and-time-value {
 }
 
 /* Reserved in-flow height = expanded capsule + floating inset + safe
- * area, in both states. Mobile: inset 8 + capsule (10+44+10 gap+44+10
- * + 2 border) = 128px; desktop single row: inset 12 + capsule
- * (12+44+12 + 2 border) = 82px. Measured in e2e/ui-scroll-chrome.
+ * area, in both states. Mobile single row (search lives in an orb and
+ * morphs over the row): inset 8 + capsule (10+44+10 + 2 border) =
+ * 74px; desktop single row: inset 12 + capsule (12+44+12 + 2 border)
+ * = 82px. Measured in e2e/ui-scroll-chrome.
  * Overflow stays visible: at huge font scales the capsule may overlap
  * content rather than clip its controls. */
 .vault-header {
-  height: calc(8rem + env(safe-area-inset-top, 0px));
+  height: calc(4.625rem + env(safe-area-inset-top, 0px));
   padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
+}
+
+/* Mobile search morph: the pill grows out of the search orb (width +
+ * inline-end offset, set inline in VaultHeader) while the title/orb
+ * row fades beneath it. Same 280ms house easing as the scroll chrome;
+ * interruptible, so a mid-flight scroll reverses smoothly. The row
+ * keeps its height in both states, so content never jumps. */
+.search-morph {
+  transition:
+    width 320ms var(--ease-house),
+    inset-inline-end 320ms var(--ease-house),
+    opacity 200ms ease;
+}
+
+/* The pill ships its own clear/close button; hide the native
+ * WebKit search cancel so there are never two X buttons. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-row-fade {
+  transition:
+    opacity 220ms ease,
+    transform 280ms var(--ease-house),
+    visibility 0s linear 0s;
+}
+
+.search-row-fade.invisible {
+  transition:
+    opacity 180ms ease,
+    transform 280ms var(--ease-house),
+    visibility 0s linear 220ms;
 }
 
 @media (min-width: 1024px) {
@@ -1306,6 +1341,8 @@ html[data-glass-refraction="on"]:has([role="dialog"]) nav .liquid-dock {
   .chrome-collapse,
   .dock-shrink,
   .liquid-dock,
+  .search-morph,
+  .search-row-fade,
   [data-scroll-chrome][data-instant="true"] .chrome-collapse {
     transition: none !important;
   }

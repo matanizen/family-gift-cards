@@ -23,7 +23,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await expect(page.locator("header h1")).toHaveCount(1);
 
     // Search by store credit branch ("עזריאלי") — previously missed by global search
-    const search = page.locator("#global-search-input");
+    const search = page.locator("#global-search-input-desktop");
     await search.fill("עזריאלי");
     await expect(page.getByText("זיכוי החלפת בגדים")).toBeVisible();
 
@@ -172,6 +172,9 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     // Verify top header isn't clipped at y=0 and search bar has ample width
     await expect(page.locator("header h1")).toBeVisible();
     const titleBox = await page.locator("header h1").boundingBox();
+    // Search lives in an orb next to the bell; tapping morphs it open.
+    await page.locator("#mobile-search-button").click();
+    await page.waitForTimeout(450);
     const searchBox = await page.locator("#global-search-input").boundingBox();
     expect(titleBox).not.toBeNull();
     expect(searchBox).not.toBeNull();

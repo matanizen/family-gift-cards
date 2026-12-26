@@ -41,7 +41,7 @@ test.describe("scroll chrome: shrink, capsule, no edge fade (#70)", () => {
     await expect(dock).toHaveAttribute("data-scroll-chrome", "expanded");
 
     const expanded = await chromeHeights(page);
-    expect(expanded.capsule).toBeGreaterThan(100);
+    expect(expanded.capsule).toBeGreaterThan(60);
 
     await page.evaluate(() => window.scrollTo(0, 900));
     await expect(header).toHaveAttribute("data-scroll-chrome", "compact");
@@ -64,7 +64,7 @@ test.describe("scroll chrome: shrink, capsule, no edge fade (#70)", () => {
       "#mobile-nav-vouchers",
       "#mobile-nav-documents",
       "#mobile-add-button",
-      "#global-search-input",
+      "#mobile-search-button",
       "#mobile-expiry-reminders-button",
     ]) {
       const box = await page.locator(selector).boundingBox();
@@ -91,7 +91,8 @@ test.describe("scroll chrome: shrink, capsule, no edge fade (#70)", () => {
     await page.evaluate(() => window.scrollTo(0, 900));
     await expect(header).toHaveAttribute("data-scroll-chrome", "compact");
 
-    await page.locator("#global-search-input").focus();
+    await page.locator("#mobile-search-button").click();
+    await expect(page.locator("#global-search-input")).toBeFocused();
     await expect(header).toHaveAttribute("data-scroll-chrome", "expanded");
   });
 

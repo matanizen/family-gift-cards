@@ -201,7 +201,8 @@ describe("scroll chrome CSS guards (#70)", () => {
   it("header reserves the expanded height so content cannot jump", () => {
     const header = css.match(/\.vault-header \{([^}]*)\}/);
     assert.ok(header, ".vault-header missing");
-    assert.match(header[1], /height:\s*calc\(8rem/);
+    // Single-row mobile header (search orb morphs in-row): 4.625rem.
+    assert.match(header[1], /height:\s*calc\(4\.625rem/);
   });
 
   it("reduced transparency solids the capsule", () => {

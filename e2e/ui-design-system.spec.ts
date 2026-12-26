@@ -115,6 +115,8 @@ test.describe("UI Architecture & Liquid Glass Design System — Final Regression
 
     // Core extracted sections render cleanly on mobile
     await expect(page.locator("#home-balance-hero")).toBeVisible();
+    await expect(page.locator("#mobile-search-button")).toBeVisible();
+    await page.locator("#mobile-search-button").click();
     await expect(page.locator("#global-search-input")).toBeVisible();
     await expect(page.locator("#mobile-add-button")).toBeVisible();
     await expect(page.locator("#desktop-add-button")).toBeHidden();
