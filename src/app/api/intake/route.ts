@@ -17,6 +17,7 @@ import {
   checkHouseholdStorageQuota,
   consumeHouseholdAiScanQuota,
 } from "@/lib/quotas";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import {
   VAULT_STORAGE_BUCKET,
@@ -107,15 +108,16 @@ export async function POST(request: NextRequest) {
   const publicConfig = getSupabaseConfig();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!publicConfig.url || !serviceRoleKey) {
-    return intakeError(
-      "השרת אינו מוגדר לחיבור Supabase (חסר SUPABASE_SERVICE_ROLE_KEY).",
-      503
+    console.error(
+      "[/api/intake] SUPABASE_SERVICE_ROLE_KEY / Supabase URL is not configured."
     );
+    return intakeError(SERVICE_UNAVAILABLE_MESSAGE, 503);
   }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
-    return intakeError("סריקת AI אינה מוגדרת בשרת (חסר GEMINI_API_KEY).", 503);
+    console.error("[/api/intake] GEMINI_API_KEY is not configured.");
+    return intakeError(SERVICE_UNAVAILABLE_MESSAGE, 503);
   }
 
   const tokenHash = createHash("sha256").update(rawToken).digest("hex");
@@ -265,7 +267,7 @@ export async function POST(request: NextRequest) {
   const aiQuota = await consumeHouseholdAiScanQuota(householdId, supabase);
   if (!aiQuota.allowed) {
     return intakeError(
-      aiQuota.errorHebrew ?? "הכספת הגיעה למכסת סריקות ה-AI היומית.",
+      aiQuota.errorHebrew ?? "הכספת הגיעה למכסת הסריקות היומית.",
       429
     );
   }

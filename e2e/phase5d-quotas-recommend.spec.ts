@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { buildRecommendAppWhatsAppUrl } from "../src/lib/invite-utils";
+import { buildWhatsAppInviteUrl } from "../src/lib/invite-utils";
 import {
   DEFAULT_DAILY_AI_SCANS_LIMIT,
   DEFAULT_STORAGE_QUOTA_BYTES,
@@ -9,7 +9,7 @@ import {
   getIsraelUsageDateIso,
 } from "../src/lib/quotas";
 
-test.describe("Phase 5D — Quotas, Storage Formatting & Recommend-a-Friend Share", () => {
+test.describe("Phase 5D — Quotas, Storage Formatting & Family Invite Share", () => {
   test("quota helpers return safe defaults and format storage MB cleanly", () => {
     expect(getDailyAiScanLimit()).toBe(DEFAULT_DAILY_AI_SCANS_LIMIT);
     expect(getDefaultStorageQuotaBytes()).toBe(DEFAULT_STORAGE_QUOTA_BYTES);
@@ -19,35 +19,26 @@ test.describe("Phase 5D — Quotas, Storage Formatting & Recommend-a-Friend Shar
     expect(getIsraelUsageDateIso()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  test("buildRecommendAppWhatsAppUrl shares standalone app origin without any private invite token", () => {
-    const waUrl = buildRecommendAppWhatsAppUrl(
-      "https://family-gift-cards.vercel.app/"
-    );
+  test("buildWhatsAppInviteUrl shares the family invite link in neutral wording", () => {
+    const waUrl = buildWhatsAppInviteUrl({
+      householdName: "משפחת לוי",
+      inviteUrl: "https://family-gift-cards.vercel.app/join/AbCdEf1234567890",
+    });
     expect(waUrl.startsWith("https://wa.me/?text=")).toBe(true);
     const decoded = decodeURIComponent(waUrl);
-    expect(decoded).toContain("https://family-gift-cards.vercel.app");
-    expect(decoded).not.toContain("/join/");
-    expect(decoded).not.toContain("#vk=");
+    expect(decoded).toContain("הוזמנת להצטרף לכספת המשפחתית");
+    expect(decoded).toContain("/join/AbCdEf1234567890");
+    expect(decoded).not.toContain("ממליץ");
+    expect(decoded).not.toContain("בחינם");
   });
 
-  test("Settings modal renders Recommend-a-Friend WhatsApp & Copy controls", async ({
-    page,
-  }) => {
+  test("Settings modal has no recommend-a-friend section", async ({ page }) => {
     await page.goto("/");
     await page.locator("#desktop-settings-button").click();
     await expect(page.locator("#vault-settings-modal")).toBeVisible();
-
-    const recommendCard = page.locator("#settings-recommend-friend");
-    await expect(recommendCard).toBeVisible();
-    await expect(recommendCard).toContainText("המלץ לחברים");
-
-    const waBtn = page.locator("#recommend-friend-whatsapp");
-    await expect(waBtn).toBeVisible();
-    const href = await waBtn.getAttribute("href");
-    expect(href).toBeTruthy();
-    expect(href!.startsWith("https://wa.me/?text=")).toBe(true);
-    expect(decodeURIComponent(href!)).not.toContain("/join/");
-
-    await expect(page.locator("#recommend-friend-copy")).toBeVisible();
+    await expect(page.locator("#settings-recommend-friend")).toHaveCount(0);
+    await expect(page.locator("#vault-settings-modal")).not.toContainText(
+      "המלץ לחברים"
+    );
   });
 });

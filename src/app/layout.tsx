@@ -51,22 +51,19 @@ export const metadata: Metadata = {
     default: "הכספת המשפחתית",
     template: "%s | הכספת המשפחתית",
   },
-  description:
-    "מרכז משפחתי מאובטח לשוברי מתנה, זיכויים ומסמכים חשובים במקום אחד.",
+  description: "שוברי מתנה, זיכויים ומסמכים של המשפחה, עם תזכורות לפני תפוגה.",
   applicationName: "הכספת המשפחתית",
   openGraph: {
     type: "website",
     locale: "he_IL",
     siteName: "הכספת המשפחתית",
-    title: "הכספת המשפחתית — שוברי מתנה, זיכויים ומסמכים במקום אחד",
-    description:
-      "כספת פרטית, מוצפנת ומשותפת למשפחה — סריקה חכמה, ברקודים לקופה גם בלי אינטרנט ותזכורות תפוגה.",
+    title: "הכספת המשפחתית",
+    description: "שוברי מתנה, זיכויים ומסמכים של המשפחה, עם תזכורות לפני תפוגה.",
   },
   twitter: {
     card: "summary_large_image",
     title: "הכספת המשפחתית",
-    description:
-      "מרכז משפחתי מאובטח לשוברי מתנה, זיכויים ומסמכים חשובים במקום אחד.",
+    description: "שוברי מתנה, זיכויים ומסמכים של המשפחה, עם תזכורות לפני תפוגה.",
   },
   // Apple-specific PWA metadata so iOS Safari launches in full-screen standalone mode
   appleWebApp: {

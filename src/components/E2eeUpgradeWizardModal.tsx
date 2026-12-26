@@ -67,7 +67,7 @@ export function E2eeUpgradeWizardModal({
     try {
       await navigator.clipboard.writeText(recoveryKey);
       setCopiedRecovery(true);
-      onNotify("מפתח השחזור הועתק ללוח — שמור אותו במקום בטוח!");
+      onNotify("מפתח השחזור הועתק. שמור אותו במקום בטוח");
       window.setTimeout(() => setCopiedRecovery(false), 3000);
     } catch {
       onNotify("לא ניתן להעתיק אוטומטית — העתק ידנית או הורד קובץ");
@@ -76,7 +76,7 @@ export function E2eeUpgradeWizardModal({
 
   const handleDownloadRecoveryFile = () => {
     const content = [
-      `הכספת המשפחתית — מפתח שחזור להצפנה מקצה לקצה (Zero-Knowledge)`,
+      `הכספת המשפחתית — מפתח שחזור להצפנה מקצה לקצה`,
       `שם הכספת: ${currentMember.householdName}`,
       `נוצר בתאריך: ${new Date().toLocaleDateString("he-IL")}`,
       ``,
@@ -122,7 +122,7 @@ export function E2eeUpgradeWizardModal({
     setStep(3);
     setMigrating(true);
     setProgressPct(10);
-    setProgressLabel("מייצר מפתחות AES-256 ו-RSA-OAEP מאובטחים בדפדפן...");
+    setProgressLabel("מייצר מפתחות בדפדפן...");
 
     try {
       const householdId = currentMember.householdId;
@@ -230,9 +230,9 @@ export function E2eeUpgradeWizardModal({
         currentMember.email
       );
       setProgressPct(100);
-      setProgressLabel("ההצפנה מקצה לקצה הופעלה בהצלחה!");
+      setProgressLabel("ההצפנה מקצה לקצה הופעלה");
 
-      onNotify("הכספת שודרגה להצפנה מקצה לקצה (Zero-Knowledge)!");
+      onNotify("הצפנה מקצה לקצה הופעלה");
       onUpgraded(setup.vaultKey);
     } catch (err) {
       setMigrating(false);
@@ -240,7 +240,7 @@ export function E2eeUpgradeWizardModal({
       setError(
         err instanceof Error
           ? err.message
-          : "שדרוג ההצפנה נכשל. אף נתון לא אבד — נסה שוב."
+          : "הפעלת ההצפנה נכשלה. אף נתון לא אבד — נסה שוב."
       );
     }
   };
@@ -251,7 +251,7 @@ export function E2eeUpgradeWizardModal({
       onClose={onClose}
       dialogId="e2ee-upgrade-wizard-modal"
       titleId="e2ee-wizard-title"
-      title="הצפנה מקצה לקצה (Zero-Knowledge)"
+      title="הפעלת הצפנה מקצה לקצה"
       subtitle={`שלב ${step} מתוך 3 • ${currentMember.householdName}`}
       icon={<ShieldCheck className="h-5 w-5" />}
       maxWidth="lg"
@@ -264,25 +264,25 @@ export function E2eeUpgradeWizardModal({
               <div className="rounded-card border border-brand/25 bg-brand-soft/40 p-4 text-xs leading-relaxed text-ink-secondary">
                 <div className="flex items-center gap-2 font-bold text-brand-text">
                   <Lock className="h-4 w-4 shrink-0" />
-                  <span>מה משתנה במצב Zero-Knowledge?</span>
+                  <span>מה משתנה בהצפנה מקצה לקצה?</span>
                 </div>
                 <ul className="mt-2.5 list-disc space-y-1.5 pr-4">
                   <li>
                     <strong className="text-ink">
                       כל שמות השוברים, הקודים, היתרות, ההערות והתמונות/PDF
                     </strong>{" "}
-                    מוצפנים ישירות בדפדפן לפני השליחה לענן.
+                    מוצפנים בדפדפן לפני השליחה לשרת.
                   </li>
                   <li>
-                    אפילו מפעיל האפליקציה או גישה מלאה ל-Supabase{" "}
+                    אפילו מפעיל האפליקציה{" "}
                     <strong className="text-ink">
                       לא יכולים לקרוא אף מילה או תמונה
                     </strong>{" "}
                     מהכספת שלך.
                   </li>
                   <li>
-                    תזכורות התפוגה היומיות ושיתוף מהאייפון (Shortcuts) ממשיכים
-                    לעבוד בצורה מאובטחת עם הצפנת מפתח ציבורי (Sealed Box).
+                    תזכורות התפוגה ושיתוף מהאייפון ממשיכים לעבוד, בלי לחשוף
+                    לשרת את תוכן הפריטים.
                   </li>
                 </ul>
               </div>
@@ -293,8 +293,8 @@ export function E2eeUpgradeWizardModal({
                   <span>חשוב לדעת לפני ההפעלה</span>
                 </div>
                 <p className="mt-1.5">
-                  במצב Zero-Knowledge אין לנו עותק של סיסמת הכספת או מפתח
-                  השחזור. אם תשכחו את הסיסמה ותאבדו את מפתח השחזור —{" "}
+                  בהצפנה מקצה לקצה אין למפעיל עותק של סיסמת הכספת או של
+                  מפתח השחזור. אם תשכח את הסיסמה ותאבד את מפתח השחזור —{" "}
                   <strong className="text-ink">
                     אף אחד לא יוכל לשחזר את הנתונים המוצפנים.
                   </strong>
@@ -373,7 +373,7 @@ export function E2eeUpgradeWizardModal({
               <div className="space-y-2.5 rounded-card border border-brand/25 bg-card/80 p-4">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
                   <KeyRound className="h-4 w-4 text-brand-text" />
-                  <span>מפתח השחזור שלך (שמור במקום בטוח!)</span>
+                  <span>מפתח השחזור שלך — שמור אותו במקום בטוח</span>
                 </div>
                 <div
                   id="e2ee-recovery-key-display"
@@ -393,7 +393,7 @@ export function E2eeUpgradeWizardModal({
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
-                    <span>{copiedRecovery ? "הועתק!" : "העתק מפתח"}</span>
+                    <span>{copiedRecovery ? "הועתק" : "העתק מפתח"}</span>
                   </button>
                   <button
                     type="button"

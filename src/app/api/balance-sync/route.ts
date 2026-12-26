@@ -7,6 +7,7 @@ import {
 } from "@/lib/balance-sync";
 import { balanceSyncAiSchema } from "@/lib/balance-sync-schema";
 import { consumeHouseholdAiScanQuota } from "@/lib/quotas";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   MAX_MONETARY_AMOUNT,
@@ -199,11 +200,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    console.error("[/api/balance-sync] GEMINI_API_KEY is not configured.");
     return NextResponse.json(
-      {
-        error:
-          "ניתוח צילום מסך דורש הגדרת GEMINI_API_KEY ב-Vercel. בינתיים ניתן להדביק הודעת SMS או לעדכן ידנית.",
-      },
+      { error: SERVICE_UNAVAILABLE_MESSAGE },
       { status: 503 }
     );
   }

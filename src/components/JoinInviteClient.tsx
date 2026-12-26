@@ -23,6 +23,7 @@ import {
   PageShell,
 } from "@/components/ui";
 import type { HouseholdEncryptionMode } from "@/lib/auth";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 import {
   extractVaultKeyFromWindowHash,
   hasPendingInviteVaultKey,
@@ -191,7 +192,7 @@ export function JoinInviteClient({
       {!isLiveMode ? (
         <div className="mt-6 space-y-3">
           <AlertBanner variant="info" className="p-3.5">
-            מצב דמו מקומי — קישורי הזמנה פועלים בסביבת Supabase חיה.
+            {SERVICE_UNAVAILABLE_MESSAGE}
           </AlertBanner>
           <Link
             href="/"
@@ -203,7 +204,7 @@ export function JoinInviteClient({
       ) : !isSignedIn ? (
         <div className="mt-6 space-y-4">
           <p className="text-center text-xs text-ink-secondary">
-            התחבר עם חשבון Google שלך כדי להשלים את ההצטרפות בלחיצה אחת:
+            התחבר עם חשבון Google שלך כדי להשלים את ההצטרפות:
           </p>
           <GoogleSignInButton
             nextPath={`/join/${token}`}
@@ -270,7 +271,7 @@ export function JoinInviteClient({
       <div className="mt-6 flex items-center justify-center gap-1.5 text-caption text-ink-muted">
         <ShieldCheck className="h-3.5 w-3.5 text-brand-text" />
         <span>
-          כספת פרטית ומבודדת — רק בני המשפחה המאושרים רואים את הפריטים
+          רק חברי המשפחה שהוזמנו רואים את הכספת
         </span>
       </div>
     </PageShell>

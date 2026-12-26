@@ -8,6 +8,7 @@ import {
   isExpectedHouseholdMatch,
 } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 import {
   mapDbRowToVaultItem,
   SIGNED_URL_TTL_SECONDS,
@@ -255,13 +256,13 @@ export async function enableHouseholdE2eeAction(
       txErr.code === "42883" ||
       txErr.message?.toLowerCase().includes("enable_household_e2ee_tx")
     ) {
-      return {
-        error:
-          "נדרש להריץ את מיגרציה 007_security_and_integrity_hardening.sql ב-Supabase לפני הפעלת הצפנה מקצה לקצה.",
-      };
+      console.error(
+        "[enableHouseholdE2eeAction] Migration 007 (enable_household_e2ee_tx) is missing."
+      );
+      return { error: SERVICE_UNAVAILABLE_MESSAGE };
     }
     return {
-      error: "שדרוג ההצפנה בוטל באופן מלא כדי להגן על הנתונים. נסה שוב.",
+      error: "הפעלת ההצפנה בוטלה כדי להגן על הנתונים. נסה שוב.",
     };
   }
 

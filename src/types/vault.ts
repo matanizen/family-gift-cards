@@ -142,7 +142,6 @@ export interface VaultTypeConfig {
   type: VaultItemType;
   labelSingular: string;
   labelPlural: string;
-  shortDescription: string;
   accentClass: string;
 }
 
@@ -151,21 +150,18 @@ export const VAULT_TYPE_REGISTRY: Record<VaultItemType, VaultTypeConfig> = {
     type: "gift_card",
     labelSingular: "שובר מתנה",
     labelPlural: "שוברי מתנה",
-    shortDescription: "גיפט קארד, BUYME, תווי קנייה",
     accentClass: "bg-brand-soft text-brand-text",
   },
   store_credit: {
     type: "store_credit",
     labelSingular: "זיכוי",
     labelPlural: "זיכויים",
-    shortDescription: "זיכוי מחנות או החזר כספי",
     accentClass: "bg-gold-soft text-gold",
   },
   document: {
     type: "document",
     labelSingular: "מסמך חשוב",
     labelPlural: "מסמכים חשובים",
-    shortDescription: "ביטוחים, חוזים, רכב, בריאות",
     accentClass: "bg-subtle text-ink-secondary",
   },
 };

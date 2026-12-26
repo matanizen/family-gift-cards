@@ -24,8 +24,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
   return {
     name: "הכספת המשפחתית",
     short_name: "הכספת",
-    description:
-      "מרכז משפחתי מאובטח לשוברי מתנה, זיכויים ומסמכים חשובים — נגיש מכל מכשיר.",
+    description: "שוברי מתנה, זיכויים ומסמכים של המשפחה, עם תזכורות לפני תפוגה.",
     start_url: "/",
     display: "standalone",
     orientation: "any",

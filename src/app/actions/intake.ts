@@ -8,6 +8,7 @@ import {
   isExpectedHouseholdMatch,
 } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 
 export interface IntakeTokenSummary {
   id: string;
@@ -53,7 +54,8 @@ export async function listIntakeTokensAction(): Promise<{
 
   if (error) {
     if (isMissingTableError(error)) {
-      return { tokens: [], migrationRequired: true };
+      console.error("[listIntakeTokensAction] Migration 004_intake_tokens.sql is missing:", error);
+      return { tokens: [], migrationRequired: true, error: SERVICE_UNAVAILABLE_MESSAGE };
     }
     console.error("[listIntakeTokensAction] Query failed:", error);
     return { error: "טעינת הטוקנים נכשלה." };
@@ -98,10 +100,10 @@ export async function createIntakeTokenAction(
 
   if (countErr) {
     if (isMissingTableError(countErr)) {
+      console.error("[createIntakeTokenAction] Migration 004_intake_tokens.sql is missing:", countErr);
       return {
         migrationRequired: true,
-        error:
-          "יש להריץ את המיגרציה 004_intake_tokens.sql ב-Supabase SQL Editor לפני יצירת טוקן.",
+        error: SERVICE_UNAVAILABLE_MESSAGE,
       };
     }
     console.error("[createIntakeTokenAction] Count failed:", countErr);

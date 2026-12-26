@@ -165,7 +165,7 @@ export function buildSuggestionFromAi(params: {
       extractedAmount: safeAmount,
       suggestedNewBalance: nextBalance,
       summaryHebrew: `זוהה חיוב של ${formatMoney(safeAmount, params.currency)} → יתרה חדשה ${formatMoney(nextBalance, params.currency)}`,
-      note: params.note?.trim() || "סנכרון חכם AI",
+      note: params.note?.trim() || "סריקה מתמונה",
       confidence: params.confidence,
       usedAi: true,
     };
@@ -176,7 +176,7 @@ export function buildSuggestionFromAi(params: {
     extractedAmount: safeAmount,
     suggestedNewBalance: safeAmount,
     summaryHebrew: `זוהתה יתרה מעודכנת של ${formatMoney(safeAmount, params.currency)}`,
-    note: params.note?.trim() || "סנכרון חכם AI",
+    note: params.note?.trim() || "סריקה מתמונה",
     confidence: params.confidence,
     usedAi: true,
   };

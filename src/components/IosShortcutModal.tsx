@@ -19,6 +19,7 @@ import {
 } from "@/app/actions/intake";
 import { AlertBanner, GlassButton, ModalSheet } from "@/components/ui";
 import { formatHebrewDateTime } from "@/types/vault";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 
 interface IosShortcutModalProps {
   isLiveMode: boolean;
@@ -107,7 +108,7 @@ export function IosShortcutModal({
       setTokens((prev) => [res.token!, ...prev]);
       setRevealedSecret(res.rawSecret);
       setLabelInput("");
-      onNotify("נוצר טוקן אישי חדש — העתק ושמור אותו בקיצור הדרך");
+      onNotify("נוצר טוקן אישי חדש");
     } catch {
       setError("שגיאת תקשורת ביצירת הטוקן.");
     } finally {
@@ -142,7 +143,7 @@ export function IosShortcutModal({
       titleId="ios-shortcut-modal-title"
       closeButtonId="close-ios-shortcut-modal"
       title="שיתוף ישיר לאייפון (WhatsApp / SMS)"
-      subtitle="שלח שובר, תמונה או PDF בלחיצה אחת מתפריט השיתוף"
+      subtitle="שלח שובר, תמונה או PDF מתפריט השיתוף"
       icon={<Smartphone className="h-5 w-5" />}
       maxWidth="lg"
       bodyClassName="space-y-4"
@@ -184,23 +185,19 @@ export function IosShortcutModal({
       <div className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
         <div className="flex items-center gap-2 text-xs font-bold text-ink">
           <KeyRound className="h-4 w-4 text-brand-text" />
-          <span>טוקן אישי מאובטח</span>
+          <span>טוקן אישי</span>
         </div>
 
         {!isLiveMode ? (
           <p className="mt-2 text-xs leading-relaxed text-ink-secondary">
-            יצירת טוקנים אישיים פעילה במצב ענן מחובר עם Supabase. לאחר התחברות,
-            תוכל להנפיק כאן טוקן אישי ולבטל אותו בכל רגע.
+            יצירת טוקנים אישיים זמינה לאחר התחברות לכספת. תוכל להנפיק כאן
+            טוקן אישי ולבטל אותו בכל רגע.
           </p>
         ) : (
           <>
             {migrationRequired && (
               <AlertBanner variant="warning" className="mt-3 p-3">
-                יש להריץ את קובץ המיגרציה{" "}
-                <code dir="ltr" className="font-mono font-bold">
-                  004_intake_tokens.sql
-                </code>{" "}
-                ב-Supabase SQL Editor כדי להפעיל טוקנים אישיים.
+                {SERVICE_UNAVAILABLE_MESSAGE}
               </AlertBanner>
             )}
 
@@ -214,7 +211,7 @@ export function IosShortcutModal({
               <div className="mt-3 rounded-control border border-success/30 bg-success-soft p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-success">
-                    הטוקן החדש שלך (מוצג פעם אחת בלבד!):
+                    הטוקן החדש שלך (מוצג פעם אחת בלבד):
                   </span>
                   <button
                     type="button"
@@ -252,7 +249,7 @@ export function IosShortcutModal({
                 type="text"
                 value={labelInput}
                 onChange={(e) => setLabelInput(e.target.value)}
-                placeholder="שם המכשיר (למשל: אייפון של מתן)"
+                placeholder="שם המכשיר (למשל: האייפון שלי)"
                 maxLength={60}
                 className="h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card/90 px-3.5 text-base text-ink placeholder:text-ink-muted focus:border-brand sm:text-xs"
               />
@@ -326,7 +323,7 @@ export function IosShortcutModal({
           <div className="space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-bold text-ink">
               <Share2 className="h-4 w-4 text-brand-text" />
-              <span>הגדרה מהירה ב-Apple Shortcuts (פעם אחת, דקה אחת)</span>
+              <span>הגדרה ב-Apple Shortcuts</span>
             </div>
             <ol className="space-y-2 text-xs leading-relaxed text-ink-secondary">
               <li className="flex gap-2.5 rounded-control bg-subtle/65 p-3">
@@ -371,7 +368,7 @@ export function IosShortcutModal({
                   </code>{" "}
                   (מסוג <strong>File</strong>) עם הערך{" "}
                   <strong>Shortcut Input</strong> — השרת מזהה אוטומטית תמונות,
-                  קבצי PDF וגם הודעות וואטסאפ/SMS!
+                  קבצי PDF וגם הודעות וואטסאפ/SMS.
                 </span>
               </li>
               <li className="flex gap-2.5 rounded-control bg-subtle/65 p-3">
@@ -387,7 +384,7 @@ export function IosShortcutModal({
                     message
                   </code>{" "}
                   ואז <strong>Show Notification</strong> — כך תקבל התראה מידית
-                  כשהשובר נשמר או אם כבר קיים כפול בכספת!
+                  כשהשובר נשמר או אם כבר קיים כפול בכספת.
                 </span>
               </li>
             </ol>

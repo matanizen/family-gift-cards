@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "הכספת המשפחתית — שוברי מתנה, זיכויים ומסמכים במקום אחד";
+export const alt = "הכספת המשפחתית — שוברי מתנה, זיכויים ומסמכים";
 export const size = {
   width: 1200,
   height: 630,
@@ -8,10 +8,19 @@ export const size = {
 export const contentType = "image/png";
 
 /**
- * Generates a static 1200x630 OpenGraph preview card for WhatsApp, iMessage,
- * and social sharing links (zero external font/network fetches so offline & CI
- * builds always succeed deterministically).
+ * 1200x630 OpenGraph preview card for WhatsApp, iMessage, and social
+ * sharing links. Hebrew copy only, no feature pills; the V monogram
+ * matches the app icon.
+ *
+ * Satori (next/og) has no bidirectional text support and lays Hebrew out
+ * left-to-right, which renders it reversed. Each line is therefore
+ * reversed character-by-character here so it reads correctly in the
+ * image; lines are split manually because wrapping a reversed string
+ * would scramble line order. Verified by rendering the built PNG.
  */
+function rtlLine(line: string): string {
+  return [...line].reverse().join("");
+}
 export default function OpenGraphImage() {
   return new ImageResponse(
     (
@@ -21,121 +30,69 @@ export default function OpenGraphImage() {
           height: "100%",
           display: "flex",
           flexDirection: "column",
-          justifyContent: "space-between",
+          justifyContent: "center",
+          alignItems: "flex-end",
           padding: "64px 72px",
           background:
             "linear-gradient(135deg, #0057c8 0%, #007aff 48%, #0ea5e9 100%)",
           color: "#ffffff",
-          fontFamily: "system-ui, -apple-system, sans-serif",
+          fontFamily: "Heebo, system-ui, -apple-system, sans-serif",
+          direction: "rtl",
+          textAlign: "right",
         }}
       >
-        {/* Top Badge */}
         <div
           style={{
+            width: "96px",
+            height: "96px",
+            borderRadius: "28px",
+            background: "rgba(255,255,255,0.18)",
+            border: "2px solid rgba(255,255,255,0.35)",
             display: "flex",
             alignItems: "center",
-            gap: "16px",
+            justifyContent: "center",
+            marginBottom: "40px",
           }}
         >
-          <div
-            style={{
-              width: "68px",
-              height: "68px",
-              borderRadius: "20px",
-              background: "rgba(255,255,255,0.18)",
-              border: "2px solid rgba(255,255,255,0.35)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
+          <svg
+            width="52"
+            height="52"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#ffffff"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           >
-            <svg
-              width="36"
-              height="36"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M4 4l8 16" stroke="#ffffff" />
-              <path d="M20 4l-8 16" stroke="#5eb1f5" />
-              <path d="M7.5 9.5h9" stroke="#d9a94f" />
-            </svg>
-          </div>
-          <div
-            style={{
-              fontSize: "24px",
-              fontWeight: 700,
-              letterSpacing: "0.02em",
-              color: "rgba(255,255,255,0.92)",
-            }}
-          >
-            PRIVATE FAMILY VAULT PWA
-          </div>
+            <path d="M4 4l8 16" stroke="#ffffff" />
+            <path d="M20 4l-8 16" stroke="#5eb1f5" />
+            <path d="M7.5 9.5h9" stroke="#d9a94f" />
+          </svg>
         </div>
-
-        {/* Center Hero Copy */}
         <div
           style={{
+            fontSize: "84px",
+            fontWeight: 800,
+            lineHeight: 1.1,
+          }}
+        >
+          {rtlLine("הכספת המשפחתית")}
+        </div>
+        <div
+          style={{
+            fontSize: "36px",
+            fontWeight: 500,
+            color: "rgba(255,255,255,0.9)",
+            maxWidth: "920px",
+            lineHeight: 1.35,
+            marginTop: "20px",
             display: "flex",
             flexDirection: "column",
-            gap: "18px",
+            alignItems: "flex-end",
           }}
         >
-          <div
-            style={{
-              fontSize: "76px",
-              fontWeight: 800,
-              lineHeight: 1.05,
-              letterSpacing: "-0.02em",
-            }}
-          >
-            Family Vault
-          </div>
-          <div
-            style={{
-              fontSize: "34px",
-              fontWeight: 500,
-              color: "rgba(255,255,255,0.9)",
-              maxWidth: "920px",
-              lineHeight: 1.3,
-            }}
-          >
-            Gift cards, store credits, barcodes &amp; important documents —
-            encrypted and shared privately with your family.
-          </div>
-        </div>
-
-        {/* Bottom Feature Pills */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "16px",
-          }}
-        >
-          {[
-            "AES-256 + Opt-In E2EE",
-            "Offline Checkout Barcodes",
-            "AI Smart Scan",
-            "iPhone PWA",
-          ].map((label) => (
-            <div
-              key={label}
-              style={{
-                padding: "12px 24px",
-                borderRadius: "999px",
-                background: "rgba(255,255,255,0.16)",
-                border: "1.5px solid rgba(255,255,255,0.3)",
-                fontSize: "21px",
-                fontWeight: 600,
-              }}
-            >
-              {label}
-            </div>
-          ))}
+          <div>{rtlLine("שוברי מתנה, זיכויים ומסמכים של המשפחה,")}</div>
+          <div>{rtlLine("עם תזכורות לפני תפוגה")}</div>
         </div>
       </div>
     ),

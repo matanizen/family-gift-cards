@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, after, type NextRequest } from "next/server";
 import { resolveHouseholdDek } from "@/lib/crypto/household-dek";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import {
   mapDbRowToVaultItem,
@@ -322,12 +323,12 @@ export async function authenticateMcpBridgeRequest(
   const publicConfig = getSupabaseConfig();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!publicConfig.url || !serviceRoleKey) {
+    console.error(
+      "[mcp-bridge] SUPABASE_SERVICE_ROLE_KEY / Supabase URL is not configured."
+    );
     return {
       ok: false,
-      response: mcpBridgeError(
-        "Family Vault MCP Bridge is not configured (missing SUPABASE_SERVICE_ROLE_KEY).",
-        503
-      ),
+      response: mcpBridgeError(SERVICE_UNAVAILABLE_MESSAGE, 503),
     };
   }
 

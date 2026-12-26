@@ -345,7 +345,7 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
       "היסטוריית שימוש ויתרה (3)"
     );
     await expect(page.locator("#balance-history-list")).toContainText(
-      "סנכרון חכם AI"
+      "סריקה מתמונה"
     );
 
     // 3. Verify gift card WITHOUT redeemUrl (FOX) does NOT show check-balance button
@@ -1112,9 +1112,9 @@ test.describe("Family Vault PWA — Core E2E & Regression Suite", () => {
     await page.locator("#deduct-balance-submit").click();
 
     await expect(page.locator("#balance-last-updated-meta")).toContainText(
-      "· מתן"
+      "· אני"
     );
-    await expect(page.locator("#balance-history-list")).toContainText("· מתן");
+    await expect(page.locator("#balance-history-list")).toContainText("· אני");
   });
 
   test("Phase 4C Duplicate Voucher Guard, self-edit exclusion, iOS Shortcut modal, and /api/intake 401 protection", async ({

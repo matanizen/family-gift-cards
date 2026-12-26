@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthorizedFamilyMember } from "@/lib/auth";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { mapDbRowToVaultItem, type VaultItemDbRow } from "@/lib/vault-repository";
 import {
@@ -177,7 +178,7 @@ function buildDigestHtml(
         daysLeft <= 0
           ? "פג תוקף"
           : daysLeft === 1
-            ? "פג תוקף מחר!"
+            ? "פג תוקף מחר"
             : `בעוד ${daysLeft} ימים`;
       const badgeColor = daysLeft <= 7 ? "#b42318" : "#b45309";
       const badgeBg = daysLeft <= 7 ? "#fdeceb" : "#fef3e2";
@@ -235,9 +236,54 @@ function buildDigestHtml(
         פתח את הכספת המשפחתית
       </a>
     </div>
+    <div style="padding:0 24px 22px;font-size:12px;color:#6b7d94;line-height:1.6;text-align:center;">
+      קיבלת את המייל הזה כי אתה חבר בכספת המשפחתית &quot;${escapeHtml(householdName)}&quot;.
+      תזכורות נשלחות 30, 7 ו-1 ימים לפני תפוגה.
+    </div>
   </div>
 </body>
 </html>`;
+}
+
+function buildDigestText(
+  items: { item: VaultItem; daysLeft: number }[],
+  isTest: boolean,
+  householdName = "הכספת המשפחתית",
+  isE2ee = false
+): string {
+  const lines = items.map(({ item, daysLeft }) => {
+    const when =
+      daysLeft <= 0
+        ? "פג תוקף"
+        : daysLeft === 1
+          ? "פג תוקף מחר"
+          : `בעוד ${daysLeft} ימים`;
+    if (isE2ee) {
+      return `- פריט מוצפן בכספת · תפוגה: ${
+        item.expiresAt ? formatHebrewDate(item.expiresAt) : ""
+      } (${when})`;
+    }
+    const balance =
+      isBalanceItem(item)
+        ? ` · יתרה זמינה: ${formatMoney(item.metadata.remainingBalance, item.metadata.currency)}`
+        : "";
+    return `- ${item.title} · ${item.merchantOrIssuer} · תפוגה: ${
+      item.expiresAt ? formatHebrewDate(item.expiresAt) : ""
+    } (${when})${balance}`;
+  });
+  return [
+    `${householdName}${isTest ? " · מייל בדיקה" : ""}`,
+    "תזכורת תפוגה לשוברים ומסמכים",
+    "",
+    items.length === 1
+      ? "יש פריט אחד בכספת שמתקרב לתאריך התפוגה שלו:"
+      : `יש ${items.length} פריטים בכספת שמתקרבים לתאריך התפוגה שלהם:`,
+    ...lines,
+    "",
+    `פתח את הכספת המשפחתית: ${APP_URL}`,
+    "",
+    `קיבלת את המייל הזה כי אתה חבר בכספת המשפחתית "${householdName}". תזכורות נשלחות 30, 7 ו-1 ימים לפני תפוגה.`,
+  ].join("\n");
 }
 
 async function sendResendEmail(params: {
@@ -246,6 +292,7 @@ async function sendResendEmail(params: {
   to: string[];
   subject: string;
   html: string;
+  text: string;
 }): Promise<{ ok: boolean; error?: string }> {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -258,6 +305,7 @@ async function sendResendEmail(params: {
       to: params.to,
       subject: params.subject,
       html: params.html,
+      text: params.text,
     }),
   });
 
@@ -281,7 +329,7 @@ function buildPushSummary(
       title: `${householdName} · תזכורת תפוגה`,
       body:
         items.length === 1
-          ? `פריט מוצפן בכספת פג תוקף ${when}. פתח את הכספת לצפייה מאובטחת.`
+          ? `פריט מוצפן בכספת פג תוקף ${when}. פתח את הכספת לצפייה.`
           : `${items.length} פריטים מוצפנים בכספת מתקרבים לתפוגה (הקרוב ${when}).`,
     };
   }
@@ -329,10 +377,13 @@ export async function GET(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
 
   if (!serviceRoleKey || !supabaseUrl) {
+    console.error(
+      "[expiry-reminders] SUPABASE_SERVICE_ROLE_KEY / NEXT_PUBLIC_SUPABASE_URL is not configured."
+    );
     return NextResponse.json({
       ok: true,
       skipped: true,
-      reason: "Configure SUPABASE_SERVICE_ROLE_KEY and NEXT_PUBLIC_SUPABASE_URL.",
+      reason: SERVICE_UNAVAILABLE_MESSAGE,
     });
   }
 
@@ -344,13 +395,15 @@ export async function GET(request: NextRequest) {
   const cleanedTempFilesPromise = cleanupOrphanedScanTempFiles(supabase);
 
   if (!hasPush && !resendKey) {
+    console.error(
+      "[expiry-reminders] Neither VAPID keys nor RESEND_API_KEY are configured."
+    );
     const cleanedTempFiles = await cleanedTempFilesPromise;
     return NextResponse.json({
       ok: true,
       skipped: true,
       cleanedTempFiles,
-      reason:
-        "Cleanup completed; configure VAPID keys (push) or RESEND_API_KEY (email) to send expiry reminders.",
+      reason: SERVICE_UNAVAILABLE_MESSAGE,
     });
   }
 
@@ -579,6 +632,7 @@ export async function GET(request: NextRequest) {
           to: recipients,
           subject,
           html: buildDigestHtml(dueItems, false, meta.name, meta.isE2ee),
+          text: buildDigestText(dueItems, false, meta.name, meta.isE2ee),
         });
         return sent.ok ? recipients.length : 0;
       })(),
@@ -643,11 +697,9 @@ export async function POST() {
 
   const resendKey = process.env.RESEND_API_KEY?.trim();
   if (!resendKey) {
+    console.error("[expiry-reminders] RESEND_API_KEY is not configured.");
     return NextResponse.json(
-      {
-        error:
-          "תזכורות מייל אוטומטיות עדיין לא הופעלו. כדי להפעיל, הוסף RESEND_API_KEY, CRON_SECRET ו-SUPABASE_SERVICE_ROLE_KEY ב-Vercel.",
-      },
+      { error: SERVICE_UNAVAILABLE_MESSAGE },
       { status: 503 }
     );
   }
@@ -700,11 +752,12 @@ export async function POST() {
     to: [auth.member.email],
     subject: `בדיקת תזכורת תפוגה — ${upcoming.length} פריטים ב-${auth.member.householdName}`,
     html: buildDigestHtml(upcoming, true, auth.member.householdName, isE2ee),
+    text: buildDigestText(upcoming, true, auth.member.householdName, isE2ee),
   });
 
   if (!sent.ok) {
     return NextResponse.json(
-      { error: "שליחת מייל הבדיקה דרך Resend נכשלה. בדוק את המפתח והכתובת." },
+      { error: SERVICE_UNAVAILABLE_MESSAGE },
       { status: 502 }
     );
   }

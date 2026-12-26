@@ -19,6 +19,7 @@ import {
   type McpReadTokenSummary,
 } from "@/app/actions/mcp-bridge";
 import { AlertBanner, GlassButton } from "@/components/ui";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 
 interface McpBridgeCardProps {
   householdId: string;
@@ -115,7 +116,7 @@ export function McpBridgeCard({
       }
       if (res.rawSecret) {
         setNewRawSecret(res.rawSecret);
-        onNotify("נוצר טוקן קריאה חדש ל-MCP — העתק אותו כעת!");
+        onNotify("נוצר טוקן קריאה חדש ל-MCP");
       }
     } catch {
       setError("יצירת טוקן ה-MCP נכשלה. נסה שוב.");
@@ -135,7 +136,7 @@ export function McpBridgeCard({
         return;
       }
       setTokens((prev) => prev.filter((t) => t.id !== tokenId));
-      onNotify("טוקן ה-MCP בוטל בהצלחה");
+      onNotify("טוקן ה-MCP בוטל");
     } catch {
       setError("ביטול הטוקן נכשל.");
     } finally {
@@ -188,18 +189,14 @@ export function McpBridgeCard({
 
           {encryptionMode === "e2ee" && (
             <AlertBanner variant="warning">
-              כספת זו פועלת במצב Zero-Knowledge E2EE — פריטים מוצפנים מקצה לקצה
-              אינם מפוענחים בשרת ויוחזרו כמוסתרים ללא קבצים, תאריכים או פרטים.
+              כספת זו פועלת בהצפנה מקצה לקצה — פריטים אינם מפוענחים בשרת
+              ויוחזרו כמוסתרים, ללא קבצים, תאריכים או פרטים.
             </AlertBanner>
           )}
 
           {migrationRequired && (
             <AlertBanner variant="warning">
-              יש להריץ את המיגרציה{" "}
-              <code dir="ltr" className="font-mono">
-                010_mcp_read_tokens.sql
-              </code>{" "}
-              ב-Supabase SQL Editor לפני יצירת טוקן קריאה ל-MCP.
+              {SERVICE_UNAVAILABLE_MESSAGE}
             </AlertBanner>
           )}
 
@@ -239,7 +236,7 @@ export function McpBridgeCard({
               className="space-y-2 rounded-control border border-emerald-500/40 bg-emerald-500/10 p-3"
             >
               <div className="text-caption font-bold text-emerald-700 dark:text-emerald-300">
-                הטוקן נוצר! העתק ושמור אותו עכשיו (לא יוצג שוב):
+                הטוקן נוצר. העתק ושמור אותו עכשיו — הוא לא יוצג שוב:
               </div>
               <div
                 dir="ltr"
@@ -262,7 +259,7 @@ export function McpBridgeCard({
                   )
                 }
               >
-                {copiedKey === "token" ? "הועתק ללוח!" : "העתק Bearer Token"}
+                {copiedKey === "token" ? "הועתק" : "העתק Bearer Token"}
               </GlassButton>
             </div>
           )}

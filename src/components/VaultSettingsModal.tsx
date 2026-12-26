@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Check,
-  Copy,
   Download,
   FileJson,
   FileSpreadsheet,
@@ -15,14 +14,12 @@ import {
   Loader2,
   Lock,
   LogOut,
-  MessageCircle,
   Monitor,
   Moon,
   Pencil,
   Plus,
   ScanBarcode,
   Settings,
-  Share2,
   Shield,
   Smartphone,
   Sparkles,
@@ -42,7 +39,6 @@ import { McpBridgeCard } from "@/components/McpBridgeCard";
 import { ModalSheet } from "@/components/ui";
 import type { FamilyMember, HouseholdSummary } from "@/lib/auth";
 import { clearHouseholdVaultKey } from "@/lib/crypto/e2ee-keystore";
-import { buildRecommendAppWhatsAppUrl } from "@/lib/invite-utils";
 import {
   clearOfflinePagesCache,
   clearOfflineVaultCache,
@@ -110,7 +106,6 @@ export function VaultSettingsModal({
   const [deleteAccountEmail, setDeleteAccountEmail] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [householdError, setHouseholdError] = useState<string | null>(null);
-  const [copiedAppLink, setCopiedAppLink] = useState(false);
   const [usage, setUsage] = useState<{
     aiUsedToday: number;
     aiDailyLimit: number;
@@ -129,8 +124,6 @@ export function VaultSettingsModal({
     typeof window !== "undefined"
       ? window.location.origin
       : "https://family-gift-cards.vercel.app";
-  const canNativeShare =
-    typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   useEffect(() => {
     if (!isLiveMode || !currentMember) return;
@@ -153,30 +146,6 @@ export function VaultSettingsModal({
       cancelled = true;
     };
   }, [isLiveMode, currentMember]);
-
-  const handleCopyRecommendLink = async () => {
-    try {
-      await navigator.clipboard.writeText(appOrigin);
-      setCopiedAppLink(true);
-      onNotify("קישור האפליקציה הועתק — כל חבר יקבל כספת פרטית משלו!");
-      window.setTimeout(() => setCopiedAppLink(false), 2500);
-    } catch {
-      onNotify("לא ניתן להעתיק אוטומטית — נסה לשתף בוואטסאפ");
-    }
-  };
-
-  const handleNativeRecommendShare = async () => {
-    if (!canNativeShare) return;
-    try {
-      await navigator.share({
-        title: "הכספת המשפחתית",
-        text: 'אפליקציה חינמית ומאובטחת לניהול שוברי מתנה, זיכויים ומסמכים של המשפחה — פתח כספת פרטית משלך:',
-        url: appOrigin,
-      });
-    } catch {
-      // Dismissed by user
-    }
-  };
 
   const handleExport = (format: "csv" | "json") => {
     try {
@@ -257,7 +226,7 @@ export function VaultSettingsModal({
           clearOfflineVaultCache(),
         ]);
       }
-      onNotify("עזבת את הכספת בהצלחה");
+      onNotify("עזבת את הכספת");
       onClose();
       if (res.hasRemainingVaults) {
         reloadToAppPath("/");
@@ -369,7 +338,7 @@ export function VaultSettingsModal({
                   <Lock className="h-3 w-3" />
                   {currentMember.encryptionMode === "e2ee"
                     ? "הצפנה מקצה לקצה"
-                    : "מוצפן AES-256"}
+                    : "הצפנה בשרת"}
                 </span>
               </div>
 
@@ -481,12 +450,12 @@ export function VaultSettingsModal({
               <div className="space-y-2 border-t border-hairline/70 pt-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-caption font-semibold text-ink-secondary">
-                    רמת אבטחת נתונים
+                    מצב הצפנה
                   </span>
                   <span className="text-caption font-bold text-brand-text">
                     {currentMember.encryptionMode === "e2ee"
-                      ? "Zero-Knowledge (מקצה לקצה)"
-                      : "הצפנת מעטפה AES-256"}
+                      ? "הצפנה מקצה לקצה"
+                      : "הצפנה בשרת"}
                   </span>
                 </div>
 
@@ -513,8 +482,9 @@ export function VaultSettingsModal({
                   onOpenE2eeUpgrade && (
                     <div className="space-y-2">
                       <p className="text-caption leading-relaxed text-ink-muted">
-                        רוצה שגם שרת האפליקציה לא יוכל לקרוא שמות שוברים, קודים
-                        או תמונות? שדרג להצפנה מקצה לקצה עם מפתח שחזור אישי.
+                        במצב הרגיל השרת מפענח קודים כדי להציג אותם לחברי
+                        המשפחה. בהצפנה מקצה לקצה הפענוח נעשה רק בדפדפן,
+                        עם סיסמה ומפתח שחזור אישי.
                       </p>
                       <button
                         id="settings-upgrade-e2ee-button"
@@ -524,7 +494,7 @@ export function VaultSettingsModal({
                         className="flex w-full items-center justify-center gap-1.5 rounded-full border border-brand/35 bg-brand-soft/45 py-2 text-xs font-semibold text-brand-text transition-colors duration-fast ease-house hover:bg-brand-soft disabled:opacity-50"
                       >
                         <Lock className="h-3.5 w-3.5" />
-                        <span>שדרג להצפנה מקצה לקצה (Zero-Knowledge)</span>
+                        <span>הפעל הצפנה מקצה לקצה</span>
                       </button>
                     </div>
                   )
@@ -585,7 +555,7 @@ export function VaultSettingsModal({
             <div className="mt-3 flex items-center gap-1.5 text-caption text-ink-muted">
               <ScanBarcode className="h-3.5 w-3.5 shrink-0 text-brand-text" />
               <span>
-                תצוגת קופה (ברקוד ו-QR) נשארת תמיד על רקע לבן חד לסריקה בטוחה.
+                תצוגת קופה (ברקוד ו-QR) נשארת תמיד על רקע לבן חד, כדי שהסורק בקופה יקרא אותה.
               </span>
             </div>
           </section>
@@ -602,8 +572,8 @@ export function VaultSettingsModal({
               </span>
             </div>
             <p className="mt-1.5 text-caption leading-relaxed text-ink-muted">
-              הורד עותק מקומי של כל השוברים, היתרות, הקודים והמסמכים שלך —
-              לשקט נפשי (עובד גם ללא חיבור לאינטרנט).
+              הורד עותק מקומי של כל השוברים, היתרות, הקודים והמסמכים שלך.
+              הייצוא עובד גם ללא חיבור לאינטרנט.
             </p>
 
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -649,7 +619,7 @@ export function VaultSettingsModal({
                   שיתוף ישיר מהאייפון (Shortcuts)
                 </div>
                 <div className="text-caption text-ink-muted">
-                  ניהול טוקנים והגדרת הוספה בלחיצה מוואטסאפ/SMS
+                  ניהול טוקנים והגדרת הוספה מוואטסאפ/SMS
                 </div>
               </div>
             </div>
@@ -707,7 +677,7 @@ export function VaultSettingsModal({
               <div className="flex items-center justify-between rounded-control bg-subtle/70 px-3 py-2 text-caption">
                 <span className="flex items-center gap-1.5 text-ink-secondary">
                   <Sparkles className="h-3.5 w-3.5 text-brand-text" />
-                  <span>סריקות AI היום</span>
+                  <span>סריקות מתמונה היום</span>
                 </span>
                 <span className="font-bold text-ink tabular-nums">
                   {usage.aiUsedToday} / {usage.aiDailyLimit}
@@ -715,56 +685,6 @@ export function VaultSettingsModal({
               </div>
             </section>
           )}
-
-          {/* Recommend a Friend (Shares standalone app URL — never sender's private vault!) */}
-          <section
-            id="settings-recommend-friend"
-            className="space-y-2.5 rounded-card border border-brand/20 bg-brand-soft/30 p-4"
-          >
-            <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
-              <Sparkles className="h-4 w-4 text-brand-text" />
-              <span>המלץ לחברים ומשפחות אחרות</span>
-            </div>
-            <p className="text-caption leading-relaxed text-ink-secondary">
-              שתף את האפליקציה עם חברים — כל משפחה מקבלת כספת פרטית ומבודדת
-              משלה, ללא כל גישה לכספת שלך.
-            </p>
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              <a
-                id="recommend-friend-whatsapp"
-                href={buildRecommendAppWhatsAppUrl(appOrigin)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-whatsapp-solid px-3.5 py-2 text-xs font-bold text-white shadow-card transition-opacity duration-fast ease-house hover:opacity-90"
-              >
-                <MessageCircle className="h-3.5 w-3.5" />
-                <span>שתף בוואטסאפ</span>
-              </a>
-              <button
-                id="recommend-friend-copy"
-                type="button"
-                onClick={handleCopyRecommendLink}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-hairline bg-card/90 px-3.5 py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand-text"
-              >
-                {copiedAppLink ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-600" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-                <span>{copiedAppLink ? "הועתק!" : "העתק קישור"}</span>
-              </button>
-              {canNativeShare && (
-                <button
-                  type="button"
-                  onClick={handleNativeRecommendShare}
-                  aria-label="שתף אפליקציה"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-hairline bg-card/90 text-ink-secondary hover:border-brand hover:text-brand-text"
-                >
-                  <Share2 className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </section>
 
           {/* Danger Zone: Leave / Delete Vault (Live Mode) */}
           {isLiveMode && currentMember && (
@@ -840,7 +760,7 @@ export function VaultSettingsModal({
                     className="space-y-2.5 rounded-control border border-danger/40 bg-card/90 p-3 text-xs"
                   >
                     <p className="font-semibold text-danger">
-                      פעולה בלתי הפיכה! כל השוברים, הקבצים המצורפים וחברי המשפחה
+                      פעולה בלתי הפיכה. כל השוברים, הקבצים המצורפים וחברי המשפחה
                       בכספת זו יימחקו מיידית.
                     </p>
                     <p className="text-caption text-ink-secondary">

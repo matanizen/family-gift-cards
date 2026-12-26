@@ -59,7 +59,7 @@ interface SmartBalancePanelProps {
 const HISTORY_LABELS: Record<BalanceHistoryActionType, string> = {
   deduct: "רכישה / ניכוי",
   set: "עדכון יתרה",
-  ai_sync: "סנכרון חכם AI",
+  ai_sync: "סריקה מתמונה",
   mark_used: "סומן כנוצל",
   reactivate: "הוחזר לפעיל",
 };
@@ -308,7 +308,7 @@ export function SmartBalancePanel({
     onBusyChange(true);
     try {
       const res = await onSetBalance(item.id, aiSuggestion.suggestedNewBalance, {
-        note: aiSuggestion.note ?? "סנכרון חכם AI",
+        note: aiSuggestion.note ?? "סריקה מתמונה",
         source: "ai_sync",
       });
       if (res && res.error) {
@@ -484,7 +484,7 @@ export function SmartBalancePanel({
                   }`}
                 >
                   <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                  <span>סנכרון AI</span>
+                  <span>מתמונה או הודעה</span>
                 </button>
               </div>
             </div>
@@ -692,7 +692,7 @@ export function SmartBalancePanel({
                         {aiSuggestion.summaryHebrew}
                       </div>
                       <span className="shrink-0 rounded-full bg-card/90 px-2.5 py-0.5 text-caption font-medium text-ink-muted">
-                        {aiSuggestion.usedAi ? "Gemini AI" : "זיהוי מהיר"}
+                        {aiSuggestion.usedAi ? "זוהה אוטומטית" : "זוהה מהטקסט"}
                       </span>
                     </div>
 

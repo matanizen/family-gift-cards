@@ -8,6 +8,7 @@ import {
   PageShellSkeleton,
 } from "@/components/ui";
 import { previewHouseholdInvite } from "@/lib/invites";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -72,8 +73,8 @@ async function JoinInviteLoader({
   if (!isSupabaseConfigured()) {
     return (
       <InvalidInviteCard
-        title="קישור ההזמנה אינו פעיל במצב דמו"
-        description="קישורי הזמנה משפחתיים פועלים רק כאשר חיבור הענן (Supabase) מוגדר."
+        title="קישור ההזמנה אינו זמין"
+        description={SERVICE_UNAVAILABLE_MESSAGE}
         icon={ShieldAlert}
       />
     );
@@ -92,7 +93,7 @@ async function JoinInviteLoader({
     return (
       <InvalidInviteCard
         title="תוקף קישור ההזמנה פג"
-        description="קישור ההזמנה הזה כבר אינו בתוקף. בקש ממנהל המשפחה ליצור קישור חדש מתוך 'ניהול משפחה' ולשלוח שוב בוואטסאפ."
+        description="קישור ההזמנה הזה כבר אינו בתוקף. בקש ממנהל המשפחה ליצור קישור חדש מתוך 'חברי המשפחה והזמנות' ולשלוח שוב בוואטסאפ."
         icon={Clock}
         isSignedIn={isSignedIn}
       />
@@ -113,8 +114,8 @@ async function JoinInviteLoader({
   if (preview.status === "unconfigured") {
     return (
       <InvalidInviteCard
-        title="שירות ההזמנות טרם הוגדר בשרת"
-        description="יש להגדיר את המשתנה SUPABASE_SERVICE_ROLE_KEY בשרת כדי להפעיל הצטרפות באמצעות קישור הזמנה."
+        title="קישור ההזמנה אינו זמין"
+        description={SERVICE_UNAVAILABLE_MESSAGE}
         icon={ShieldAlert}
         isSignedIn={isSignedIn}
       />

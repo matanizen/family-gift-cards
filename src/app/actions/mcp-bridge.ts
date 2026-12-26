@@ -8,6 +8,7 @@ import {
   isExpectedHouseholdMatch,
 } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 
 export interface McpReadTokenSummary {
   id: string;
@@ -53,7 +54,8 @@ export async function listMcpReadTokensAction(): Promise<{
 
   if (error) {
     if (isMissingMcpTableError(error)) {
-      return { tokens: [], migrationRequired: true };
+      console.error("[listMcpTokensAction] Migration 010_mcp_read_tokens.sql is missing:", error);
+      return { tokens: [], migrationRequired: true, error: SERVICE_UNAVAILABLE_MESSAGE };
     }
     console.error("[listMcpReadTokensAction] Query failed:", error);
     return { error: "טעינת טוקני ה-MCP נכשלה." };
@@ -100,10 +102,10 @@ export async function createMcpReadTokenAction(
 
   if (countErr) {
     if (isMissingMcpTableError(countErr)) {
+      console.error("[createMcpReadTokenAction] Migration 010_mcp_read_tokens.sql is missing:", countErr);
       return {
         migrationRequired: true,
-        error:
-          "יש להריץ את המיגרציה 010_mcp_read_tokens.sql ב-Supabase SQL Editor לפני יצירת טוקן MCP.",
+        error: SERVICE_UNAVAILABLE_MESSAGE,
       };
     }
     console.error("[createMcpReadTokenAction] Count failed:", countErr);

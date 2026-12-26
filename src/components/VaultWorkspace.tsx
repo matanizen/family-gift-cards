@@ -781,7 +781,7 @@ export function VaultWorkspace({
     [showToast]
   );
 
-  const actorName = currentMember?.displayName ?? "מתן";
+  const actorName = currentMember?.displayName ?? "אני";
 
   /**
    * Targeted single-item Optimistic UI for balance deduction: updates UI in 0ms,
@@ -868,7 +868,7 @@ export function VaultWorkspace({
             )
           );
         }
-        showToast("היתרה עודכנה והוצפנה בענן");
+        showToast("היתרה עודכנה");
         return;
       }
 
@@ -906,7 +906,7 @@ export function VaultWorkspace({
           };
         })
       );
-      showToast("היתרה עודכנה ונשמרה בענן");
+      showToast("היתרה עודכנה");
     } catch {
       setItems((prev) =>
         prev.map((item) => (item.id === id ? previousItem : item))
@@ -1011,8 +1011,8 @@ export function VaultWorkspace({
         }
         showToast(
           entryType === "ai_sync"
-            ? "היתרה סונכרנה והוצפנה בענן"
-            : "היתרה עודכנה והוצפנה בענן"
+            ? "היתרה עודכנה"
+            : "היתרה עודכנה"
         );
         return;
       }
@@ -1054,8 +1054,8 @@ export function VaultWorkspace({
       );
       showToast(
         entryType === "ai_sync"
-          ? "היתרה סונכרנה ונשמרה בענן"
-          : "היתרה עודכנה ונשמרה בענן"
+          ? "היתרה עודכנה"
+          : "היתרה עודכנה"
       );
     } catch {
       setItems((prev) =>
@@ -1161,7 +1161,7 @@ export function VaultWorkspace({
             )
           );
         }
-        showToast("הסטטוס עודכן והוצפן בענן");
+        showToast("הסטטוס עודכן");
         return;
       }
 
@@ -1198,7 +1198,7 @@ export function VaultWorkspace({
           };
         })
       );
-      showToast("הסטטוס עודכן ונשמר בענן");
+      showToast("הסטטוס עודכן");
     } catch {
       setItems((prev) =>
         prev.map((item) => (item.id === id ? previousItem : item))
@@ -1407,7 +1407,7 @@ export function VaultWorkspace({
               existing.id === decryptedUpdated.id ? decryptedUpdated : existing
             )
           );
-          showToast(uploadWarning ?? "השינויים הוצפנו ונשמרו בענן");
+          showToast(uploadWarning ?? "השינויים נשמרו");
           return;
         }
 
@@ -1437,7 +1437,7 @@ export function VaultWorkspace({
         };
 
         setItems((prev) => [createdDecrypted, ...prev]);
-        showToast(uploadWarning ?? "הוצפן מקצה לקצה ונשמר בכספת");
+        showToast(uploadWarning ?? "נשמר בכספת");
         return;
       } catch {
         return { error: "שגיאת הצפנה או תקשורת בשמירת הפריט. נסה שוב." };
@@ -1567,7 +1567,7 @@ export function VaultWorkspace({
             };
           })
         );
-        showToast(uploadWarning ?? res.warning ?? "השינויים נשמרו בכספת בענן");
+        showToast(uploadWarning ?? res.warning ?? "השינויים נשמרו");
         return;
       } catch {
         return { error: "שגיאת תקשורת בשמירת השינויים. בדוק חיבור ונסה שוב." };
@@ -1589,7 +1589,7 @@ export function VaultWorkspace({
       };
 
       setItems((prev) => [createdItem, ...prev]);
-      showToast(uploadWarning ?? res.warning ?? "נשמר בכספת המשפחתית בענן");
+      showToast(uploadWarning ?? res.warning ?? "נשמר בכספת");
     } catch {
       return { error: "שגיאת תקשורת בשמירת הפריט. בדוק חיבור ונסה שוב." };
     }
@@ -1652,8 +1652,8 @@ export function VaultWorkspace({
     showToast(
       warning ??
         (added.length === 1
-          ? "הקובץ צורף ונשמר בענן"
-          : `${added.length} קבצים צורפו ונשמרו בענן`)
+          ? "הקובץ צורף"
+          : `${added.length} קבצים צורפו`)
     );
   };
 
@@ -1893,7 +1893,7 @@ export function VaultWorkspace({
 
   const handleOpenMembersModal = useCallback(() => {
     if (isOffline) {
-      showToast("ניהול חברי משפחה זמין רק עם חיבור לאינטרנט");
+      showToast("חברי המשפחה והזמנות זמין רק עם חיבור לאינטרנט");
       return;
     }
     setIsMembersOpen(true);
@@ -1928,7 +1928,7 @@ export function VaultWorkspace({
           <div className="surface-card flex w-full max-w-sm flex-col items-center gap-3 rounded-sheet p-8 text-center">
             <div className="h-9 w-9 animate-spin rounded-full border-3 border-brand/25 border-t-brand" />
             <p className="text-xs font-medium text-ink-secondary">
-              בודק מפתח הצפנה מאובטח במכשיר...
+              בודק מפתח הצפנה במכשיר...
             </p>
           </div>
         </main>
@@ -2181,7 +2181,7 @@ export function VaultWorkspace({
           key={editingItem?.id ?? "new-item"}
           defaultType={defaultAddType}
           editingItem={editingItem}
-          createdByName={currentMember?.displayName ?? "מתן"}
+          createdByName={currentMember?.displayName ?? "אני"}
           householdId={activeHouseholdId}
           isLiveMode={isLiveMode}
           isE2eeMode={isE2eeMode}
@@ -2288,7 +2288,7 @@ export function VaultWorkspace({
                   setEditingItem(null);
                   lockCurrentDevice(activeHouseholdId);
                   setIsSettingsOpen(false);
-                  showToast("הכספת ננעלה ונמחקו נתונים מקומיים ממכשיר זה");
+                  showToast("הכספת ננעלה במכשיר זה");
                 }
               : undefined
           }

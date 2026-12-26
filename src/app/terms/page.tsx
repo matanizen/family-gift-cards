@@ -32,8 +32,7 @@ export default function TermsOfServicePage() {
           תנאי שימוש — הכספת המשפחתית
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
-          השימוש באפליקציית &quot;הכספת המשפחתית&quot; כפוף לתנאים הוגנים ופשוטים
-          אלו.
+          השימוש באפליקציית &quot;הכספת המשפחתית&quot; כפוף לתנאים אלו.
         </p>
 
         <div className="mt-6 space-y-5 text-sm leading-relaxed text-ink-secondary">
@@ -52,8 +51,8 @@ export default function TermsOfServicePage() {
             </h2>
             <ul className="mt-2 list-disc space-y-1.5 pr-5">
               <li>
-                אתה ובני משפחתך אחראים לוודא את דיוק הקודים, היתרות ותאריכי
-                התפוגה — כולל לאחר סריקה אוטומטית באמצעות AI.
+                אתה אחראי לוודא את דיוק הקודים, היתרות ותאריכי התפוגה —
+                כולל לאחר סריקה מתמונה.
               </li>
               <li>
                 השירות אינו מנפיק שוברים ואינו צד לעסקה מול הרשתות המנפיקות.
@@ -67,23 +66,23 @@ export default function TermsOfServicePage() {
 
           <section className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
             <h2 className="text-base font-bold text-ink">
-              3. הזמנת בני משפחה ואבטחת גישה
+              3. הזמנת חברי משפחה
             </h2>
             <p className="mt-2">
-              מנהל הכספת אחראי על ניהול רשימת בני המשפחה המאושרים ועל שמירת
-              קישורי ההזמנה בסודיות. ניתן לבטל קישור הזמנה פעיל או להסיר חבר
-              משפחה בכל עת מתוך &quot;ניהול משפחה&quot;.
+              מנהל הכספת אחראי על רשימת חברי המשפחה ועל שמירת קישורי
+              ההזמנה בסודיות. ניתן לבטל קישור הזמנה פעיל או להסיר חבר
+              משפחה בכל עת מתוך &quot;חברי המשפחה והזמנות&quot;.
             </p>
           </section>
 
           <section className="rounded-card border border-hairline/80 bg-card-solid shadow-card p-4">
             <h2 className="text-base font-bold text-ink">
-              4. שימוש הוגן ומכסות
+              4. מכסות שימוש
             </h2>
             <p className="mt-2">
-              כדי לאפשר שירות מהיר ויציב לכלל המשפחות, חלות מכסות שימוש הוגנות
-              על סריקות AI יומיות ונפח אחסון לכל כספת. חל איסור להשתמש בשירות
-              לפעילות אוטומטית זדונית, סריקה מסחרית או העלאת תוכן בלתי חוקי.
+              חלות מכסות על סריקות מתמונה ביום ועל נפח האחסון של כל כספת.
+              אין להשתמש בשירות לפעילות אוטומטית זדונית, לסריקה מסחרית או
+              להעלאת תוכן בלתי חוקי.
             </p>
           </section>
         </div>

@@ -67,13 +67,13 @@ export function ItemAttachmentsSection({
       </div>
 
       {loadingUrls && (
-        <p className="mb-2 text-caption text-ink-muted">טוען קישור מאובטח...</p>
+        <p className="mb-2 text-caption text-ink-muted">טוען קובץ...</p>
       )}
 
       {isOffline &&
         attachments.some((att) => !signedUrls[att.id] && !att.previewUrl) && (
           <p className="mb-2 text-caption text-ink-muted">
-            קבצים השמורים בענן ייטענו כשיחזור החיבור — קודים וברקודים זמינים
+            קבצים ייטענו כשיחזור החיבור. קודים וברקודים זמינים
             כרגיל.
           </p>
         )}
@@ -167,7 +167,7 @@ export function ItemAttachmentsSection({
         </ul>
       ) : (
         <div className="rounded-control border border-dashed border-hairline/80 bg-subtle/35 px-3.5 py-2.5 text-center text-xs text-ink-muted">
-          אין קבצים מצורפים — ניתן לצרף תמונות שובר או קבצי PDF בלחיצה למעלה.
+          אין קבצים מצורפים. אפשר לצרף תמונות שובר או קבצי PDF.
         </div>
       )}
     </div>

@@ -22,7 +22,7 @@ export default function GlobalError({
             אירעה תקלה בלתי צפויה
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-            המידע שלך בכספת שמור ומאובטח. ניתן לנסות לטעון מחדש את הדף.
+            נסה לטעון מחדש את הדף.
           </p>
           <div className="mt-6 flex items-center justify-center gap-3">
             <button

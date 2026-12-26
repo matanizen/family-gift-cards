@@ -160,8 +160,8 @@ export function MobileHeaderMenu({
                     <span className="inline-flex shrink-0 items-center gap-0.5 text-brand-text">
                       <Lock className="h-2.5 w-2.5" />
                       {currentMember.encryptionMode === "e2ee"
-                        ? "Zero-Knowledge"
-                        : "AES-256"}
+                        ? "הצפנה מקצה לקצה"
+                        : "הצפנה בשרת"}
                     </span>
                   </div>
                 </div>
@@ -190,7 +190,7 @@ export function MobileHeaderMenu({
                         isRefreshing ? "animate-spin" : ""
                       }`}
                     />
-                    <span>סנכרן נתונים מהענן</span>
+                    <span>רענן נתונים</span>
                   </span>
                 </button>
               )}
@@ -223,7 +223,7 @@ export function MobileHeaderMenu({
                 >
                   <span className="flex items-center gap-3">
                     <Users className="h-4 w-4 shrink-0 text-brand-text" />
-                    <span>חברי משפחה והזמנות</span>
+                    <span>חברי המשפחה והזמנות</span>
                   </span>
                   {isOffline && (
                     <span className="rounded-full bg-subtle px-2 py-0.5 text-caption text-ink-muted">
@@ -242,7 +242,7 @@ export function MobileHeaderMenu({
               >
                 <span className="flex items-center gap-3">
                   <Settings className="h-4 w-4 shrink-0 text-brand-text" />
-                  <span>הגדרות, כספות וגיבוי</span>
+                  <span>הגדרות וגיבוי</span>
                 </span>
               </button>
             </div>

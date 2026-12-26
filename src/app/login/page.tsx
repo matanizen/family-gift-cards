@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Lock, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { AlertBanner, PageShell } from "@/components/ui";
 import { sanitizeInternalRedirectPath } from "@/lib/invite-utils";
@@ -82,8 +82,7 @@ export default function LoginPage({
           הכספת המשפחתית
         </h1>
         <p className="mt-2 max-w-xs text-sm leading-relaxed text-ink-secondary">
-          שוברי מתנה, זיכויים ומסמכים חשובים במקום אחד מאובטח — לכל משפחה
-          כספת פרטית משלה.
+          שוברי מתנה, זיכויים ומסמכים של המשפחה, עם תזכורות לפני תפוגה.
         </p>
       </div>
 
@@ -100,29 +99,15 @@ export default function LoginPage({
       <div className="mt-6 space-y-2.5 rounded-card border border-hairline/80 bg-card-solid shadow-card p-4 text-xs text-ink-secondary">
         <div className="flex items-center gap-2 font-semibold text-brand-text">
           <ShieldCheck className="h-4 w-4 shrink-0" />
-          <span>כספת משפחתית מבודדת ומוצפנת</span>
+          <span>מי רואה את הכספת</span>
         </div>
         <p className="leading-relaxed">
-          התחברו עם Google כדי ליצור כספת משפחתית חדשה בחינם או להצטרף לכספת
-          קיימת באמצעות קישור הזמנה.
+          קודי שובר ו-PIN מוצפנים; רק חברי המשפחה שהזמנת רואים את הכספת.
         </p>
-        <div className="flex items-center gap-1.5 pt-1 text-caption text-ink-muted">
-          <Lock className="h-3.5 w-3.5 shrink-0" />
-          <span>
-            מוגן ב-
-            <span dir="ltr" className="whitespace-nowrap">
-              AES-256-GCM
-            </span>
-            ,{" "}
-            <span dir="ltr" className="whitespace-nowrap">
-              OAuth 2.0
-            </span>{" "}
-            ובידוד נתונים מלא{" "}
-            <span dir="ltr" className="whitespace-nowrap">
-              (RLS)
-            </span>
-          </span>
-        </div>
+        <p className="leading-relaxed">
+          התחבר עם Google כדי ליצור כספת משפחתית חדשה או להצטרף לכספת קיימת
+          באמצעות קישור הזמנה.
+        </p>
       </div>
 
       <footer className="mt-5 flex items-center justify-center gap-4 text-xs text-ink-muted">

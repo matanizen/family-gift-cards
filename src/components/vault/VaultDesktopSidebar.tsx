@@ -14,6 +14,7 @@ import {
 import { SignOutButton } from "@/components/SignOutButton";
 import type { VaultNavTab } from "@/hooks/useVaultFilters";
 import type { FamilyMember, HouseholdSummary } from "@/lib/auth";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 
 export interface VaultNavItem {
   id: VaultNavTab;
@@ -76,7 +77,7 @@ export function VaultDesktopSidebar({
               הכספת המשפחתית
             </div>
             <div className="text-xs text-ink-muted">
-              שוברים ומסמכים במקום אחד
+              שוברי מתנה, זיכויים ומסמכים
             </div>
           </div>
         </div>
@@ -178,7 +179,7 @@ export function VaultDesktopSidebar({
               className="flex w-full items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors duration-fast ease-house hover:bg-subtle hover:text-ink"
             >
               <Users className="h-4.5 w-4.5" />
-              <span>ניהול משפחה</span>
+              <span>חברי המשפחה והזמנות</span>
             </button>
           )}
         </nav>
@@ -196,8 +197,8 @@ export function VaultDesktopSidebar({
               id="desktop-sync-button"
               type="button"
               onClick={onManualRefresh}
-              aria-label="סנכרן נתונים מהענן"
-              title="סנכרן נתונים מהענן"
+              aria-label="רענן נתונים"
+              title="רענן נתונים"
               className="control-orb flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted hover:text-brand-text"
             >
               <RefreshCw
@@ -238,7 +239,7 @@ export function VaultDesktopSidebar({
             מצב תצוגת דמו מקומית
           </div>
           <p className="mt-1.5 leading-relaxed text-ink-secondary">
-            הוסף משתני Supabase ב-Vercel כדי להפעיל התחברות Google ושמירה בענן.
+            {SERVICE_UNAVAILABLE_MESSAGE}
           </p>
         </div>
       )}

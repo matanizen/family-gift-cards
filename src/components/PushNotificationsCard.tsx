@@ -15,6 +15,7 @@ import {
   unsubscribePushAction,
 } from "@/app/actions/push";
 import { GlassButton } from "@/components/ui";
+import { SERVICE_UNAVAILABLE_MESSAGE } from "@/lib/service-unavailable";
 
 interface PushNotificationsCardProps {
   isLiveMode: boolean;
@@ -135,7 +136,7 @@ export function PushNotificationsCard({
     if (!isLiveMode) {
       setStatusMessage({
         kind: "error",
-        text: "התראות Push פעילות רק במצב ענן מחובר עם Supabase.",
+        text: SERVICE_UNAVAILABLE_MESSAGE,
       });
       return;
     }
@@ -192,10 +193,10 @@ export function PushNotificationsCard({
       }
 
       setSubscription(sub);
-      onNotify("התראות אפליקציה הופעלו במכשיר זה!");
+      onNotify("התראות הופעלו במכשיר זה");
       setStatusMessage({
         kind: "success",
-        text: "המכשיר רשום בהצלחה — תקבל התראות Push 30, 7 ו-1 ימים לפני תפוגה.",
+        text: "המכשיר רשום. תקבל התראה 30, 7 ו-1 ימים לפני תפוגה.",
       });
     } catch (err) {
       console.error("[PushNotificationsCard] Subscribe failed:", err);
@@ -259,7 +260,7 @@ export function PushNotificationsCard({
       }
       setStatusMessage({
         kind: "success",
-        text: "התראת בדיקה נשלחה למכשיר! היא אמורה להופיע תוך שניות.",
+        text: "התראת בדיקה נשלחה למכשיר.",
       });
     } catch {
       setStatusMessage({
@@ -294,15 +295,15 @@ export function PushNotificationsCard({
           </div>
 
           <p className="mt-1 text-caption leading-relaxed text-ink-secondary">
-            קבל התראות אמיתיות ישירות למסך הנעילה באייפון ובדפדפן 30, 7 ו-1
-            ימים לפני פג תוקף של שובר או ביטוח.
+            התראה למסך הנעילה באייפון ובדפדפן 30, 7 ו-1 ימים לפני פג תוקף
+            של שובר או ביטוח.
           </p>
 
           {envState === "ios_browser_only" && (
             <div className="mt-2.5 flex items-start gap-2 rounded-control border border-hairline bg-card/90 px-3 py-2.5 text-caption text-ink-secondary">
               <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
               <span>
-                כדי להפעיל התראות אמיתיות באייפון, לחץ על כפתור השיתוף בספארי{" "}
+                כדי להפעיל התראות באייפון, לחץ על כפתור השיתוף בספארי{" "}
                 <strong className="text-ink">← הוסף למסך הבית</strong>, ופתח את{" "}
                 <strong className="text-ink">הכספת המשפחתית</strong> מהאייקון
                 במסך הבית.
@@ -318,15 +319,7 @@ export function PushNotificationsCard({
 
           {envState === "missing_vapid" && (
             <p className="mt-2 rounded-control border border-hairline bg-card/90 px-3 py-2 text-caption text-ink-secondary">
-              להפעלת התראות Push בענן יש להוסיף מפתחות VAPID ב-Vercel (
-              <span dir="ltr" className="font-mono text-caption">
-                NEXT_PUBLIC_VAPID_PUBLIC_KEY
-              </span>{" "}
-              ו-
-              <span dir="ltr" className="font-mono text-caption">
-                VAPID_PRIVATE_KEY
-              </span>
-              ) ולהריץ את טבלת <span dir="ltr" className="font-mono text-caption">push_subscriptions</span> ב-Supabase.
+              {SERVICE_UNAVAILABLE_MESSAGE}
             </p>
           )}
 
