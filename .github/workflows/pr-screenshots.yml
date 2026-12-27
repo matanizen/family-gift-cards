@@ -1,0 +1,156 @@
+name: PR Screenshots (before/after)
+
+# Real before/after screenshots for UI PRs, produced by CI in demo
+# mode at mobile viewport (390x844) and uploaded as one artifact:
+#   before/  base commit, same capture spec copied over
+#   after/   PR head
+# This exists so PR verification evidence (see
+# .agents/skills/verify-app) never depends on an agent's local
+# sandbox being able to run the app. No secrets required.
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "public/**"
+      - "e2e/pr-screenshots.spec.ts"
+      - "playwright.config.ts"
+      - "next.config.ts"
+      - "package.json"
+      - ".github/workflows/pr-screenshots.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: pr-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  screenshots:
+    name: Before/after screenshots (demo, 390x844)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # SHA-256 repo: actions/checkout cannot init it (see ci.yml).
+      - name: Checkout PR head (SHA-256 compatible)
+        run: |
+          git clone "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
+          git fetch origin "${{ github.event.pull_request.head.ref || github.ref_name }}"
+          git checkout "${{ github.event.pull_request.head.sha || github.sha }}"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (after)
+        run: npm ci
+
+      - name: Build + capture AFTER (strict — every state must shoot)
+        env:
+          SCREENSHOT_DIR: ${{ github.workspace }}/pr-screenshots/after
+          SCREENSHOT_STRICT: "1"
+        run: |
+          npm run build
+          npx playwright test e2e/pr-screenshots.spec.ts --project=desktop-chrome
+
+      # Before = base commit shot with the SAME spec/config copied
+      # over, so a state that does not exist yet on base is recorded
+      # in before/manifest.json instead of failing the job. Any
+      # before-side failure still uploads the after set.
+      - name: Build + capture BEFORE (base commit, tolerant)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          SCREENSHOT_DIR: ${{ github.workspace }}/pr-screenshots/before
+          SCREENSHOT_STRICT: "0"
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -e
+          cp e2e/pr-screenshots.spec.ts /tmp/pr-screenshots.spec.ts
+          cp playwright.config.ts /tmp/playwright.config.ts
+          lock_before="$(git rev-parse HEAD:package-lock.json)"
+          git checkout -f "$BASE_SHA"
+          mkdir -p e2e
+          cp /tmp/pr-screenshots.spec.ts e2e/pr-screenshots.spec.ts
+          cp /tmp/playwright.config.ts playwright.config.ts
+          if [ "$(git rev-parse HEAD:package-lock.json)" != "$lock_before" ]; then
+            npm ci
+          fi
+          rm -rf .next
+          npm run build
+          npx playwright test e2e/pr-screenshots.spec.ts --project=desktop-chrome
+
+      - name: Summarize artifact contents
+        if: always()
+        run: |
+          {
+            echo "## PR screenshots (demo mode, 390x844)"
+            echo
+            if [ -d pr-screenshots ]; then
+              find pr-screenshots -type f | sort | while read -r f; do
+                echo "- \`$f\` ($(stat -c%s "$f") bytes)"
+              done
+            else
+              echo "No screenshots were produced — see the capture steps above."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          find pr-screenshots -type f -exec ls -l {} + || true
+
+      - name: Upload before/after artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-screenshots-${{ github.event.pull_request.number || github.run_id }}
+          path: pr-screenshots
+          retention-days: 14
+          if-no-files-found: warn
+
+      # Best-effort pointer comment. Same-repo PRs only (fork tokens
+      # are read-only); a comment failure must never fail the job.
+      - name: Comment artifact link on PR
+        if: >-
+          always() && github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: actions/github-script@v7
+        env:
+          ARTIFACT_NAME: pr-screenshots-${{ github.event.pull_request.number }}
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const marker = '<!-- pr-screenshots -->';
+            const list = (dir) => {
+              try {
+                return fs.readdirSync(dir).sort()
+                  .map(f => `- \`${dir}/${f}\` (${fs.statSync(path.join(dir, f)).size} bytes)`);
+              } catch { return [`- \`${dir}/\` — not captured (see run log)`]; }
+            };
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              marker,
+              '## 📸 Before/after screenshots (CI, demo mode, 390×844)',
+              '',
+              `Download artifact **\`${process.env.ARTIFACT_NAME}\`** from [this workflow run](${runUrl}) — \`before/\` is the base commit, \`after/\` is this PR, same capture spec both sides. Artifact kept 14 days.`,
+              '',
+              '**Before**', ...list('pr-screenshots/before'),
+              '',
+              '**After**', ...list('pr-screenshots/after'),
+            ].join('\n');
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const comments = await github.paginate(
+              github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
