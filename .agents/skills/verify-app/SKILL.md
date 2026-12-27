@@ -1,6 +1,6 @@
 ---
 name: verify-app
-description: Verify a family-gift-cards change in the running app, not just in tests — run the app in demo mode, walk the critical flows, run the relevant Playwright e2e specs, capture before/after screenshots at mobile viewport for UI changes, and attach the evidence to the PR. Use before opening any PR, and whenever asked to verify, check, or prove a change works.
+description: Verify a family-gift-cards change in the running app, not just in tests — run the app in demo mode, walk the critical flows, run the relevant Playwright e2e specs, get before/after screenshots from the CI artifact at mobile viewport for UI changes, and attach the evidence to the PR. Use before opening any PR, and whenever asked to verify, check, or prove a change works.
 ---
 
 # Verify the app → evidence in the PR
@@ -96,20 +96,37 @@ npm run test:e2e   # full Playwright suite against http://127.0.0.1:3000
 - Report actual numbers: tests passed/failed, and paste only the
   failing part when something fails.
 
-## 4. UI changes: before/after screenshots
+## 4. UI changes: before/after screenshots come from CI
 
-- Capture the affected screens **before** your change (clean `main` or
-  stashed change) and **after**, same viewport (390×844 mobile; add
-  1280×800 if the change is desktop-visible), same demo data, same
-  scroll position.
-- Cover every state the change touches: empty, populated, modal/sheet
-  open, error state, dark mode if colors changed.
-- Attach the pairs to the PR description, labeled before/after. A UI
-  PR without screenshots asks the reviewer to trust you; with them,
-  the reviewer approves what they see.
-- Check the screenshots yourself before attaching: RTL alignment,
-  contrast (WCAG AA), clipped text, overflow, glass only on the
-  navigation layer.
+Do not depend on capturing screenshots in your local sandbox — it
+may not be able to run the app, and a UI PR shipped without
+screenshots for exactly that reason (#110). CI does it instead:
+
+- `.github/workflows/pr-screenshots.yml` runs on UI PRs
+  (`src/**`, `public/**`, capture spec/config/workflow changes). It
+  shoots the PR head ("after", strict: every state must capture) and
+  the base commit with the same spec copied over ("before", tolerant:
+  a state that does not exist yet on base is recorded in
+  `before/manifest.json`, not a failure), demo mode, 390×844,
+  reduced motion, explicit theme.
+- States captured by `e2e/pr-screenshots.spec.ts`: vault list,
+  search collapsed (header), search expanded, empty search state,
+  checkout barcode, vault dark, search expanded dark. If your change
+  adds a screen/state reviewers must see, extend the spec in the
+  same PR.
+- The pairs land in the `pr-screenshots-<PR number>` workflow
+  artifact (kept 14 days), and CI posts/updates one PR comment
+  linking the run. In your PR Verification section, link that
+  artifact/run and name the files — do not claim screenshots exist
+  until the run produced them.
+- Check the screenshots yourself (download the artifact): RTL
+  alignment, contrast (WCAG AA), clipped text, overflow, glass only
+  on the navigation layer. A state missing from `before/` is
+  evidence too — say what it means.
+- Local before/after captures are still welcome when your
+  environment can run the app (same viewport, same demo data), but
+  they supplement CI, never replace it. If the CI screenshot job
+  did not run or produced nothing, the PR says so and why.
 
 ## 5. Hard rule: no PR without evidence
 
@@ -117,7 +134,9 @@ Every PR description includes a **Verification** section:
 
 - `npm run verify` result (actual outcome, not "should pass").
 - E2E: which specs ran, pass/fail counts, and that the build was fresh.
-- UI changes: before/after screenshot pairs (step 4).
+- UI changes: link to the CI `pr-screenshots-<PR number>` artifact/run
+  and the before/after files in it (step 4); if screenshots are
+  missing, state that and why.
 - Flows walked by hand (step 2), if any beyond the specs.
 - **Not verified:** everything demo mode cannot prove for this change
   (live auth/RLS, real AI scan, push/email, production data), stated
