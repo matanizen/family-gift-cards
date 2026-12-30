@@ -5,6 +5,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   authenticateMcpBridgeWithClient,
   loadHouseholdItemsForMcp,
+  loadSummaryItemsForMcp,
+  MCP_SUMMARY_SELECT,
   loadSingleItemForMcp,
   resetMcpBridgeRateLimitsForTest,
 } from "@/lib/mcp-bridge-auth";
@@ -595,5 +597,94 @@ describe("mcp-bridge authenticated isolation, expiry, revocation & rate limits",
     if (!ip121.ok) assert.equal(ip121.status, 429);
     // Confirm 121st request was rejected BEFORE touching Supabase
     assert.equal(mock.getDbQueries(), queriesAt120);
+  });
+});
+
+describe("mcp-bridge summary narrow select", () => {
+  it("selects no attachment rows, E2EE payloads or balance history", () => {
+    assert.ok(!MCP_SUMMARY_SELECT.includes("e2ee_payload"));
+    assert.ok(!MCP_SUMMARY_SELECT.includes("e2ee_sealed_key"));
+    assert.ok(!MCP_SUMMARY_SELECT.includes("balanceHistory"));
+    assert.ok(!MCP_SUMMARY_SELECT.includes("storage_path"));
+    assert.ok(MCP_SUMMARY_SELECT.includes("item_attachments(count)"));
+    assert.ok(MCP_SUMMARY_SELECT.includes("metadata->remainingBalance"));
+  });
+
+  it("maps narrow rows to identical summary shape without decrypting secrets", async () => {
+    const rows = [
+      {
+        id: "sum-1", item_type: "gift_card", title: "BUYME",
+        merchant_or_issuer: "BUYME", status: "active",
+        expires_at: "2026-12-30", notes: "enc:v1:ciphertext-notes",
+        tags: ["אוכל"], created_by_name: "מתן",
+        created_at: "2026-12-01T10:00:00Z", updated_at: null, is_e2ee: false,
+        meta_original_amount: 500, meta_remaining_balance: 320,
+        meta_currency: "ILS", meta_card_code: "enc:v1:ciphertext-code",
+        meta_pin_code: "enc:v1:ciphertext-pin",
+        meta_redeem_url: "https://buyme.co.il/redeem/secret?code=x",
+        meta_branch: null, meta_last_balance_check_at: null,
+        meta_document_category: null, meta_owner_name: null,
+        meta_reference_number: null,
+        item_attachments: [{ count: 2 }],
+      },
+      {
+        id: "sum-2", item_type: "document", title: "ביטוח",
+        merchant_or_issuer: "הראל", status: "active",
+        expires_at: "2026-12-20", notes: null, tags: [],
+        created_by_name: "מתן", created_at: "2026-12-01T10:00:00Z",
+        updated_at: null, is_e2ee: false,
+        meta_original_amount: null, meta_remaining_balance: null,
+        meta_currency: null, meta_card_code: null, meta_pin_code: null,
+        meta_redeem_url: null, meta_branch: null,
+        meta_last_balance_check_at: null,
+        meta_document_category: "ביטוח", meta_owner_name: "מתן",
+        meta_reference_number: "POL-5544-8877",
+        item_attachments: [{ count: 0 }],
+      },
+      {
+        id: "sum-3", item_type: "document", title: "מוצפן",
+        merchant_or_issuer: "מוצפן", status: "active",
+        expires_at: "2026-12-20", notes: "enc:v1:x", tags: ["סודי"],
+        created_by_name: "מתן", created_at: "2026-12-01T10:00:00Z",
+        updated_at: null, is_e2ee: true,
+        meta_original_amount: null, meta_remaining_balance: null,
+        meta_currency: null, meta_card_code: null, meta_pin_code: null,
+        meta_redeem_url: null, meta_branch: null,
+        meta_last_balance_check_at: null, meta_document_category: null,
+        meta_owner_name: null, meta_reference_number: null,
+        item_attachments: [{ count: 5 }],
+      },
+    ];
+    let capturedSelect = "";
+    const builder = {
+      select(cols: string) { capturedSelect = cols; return builder; },
+      eq() { return builder; },
+      order() { return builder; },
+      limit() {
+        return Promise.resolve({ data: rows, count: rows.length, error: null });
+      },
+    };
+    const ctx = {
+      supabase: { from: () => builder },
+      householdId: "hh-1", householdName: "בית",
+      encryptionMode: "standard", memberEmail: "a@b.c", dek: null,
+    } as never;
+    const loaded = await loadSummaryItemsForMcp(ctx);
+    assert.equal(capturedSelect, MCP_SUMMARY_SELECT);
+    const summary = buildMcpVaultSummary(
+      loaded.items, "בית", "standard", "2026-12-24", loaded.totalInVault
+    );
+    assert.deepEqual(summary.balancesByCurrency, { ILS: 320 });
+    assert.equal(summary.counts.e2eeProtected, 1);
+    assert.equal(summary.expiringSoon[0]?.attachmentCount, 2);
+    assert.equal(summary.expiringSoon[0]?.hasCardCode, true);
+    assert.equal(summary.expiringSoon[0]?.hasPinCode, true);
+    assert.equal(summary.expiringSoon[0]?.hasNotes, true);
+    assert.equal(summary.expiringSoon[0]?.redeemDomain, "buyme.co.il");
+    assert.equal(summary.expiredActive[0]?.referenceHint, "••••8877");
+    const json = JSON.stringify(summary);
+    assert.ok(!json.includes("ciphertext"));
+    assert.ok(!json.includes("secret?code"));
+    assert.ok(!json.includes("POL-5544"));
   });
 });
