@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import {
   authenticateMcpBridgeRequest,
-  loadHouseholdItemsForMcp,
+  loadSummaryItemsForMcp,
   mcpBridgeError,
   mcpBridgeJson,
 } from "@/lib/mcp-bridge-auth";
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   try {
-    const { items, totalInVault } = await loadHouseholdItemsForMcp(auth.ctx);
+    const { items, totalInVault } = await loadSummaryItemsForMcp(auth.ctx);
     const asOfDate = getIsraelTodayIso();
     const summary = buildMcpVaultSummary(
       items,
