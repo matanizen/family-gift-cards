@@ -8,7 +8,7 @@ import type {
   VaultVoucherFilter,
 } from "@/hooks/useVaultFilters";
 import { VAULT_SORT_OPTIONS, type VaultSortOption } from "@/lib/vault-sort";
-import { formatMoney } from "@/types/vault";
+import { AnimatedMoney } from "@/components/ui/AnimatedMoney";
 
 export interface VaultFilterBarProps {
   activeTab: VaultNavTab;
@@ -208,14 +208,18 @@ export function VaultFilterBar({
                 יתרה פעילה
               </span>
               <span className="text-subhead font-bold text-brand-text tabular-nums">
-                {formatMoney(summary.totalBalanceIls, "ILS")}
+                <AnimatedMoney amount={summary.totalBalanceIls} currency="ILS" />
               </span>
               {summary.secondaryCurrencies.map((curr) => (
                 <span
                   key={curr}
                   className="rounded-full bg-brand-soft px-2 py-0.5 text-caption font-semibold text-brand-text tabular-nums"
                 >
-                  + {formatMoney(summary.totalsByCurrency[curr], curr)}
+                  +{" "}
+                  <AnimatedMoney
+                    amount={summary.totalsByCurrency[curr]}
+                    currency={curr}
+                  />
                 </span>
               ))}
               <span className="text-caption text-ink-muted tabular-nums">

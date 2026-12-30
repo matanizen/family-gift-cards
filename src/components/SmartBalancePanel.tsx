@@ -19,7 +19,7 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { GlassButton, onTabListKeyDown } from "@/components/ui";
+import { AnimatedMoney, GlassButton, onTabListKeyDown } from "@/components/ui";
 import {
   parseBalanceTextLocally,
   type BalanceSyncSuggestion,
@@ -355,7 +355,7 @@ export function SmartBalancePanel({
         </div>
 
         <div className="mt-1.5 text-balance font-semibold leading-none tracking-tight text-ink tabular-nums">
-          {formatMoney(remainingBalance, currency)}
+          <AnimatedMoney amount={remainingBalance} currency={currency} />
         </div>
 
         <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-subtle/90">

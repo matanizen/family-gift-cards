@@ -148,6 +148,15 @@ test.describe("PR screenshots (CI artifact)", () => {
       await expect(page.getByText("זיכוי החלפת בגדים")).toBeVisible();
     });
 
+    await shot("08-balance-detail-after-deduct.png", async () => {
+      await gotoVault(page, "light");
+      await page.locator("#vault-card-demo-buyme-1").click();
+      await expect(page.locator("#deduct-balance-input")).toBeVisible();
+      await page.locator("#deduct-balance-input").fill("50");
+      await page.locator("#deduct-balance-submit").click();
+      await expect(page.getByRole("dialog")).toContainText("270");
+    });
+
     await writeFile(
       path.join(outDir, "manifest.json"),
       JSON.stringify(

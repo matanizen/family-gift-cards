@@ -2,7 +2,7 @@
 
 import { AlertTriangle } from "lucide-react";
 import type { VaultSummaryMetrics } from "@/hooks/useVaultFilters";
-import { formatMoney } from "@/types/vault";
+import { AnimatedMoney } from "@/components/ui/AnimatedMoney";
 
 export interface VaultHeroCardProps {
   summary: VaultSummaryMetrics;
@@ -26,7 +26,7 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
 
           <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
             <div className="text-hero font-semibold leading-none tracking-tight tabular-nums sm:text-hero-lg">
-              {formatMoney(summary.totalBalanceIls, "ILS")}
+              <AnimatedMoney amount={summary.totalBalanceIls} currency="ILS" />
             </div>
             {summary.secondaryCurrencies.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-white tabular-nums">
@@ -35,7 +35,11 @@ export function VaultHeroCard({ summary, onOpenExpiry }: VaultHeroCardProps) {
                     key={curr}
                     className="rounded-full border border-white/20 bg-black/20 px-2.5 py-0.5 text-caption font-semibold"
                   >
-                    + {formatMoney(summary.totalsByCurrency[curr], curr)}
+                    +{" "}
+                    <AnimatedMoney
+                      amount={summary.totalsByCurrency[curr]}
+                      currency={curr}
+                    />
                   </span>
                 ))}
               </div>

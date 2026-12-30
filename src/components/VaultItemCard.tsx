@@ -11,11 +11,11 @@ import {
   ReceiptText,
   ScanBarcode,
 } from "lucide-react";
+import { AnimatedMoney } from "@/components/ui/AnimatedMoney";
 import { cardSwipeAction, swipeOffset } from "@/lib/gestures";
 import { hapticTick } from "@/lib/haptics";
 import {
   VAULT_TYPE_REGISTRY,
-  formatMoney,
   getDaysUntilExpiry,
   isBalanceItem,
   type BalanceVaultItem,
@@ -216,10 +216,10 @@ export const VaultItemCard = memo(function VaultItemCard({
                   isUsedOrArchived ? "text-ink-muted line-through" : "text-ink"
                 }`}
               >
-                {formatMoney(
-                  item.metadata.remainingBalance,
-                  item.metadata.currency
-                )}
+                <AnimatedMoney
+                  amount={item.metadata.remainingBalance}
+                  currency={item.metadata.currency}
+                />
               </div>
             </div>
           ) : (
