@@ -1,4 +1,5 @@
 export { AlertBanner, type AlertBannerProps, type AlertBannerVariant } from "./AlertBanner";
+export { AnimatedMoney, type AnimatedMoneyProps } from "./AnimatedMoney";
 export {
   ConfirmActionButton,
   type ConfirmActionButtonProps,
